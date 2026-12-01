@@ -1,6 +1,6 @@
 # Agent Config
 
-Unified global rules (`AGENTS.md`) and shared skills (`skills/`) for Antigravity, Gemini CLI, Claude Code, Codex CLI, and Grok Build.
+Unified global AGENTS.md, shared agent skills, and Linux bootstrap script for Antigravity, Claude Code, Codex, and Grok Build.
 
 ## Contents
 
