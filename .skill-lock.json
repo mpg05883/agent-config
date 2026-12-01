@@ -1,0 +1,27 @@
+{
+  "version": 3,
+  "skills": {
+    "find-skills": {
+      "source": "vercel-labs/skills",
+      "sourceType": "github",
+      "sourceUrl": "https://github.com/vercel-labs/skills.git",
+      "skillPath": "skills/find-skills/SKILL.md",
+      "skillFolderHash": "76a98a285cb0434f3d39e1a873823556330e398b",
+      "installMode": "copy",
+      "installedAt": "2026-11-15T22:58:23.957Z",
+      "updatedAt": "2026-11-15T23:19:41.689Z"
+    },
+    "data-viz-plots": {
+      "source": "Microck/ordinary-claude-skills",
+      "sourceType": "github",
+      "sourceUrl": "https://github.com/Microck/ordinary-claude-skills.git",
+      "ref": "main",
+      "skillPath": "skills_all/data-viz-plots/SKILL.md",
+      "skillFolderHash": "cfbfb85b43bc82cc715387eff4767eb1204b5280",
+      "installMode": "copy",
+      "installedAt": "2026-11-15T22:58:34.713Z",
+      "updatedAt": "2026-11-15T23:19:53.149Z"
+    }
+  },
+  "dismissed": {}
+}
