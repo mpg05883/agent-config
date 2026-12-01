@@ -4,3 +4,5 @@ Thumbs.db
 __pycache__/
 *.pyc
 skills/synced/
+skills/notion-paper-notes/
+skills/github-paper-notes/
