@@ -6,18 +6,19 @@ Unified global AGENTS.md, shared agent skills, and Linux bootstrap script for An
 
 - `AGENTS.md` — Global rules shared across every agent.
 - `skills/` — Shared Agent Skills (`SKILL.md` folders) read natively by Antigravity, Codex CLI, and Grok Build, and linked into Claude Code.
-- `setup.sh` — Linux/cluster bootstrap script that creates all default symlinks and installs missing agent CLIs.
+- `non-claude-skills/` — Skills (`declaude`) linked only into Gemini, Codex, and Grok Build (never Claude Code).
+- `setup.sh` — Linux/cluster bootstrap script that creates all symlinks, installs missing agent CLIs, and installs the `superpowers` plugin.
 
 ## Setup (Linux)
 
-Clones the repo, symlinks `AGENTS.md` and `~/.claude/skills`, and installs missing `claude`, `codex`, `gemini`, and `grok` CLIs:
+Clones the repo, symlinks `AGENTS.md`, `skills/`, and `non-claude-skills/`, installs missing `claude`, `codex`, `gemini`, and `grok` CLIs, and installs `superpowers`:
 
 ```bash
 git clone https://github.com/mpg05883/agent-config.git ~/.agents
 bash ~/.agents/setup.sh
 ```
 
-Pass `--links-only` to create the default symlinks without installing CLIs:
+Pass `--links-only` to create the default symlinks without installing CLIs or plugins:
 
 ```bash
 bash ~/.agents/setup.sh --links-only

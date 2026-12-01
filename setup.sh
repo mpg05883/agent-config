@@ -11,7 +11,11 @@ fi
 echo "==> Setting up global agent rules and skills from ${AGENTS_DIR}"
 
 # 1. Create agent config directories and symlinks
-mkdir -p "${HOME}/.gemini" "${HOME}/.claude" "${HOME}/.codex" "${HOME}/.grok"
+mkdir -p "${HOME}/.gemini/config/skills" \
+         "${HOME}/.gemini/skills" \
+         "${HOME}/.claude" \
+         "${HOME}/.codex/skills" \
+         "${HOME}/.grok/skills"
 
 ln -sfn "${AGENTS_DIR}/AGENTS.md" "${HOME}/.gemini/GEMINI.md"
 ln -sfn "${AGENTS_DIR}/AGENTS.md" "${HOME}/.claude/CLAUDE.md"
@@ -25,6 +29,18 @@ if [[ -d "${HOME}/.claude/skills" && ! -L "${HOME}/.claude/skills" ]]; then
   mv "${HOME}/.claude/skills" "${BACKUP}"
 fi
 ln -sfn "${AGENTS_DIR}/skills" "${HOME}/.claude/skills"
+
+# Link non-Claude skills (e.g. declaude) ONLY into non-Claude agents
+if [[ -d "${AGENTS_DIR}/non-claude-skills" ]]; then
+  for skill_dir in "${AGENTS_DIR}/non-claude-skills"/*; do
+    [[ -d "${skill_dir}" ]] || continue
+    skill_name="$(basename "${skill_dir}")"
+    ln -sfn "${skill_dir}" "${HOME}/.gemini/config/skills/${skill_name}"
+    ln -sfn "${skill_dir}" "${HOME}/.gemini/skills/${skill_name}"
+    ln -sfn "${skill_dir}" "${HOME}/.codex/skills/${skill_name}"
+    ln -sfn "${skill_dir}" "${HOME}/.grok/skills/${skill_name}"
+  done
+fi
 
 echo "==> Symlinks created:"
 ls -l "${HOME}/.gemini/GEMINI.md" \
@@ -80,6 +96,19 @@ if ! command -v gemini >/dev/null 2>&1; then
 else
   echo "  [ok] gemini already installed ($(command -v gemini))"
 fi
+
+# 3. Install Superpowers plugin
+echo ""
+echo "==> Installing Superpowers plugin..."
+
+if command -v claude >/dev/null 2>&1; then
+  claude plugin install superpowers@claude-plugins-official || \
+    echo "  [note] Run 'claude plugin install superpowers@claude-plugins-official' after logging into Claude Code."
+else
+  echo "  [note] After restarting your shell, run: claude plugin install superpowers@claude-plugins-official"
+fi
+
+echo "  [note] For Codex CLI, run '/plugins install superpowers' inside a 'codex' session."
 
 echo ""
 echo "==> Setup complete. Restart your shell (or run 'source ~/.bashrc') to use any newly installed CLIs."
