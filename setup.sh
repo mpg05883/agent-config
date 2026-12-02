@@ -58,6 +58,95 @@ fi
 echo ""
 echo "==> Checking agent CLIs..."
 
+if ! command -v agy >/dev/null 2>&1; then
+  echo "==> Installing Antigravity CLI (agy)..."
+  curl -fsSL https://antigravity.google/cli/install.sh | bash
+else
+  echo "  [ok] agy already installed ($(command -v agy))"
+fi
+
+# Configure default git permissions in Antigravity CLI settings.json
+AGY_SETTINGS="${HOME}/.gemini/antigravity-cli/settings.json"
+mkdir -p "$(dirname "${AGY_SETTINGS}")"
+echo "==> Updating ${AGY_SETTINGS} with default git permissions..."
+if command -v python3 >/dev/null 2>&1; then
+  python3 - "${AGY_SETTINGS}" <<'PY'
+import json, os, sys
+
+path = sys.argv[1]
+allow_rules = [
+    "command(git add)",
+    "command(git commit)",
+    "command(git push)",
+    "command(git pull)",
+    "command(git merge)",
+]
+deny_rules = [
+    "command(git push --force)",
+    "command(git push -f)",
+    "command(git push --force-with-lease)",
+]
+
+data = {}
+if os.path.exists(path) and os.path.getsize(path) > 0:
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            loaded = json.load(f)
+        if isinstance(loaded, dict):
+            data = loaded
+        else:
+            print(f"  [warn] {path} is not a JSON object — skipping permissions update", file=sys.stderr)
+            sys.exit(0)
+    except json.JSONDecodeError as e:
+        print(f"  [warn] {path} has invalid JSON ({e}) — skipping permissions update", file=sys.stderr)
+        sys.exit(0)
+
+perms = data.setdefault("permissions", {})
+if not isinstance(perms, dict):
+    print(f"  [warn] permissions in {path} is not a JSON object — skipping", file=sys.stderr)
+    sys.exit(0)
+
+for key, rules in (("allow", allow_rules), ("deny", deny_rules)):
+    existing = perms.get(key)
+    if existing is None:
+        existing = []
+    elif not isinstance(existing, list):
+        print(f"  [warn] permissions.{key} in {path} is not a list — skipping", file=sys.stderr)
+        continue
+    for rule in rules:
+        if rule not in existing:
+            existing.append(rule)
+    perms[key] = existing
+
+tmp_path = f"{path}.tmp"
+with open(tmp_path, "w", encoding="utf-8") as f:
+    json.dump(data, f, indent=2)
+    f.write("\n")
+os.replace(tmp_path, path)
+PY
+elif [[ ! -s "${AGY_SETTINGS}" ]]; then
+  cat > "${AGY_SETTINGS}" <<'JSON'
+{
+  "permissions": {
+    "allow": [
+      "command(git add)",
+      "command(git commit)",
+      "command(git push)",
+      "command(git pull)",
+      "command(git merge)"
+    ],
+    "deny": [
+      "command(git push --force)",
+      "command(git push -f)",
+      "command(git push --force-with-lease)"
+    ]
+  }
+}
+JSON
+else
+  echo "  [warn] python3 not found and ${AGY_SETTINGS} already exists — merge permissions manually"
+fi
+
 if ! command -v claude >/dev/null 2>&1; then
   echo "==> Installing Claude Code CLI..."
   curl -fsSL https://claude.ai/install.sh | bash
