@@ -186,6 +186,38 @@ else
   echo "  [ok] gemini already installed ($(command -v gemini))"
 fi
 
+if ! command -v gh >/dev/null 2>&1; then
+  case "$(uname -m)" in
+    x86_64|amd64) GH_ARCH="amd64" ;;
+    aarch64|arm64) GH_ARCH="arm64" ;;
+    *) GH_ARCH="" ;;
+  esac
+
+  if [[ -z "${GH_ARCH}" ]]; then
+    echo "  [skip] Unsupported architecture ($(uname -m)) for automatic gh install"
+  else
+    echo "==> Installing GitHub CLI (gh) into ~/.local/bin..."
+    GH_TAG="$(curl -fsSLI -o /dev/null -w '%{url_effective}' https://github.com/cli/cli/releases/latest | sed 's#.*/tag/##')"
+    GH_VER="${GH_TAG#v}"
+    if [[ -n "${GH_VER}" && "${GH_VER}" != *"/"* ]]; then
+      GH_TMP="$(mktemp -d)"
+      if curl -fsSL "https://github.com/cli/cli/releases/download/v${GH_VER}/gh_${GH_VER}_linux_${GH_ARCH}.tar.gz" \
+        | tar -xz -C "${GH_TMP}"; then
+        mkdir -p "${HOME}/.local/bin"
+        install -m 755 "${GH_TMP}/gh_${GH_VER}_linux_${GH_ARCH}/bin/gh" "${HOME}/.local/bin/gh"
+        echo "  [ok] gh v${GH_VER} installed to ${HOME}/.local/bin/gh (run 'gh auth login' to authenticate)"
+      else
+        echo "  [warn] Failed to download or extract gh v${GH_VER}"
+      fi
+      rm -rf "${GH_TMP}"
+    else
+      echo "  [warn] Could not resolve latest gh release version — skipping gh install"
+    fi
+  fi
+else
+  echo "  [ok] gh already installed ($(command -v gh))"
+fi
+
 # 3. Install Superpowers plugin
 echo ""
 echo "==> Installing Superpowers plugin..."
