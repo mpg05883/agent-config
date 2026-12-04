@@ -6,15 +6,15 @@ Shared AGENTS.md, skills, and Linux setup script for Antigravity, Claude Code, C
 
 | Path | Description |
 | :--- | :--- |
-| `AGENTS.md` | Global rules shared across all coding agents. |
-| `skills/` | Skills (`SKILL.md` folders) meant for all coding agents (including Claude Code CLI). Read natively by Antigravity, Codex, and Grok Build CLIs. Linked into Claude Code CLI by `setup.sh`. |
+| `AGENTS.md` | Global rules meant for all coding agents. |
+| `skills/` | Skills (`SKILL.md` folders) meant for all coding agents. Read natively by Antigravity, Codex, and Grok Build CLIs. Linked into Claude Code CLI by `setup.sh`. |
 | `non-claude-skills/` | Skills (e.g. `declaude`) meant only for coding agents that are not Claude Code CLI. Linked into Antigravity, Codex, and Grok Build CLIs by `setup.sh` (never Claude Code CLI). |
-| `non-coding-skills/` | Skills not meant for coding tasks (e.g., literature review via web search, summarizing research papers, or research brainstorming). Version-controlled here, but not auto-discovered by coding agents or linked by `setup.sh`. Download the skill files here and upload them to their corresponding platform to use them with the non-coding version of an agent. |
+| `non-coding-skills/` | Skills not meant for coding tasks (e.g., literature review via web search or summarizing research papers). Version-controlled here, but not linked to coding agents by `setup.sh`. Download the skill files here and upload them to their corresponding platform to use them with the non-coding version of an agent. |
 | `setup.sh` | Creates all symlinks, installs missing agent CLIs, configures default `agy` git permissions, and installs the `superpowers` plugin for Claude Code and Codex CLIs. Run this when setting up your coding agents on a new cluster. |
 
 ## Connecting GitHub on a Remote Server
 
-To use `git` on a remote server over SSH, set up an SSH key on the server and add it to your GitHub account. Complete this section before cloning this repo on the remote server.
+To use `git` on a remote server over SSH, set up an SSH key on the server and add it to your GitHub account. Complete these steps before cloning this repo on the remote server.
 
 1. Log on to the remote server, generate an SSH key, and print the public key:
 
@@ -23,7 +23,7 @@ To use `git` on a remote server over SSH, set up an SSH key on the server and ad
    cat ~/.ssh/id_ed25519.pub
    ```
 
-2. Add the public key at [GitHub → Settings → SSH and GPG keys → New SSH key](https://github.com/settings/ssh/new).
+2. Add the public key to your GitHub account at [GitHub → Settings → SSH and GPG keys → New SSH key](https://github.com/settings/ssh/new).
 
 3. Test the connection:
 
