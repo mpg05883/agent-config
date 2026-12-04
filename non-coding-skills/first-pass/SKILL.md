@@ -5,11 +5,11 @@ description: "Generates a PARC (Problem, Approach, Results, Contributions) summa
 
 # PARC Summary Skill
 
-Generate a structured PARC summary for any research paper: concise, insight-driven, and rendered as a polished 2×2 HTML card grid when the platform supports inline HTML widgets or Canvas (or as structured Markdown otherwise).
+Generate a structured PARC summary for any research paper: concise, insight-driven, and rendered as a polished 2×2 card grid using available native inline visual capabilities (or as structured Markdown when no suitable inline visual surface is available). Always prefer a rich inline visual (HTML widget, Canvas, or Artifact) over Markdown whenever supported.
 
 The user must end up seeing three things, in this order: the TL;DR, the PARC cards, and the chat summary. Follow the sections below **in order**.
 
-**Important — visibility of text between tool calls:** in some interfaces, any text you write *before or between* tool calls is summarized or hidden rather than shown to the user verbatim. Only text sent through a user-facing message tool or text in your *final* reply after the last tool call is guaranteed to be shown as written. Never rely on plain pre-tool-call text to deliver the TL;DR. Step 1 below explains how to guarantee it is visible.
+**Important — visible output order:** deliver the TL;DR exactly once before the cards, then the four-bullet summary. Choose a delivery method that preserves this visible order. Do not rely on progress text that the interface may hide or summarize.
 
 ---
 
@@ -49,7 +49,7 @@ Concretely, a full read extracts:
 
 ## What goes in each card
 
-### Card titles (parc-title)
+### Card titles (`parc-title` in the optional HTML reference)
 Every card's title should be a **concise, informative headline** — not a generic label. It should tell the reader something real:
 - P: state the failure mode or gap, e.g. *"Single-scale pre-training ignores the multi-scale nature of time series"*
 - A: name the method and its core mechanism, e.g. *"NoTS — autoregressive next-scale prediction over a smoothing hierarchy"*
@@ -58,20 +58,20 @@ Every card's title should be a **concise, informative headline** — not a gener
 
 ### P — Problem
 - What gap, failure mode, or unmet need does the paper address?
-- After the opening sentence, include a **Research Question** line: a single italicized sentence phrased as a question that the paper is trying to answer (e.g. *"Can a model learn richer time series representations by predicting across scales rather than within a single scale?"*). Format it as: `<p class="rq">🔍 <em>[Research question?]</em></p>`
-- 2–4 bullets, each **naming the specific failure mode in bold** (e.g. `<strong>artificial boundaries</strong>`, `<strong>implicit scale bias</strong>`) before explaining it. This makes the card scannable at a glance.
+- After the opening sentence, include a **Research Question** line: a single italicized sentence phrased as a question that the paper is trying to answer (e.g. *"Can a model learn richer time series representations by predicting across scales rather than within a single scale?"*). Use an italicized Research Question line in the chosen output format. In HTML, this can be `<p class="rq">🔍 <em>[Research question?]</em></p>`.
+- 2–4 bullets, each **naming the specific failure mode in bold** (e.g. **artificial boundaries**, **implicit scale bias**) before explaining it. This makes the card scannable at a glance.
 - Add tags for the application domains this problem affects.
 - Inline toy example if the problem is abstract.
 
 ### A — Approach
 - Name the method/system prominently in the opening sentence.
-- Walk through the full pipeline with **descriptive step labels in bold** (e.g. `<strong>Degradation hierarchy →</strong>`, `<strong>Tokenization + causal masking →</strong>`). Use the actual names of components, not generic placeholders like "Step 1."
+- Walk through the full pipeline with **descriptive step labels in bold** (e.g. **Degradation hierarchy →**, **Tokenization + causal masking →**). Use the actual names of components, not generic placeholders like "Step 1."
 - For each step, include what it does *and* why — design rationale, not just description.
 - Include specific technical details where they aid understanding (parameter counts, loss names, architectural choices).
 - Add keyword tags for the core technical ideas.
 
 ### R — Results
-- Use `result-row` divs for 2–4 key numbers with comparison context above them.
+- Present 2–4 key numbers with comparison context above them. Use native result rows, `result-row` divs when rendering HTML, or a compact table in structured Markdown.
 - After the numbers, add 1–2 sentences interpreting what the results *imply* — not just restating them. Include any notable secondary findings (e.g. frozen fine-tuning behavior, plug-in compatibility).
 
 ### C — Contributions
@@ -91,20 +91,22 @@ Write a **TL;DR** — a single bolded sentence (≤35 words) that captures the p
 Think of it as the answer to "what's this paper about?" if someone asked in a hallway.
 
 **How to deliver it so the user actually sees it:**
-- **If your interface has a user-facing message tool**, send the TL;DR line through that tool *before* rendering the visual widget. This makes it the first thing the user sees, above the widget. In this case, do **not** repeat the TL;DR in the final reply.
-- **Otherwise**, do not rely on writing it as plain text before tool calls — that text may be hidden. Instead, put the TL;DR line as the **very first line of your final reply** (above the Markdown cards or the four-bullet chat summary in Step 3).
+- If a native inline visual appears before the final reply, include the TL;DR once at the top of that visual, above the paper header and cards. Alternatively, send it through a user-facing message capability before the visual only when that capability guarantees visible placement. Do not repeat it in the final reply.
+- If the interface can place the visual within the final reply, put the TL;DR first, then the visual cards, then the four-bullet summary in that reply.
+- If neither approach guarantees the order, use structured Markdown in one final reply: TL;DR first, then paper header and four PARC sections, then the four-bullet summary.
 
-Either way, the TL;DR must appear exactly once in what the user sees.
+The TL;DR must appear exactly once in the delivered summary, always before the cards. Do not put it for the first time in a final reply that appears after an already-rendered visual.
 
 ---
 
 ## Step 2 — Visual PARC card output
 
-After Step 1: do **not** create a standalone file on disk unless the user asked for one. Render the 2×2 PARC grid using whatever inline visual surface your platform provides:
-- **Inline HTML widget / Canvas / Artifact** (e.g., Claude Visualizer, Antigravity inline HTML widget, Gemini Canvas, ChatGPT Canvas): render the single HTML string below. If your platform requires loading a visual/widget module first, do so before rendering.
-- **Markdown-only chat (fallback when no HTML widget or Canvas is available):** render the exact same four cards (`P — Problem`, `A — Approach`, `R — Results`, `C — Contributions`) as four structured Markdown sections with headline titles, the italicized Research Question, bold failure modes/pipeline steps, a compact key-results table, the toy example as a blockquote, and categorized contributions.
+After Step 1: do **not** create a standalone file on disk unless the user asked for one. Prefer a rich inline visual (HTML widget, Canvas, or Artifact) over Markdown whenever supported. Use the platform's available native inline visual capabilities to render the paper header and 2×2 PARC grid. Inspect the available tools and follow their supported rendering format rather than assuming a particular product or tool name. Preserve the visible delivery order from Step 1.
 
-When rendering HTML, pass the paper header and all four cards as a single HTML string using this CSS and structure:
+- **Native inline visual available:** adapt the card design to that surface. Use HTML only if the surface supports it. Load any required visual module using the available tool's instructions.
+- **No suitable inline visual or ordered delivery available:** render the same four cards (`P — Problem`, `A — Approach`, `R — Results`, `C — Contributions`) as four structured Markdown sections with headline titles, the italicized Research Question, bold failure modes/pipeline steps, a compact key-results table, toy examples as blockquotes, and categorized contributions. Include the paper header before the sections. Render tags as short text labels.
+
+The HTML/CSS below is an **optional design reference**, not a required rendering technology. For an HTML-capable surface, adapt it into a single visual containing the paper header and all four cards. If Step 1 places the TL;DR inside the visual, prepend it once above the header. For other native surfaces or Markdown, preserve the content and hierarchy without emitting unsupported HTML or CSS.
 
 ```html
 <style>
@@ -260,10 +262,10 @@ When rendering HTML, pass the paper header and all four cards as a single HTML s
 </div>
 ```
 
-Note on theming: the CSS above uses `prefers-color-scheme` to define explicit light and dark palettes via `:root` CSS variables. Do not use hardcoded hex colors like `#111` or `#666` directly on text — always reference `var(--text-pri)`, `var(--text-sec)`, etc. so the widget adapts automatically to the user's system theme.
+When rendering HTML, the CSS above uses `prefers-color-scheme` to define explicit light and dark palettes via `:root` CSS variables. Do not use hardcoded hex colors like `#111` or `#666` directly on text — always reference `var(--text-pri)`, `var(--text-sec)`, etc. so the widget adapts automatically to the user's system theme. For other native visual surfaces, use their supported theme-aware styling. This CSS requirement does not apply to Markdown.
 
 ### Toy example block
-Use the `.toy-example` div (with 💡 prefix) whenever a claim would benefit from grounding:
+Use a toy example (with 💡 prefix) whenever a claim would benefit from grounding. Use a native callout, the `.toy-example` div for HTML, or a blockquote for Markdown:
 - The problem is abstract ("distributional skew hides model weaknesses") → give a concrete model/benchmark scenario
 - The approach has a non-obvious step → give an analogy
 - A result is surprising → explain what you'd have expected and why this deviates
@@ -274,7 +276,7 @@ Don't add toy examples where the text is already concrete (e.g. a result table).
 
 ## Step 3 — Chat summary (always produce after the PARC cards)
 
-After rendering the visual widget (or Markdown cards), write your final reply. If the TL;DR was **not** already sent via a user-facing message tool in Step 1, the final reply must open with the **TL;DR:** line, followed by a blank line. Then write a four-part bulleted summary, using exactly these four bullets in this order, each with the bold label shown:
+Place the chat summary after the PARC cards. For a separately rendered inline visual, put the four bullets in the final reply after that visual, without repeating the TL;DR. For a visual embedded in the final reply or the Markdown fallback, use one final reply ordered as TL;DR, paper header and cards, then summary. Use exactly these four bullets in this order, each with the bold label shown:
 
 * **Core problem:** explain the core problem that motivated the paper
 * **Key idea:** summarize the key idea in the authors' methodology
@@ -289,15 +291,15 @@ After the summary, always end with a single follow-up line asking if the user ha
 
 ## Quality checklist (run mentally before outputting)
 
-- [ ] TL;DR is guaranteed visible: either sent via a user-facing message tool before the widget, or placed as the first line of the final reply — never only as plain pre-tool-call text
+- [ ] TL;DR is guaranteed visible before the cards: at the top of the visual, through a guaranteed visible message before it, or first in a final reply containing the cards — never only in hidden progress text
 - [ ] TL;DR appears exactly once in what the user sees
 - [ ] No sentence is a verbatim lift from the paper
 - [ ] Every non-obvious technical term has an inline intuition on first use
 - [ ] At least one toy example exists (either P or A card, whichever needs it more)
-- [ ] Result numbers are in `result-row` divs (HTML) or a compact table (Markdown fallback), not bullet points
+- [ ] Result numbers use native result rows, `result-row` divs (HTML), or a compact table (Markdown fallback), with comparison context
 - [ ] Tags are specific (e.g. "activation steering") not generic (e.g. "deep learning")
 - [ ] The C card has concrete takeaways, not vague gestures at impact
-- [ ] CSS uses `var(--text-pri)` / `var(--text-sec)` etc., never hardcoded dark hex values on text
-- [ ] Visual widget was rendered via the platform's inline HTML/Canvas surface (or clean Markdown fallback if unavailable)
+- [ ] If using HTML, text CSS uses `var(--text-pri)` / `var(--text-sec)` etc., never hardcoded dark hex values. Other native visuals use supported theme-aware styling. Markdown needs no CSS
+- [ ] Cards prefer a rich inline visual (HTML widget, Canvas, or Artifact) over Markdown whenever supported, falling back to clean structured Markdown only if unavailable or unable to preserve output order
 - [ ] A chat summary follows the cards, using the four required bullets (Core problem / Key idea / Headline result / Bigger significance)
 - [ ] Response ends with a single casual follow-up invitation

@@ -15,7 +15,7 @@ This is different from a reading summary (the `first-pass` PARC skill is for tha
 2. **Read the whole paper, appendices included.** Hyperparameter tables, dataset construction, prompt formats, and caveats usually live in the appendix. If a main-text sentence says "details in Appendix X", go read Appendix X before writing about it. This is the most common failure: leaving a placeholder like "format TBD" when the appendix specifies it.
 3. **Extract only what constrains an experiment.** Use the sections below as a checklist, narrowed to the user's chosen focus if they gave one. Skip any section the paper has nothing for rather than padding it.
 4. **Write the file** using the template, then re-read it as the agent would: could it write the training config, the data loader, or the eval call from this alone? If not, a detail is missing.
-5. **Save it** to `docs/papers/<short-name>.md` in the current repo (lowercase, hyphenated, e.g. `hubble.md`). If the working directory is not a git repo, or the user named a different path, use that instead or ask once. Do not commit unless asked. If you do not have local filesystem access (e.g. in a web chat), output the full markdown block with the suggested path `docs/papers/<short-name>.md` so the user can save it.
+5. **Generate a downloadable file** named `<short-name>.md` (lowercase, hyphenated, e.g. `hubble.md`). The user transfers it to their repository or hands it to a coding agent. You may suggest `docs/papers/<short-name>.md` as its eventual repo location. Do not modify a repository unless the user explicitly requests it, and do not commit unless asked. If downloadable files are unsupported, output the full Markdown in a fenced block with the suggested filename so the user can save and transfer it themselves.
 
 ## Template
 
@@ -69,4 +69,4 @@ Meant for empirical papers that release models, datasets, or benchmarks. If the 
 
 ## Finishing
 
-Tell the user the path, and list every `[unclear from paper]` flag so they can resolve them. Do not recap the contents.
+Provide a download link to `<short-name>.md`, or, if downloads are unsupported, provide the full Markdown in a fenced block with that filename. List every `[unclear from paper]` and `[not stated]` flag with enough context for the user to identify what needs resolving. If there are no uncertainty flags, say so. Do not recap the contents.

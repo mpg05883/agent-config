@@ -10,6 +10,7 @@ Shared AGENTS.md, skills, and Linux setup script for Antigravity, Claude Code, C
 | `skills/` | Skills (`SKILL.md` folders) meant for all coding agents. Read natively by Antigravity, Codex, and Grok Build CLIs. Linked into Claude Code CLI by `setup.sh`. |
 | `non-claude-skills/` | Skills (e.g. `declaude`) meant only for coding agents that are not Claude Code CLI. Linked into Antigravity, Codex, and Grok Build CLIs by `setup.sh` (never Claude Code CLI). |
 | `non-coding-skills/` | Skills not meant for coding tasks (e.g., literature review via web search or summarizing research papers). Version-controlled here, but not linked to coding agents by `setup.sh`. Download the skill files here and upload them to their corresponding platform to use them with the non-coding version of an agent. |
+| `non-coding-instructions/` | Platform-specific custom instructions (`chatgpt.md`, `claude.md`, `gemini.md`) for non-coding web/app agents. Version-controlled here, not linked by `setup.sh`. Copy and paste into each platform's settings. |
 | `setup.sh` | Creates all symlinks, installs missing agent CLIs, configures default `agy` git permissions, and installs the `superpowers` plugin for Claude Code and Codex CLIs. Run this when setting up your coding agents on a new cluster. |
 
 ## Connecting GitHub on a Remote Server
