@@ -25,7 +25,10 @@ Scope: these rules apply to chat replies only. Commit messages, code comments, a
 8. **Keep formatting scannable:**
    - Prefer short bulleted lists with bold lead-ins over comma-separated sentences.
    - Avoid semicolons. Split into two sentences or use em dashes.
-   - Use a Mermaid diagram whenever a picture is faster to read than text, in chat replies and in Markdown/plans. This covers flows, architectures, timelines, sequences, hierarchies, state changes, decisions, and comparisons of how things relate. Use ASCII only in a real terminal.
+   - Use a diagram whenever a picture is faster to read than text, in chat replies and in Markdown/plans. Pick the format that fits the visual:
+     - **Mermaid:** Default for quick inline node-and-edge diagrams (flows, architectures, sequences, hierarchies, state changes, decisions).
+     - **Rendered visual (SVG/PNG via code, or interactive HTML/SVG when supported):** Use whenever precise layout, alignment, scale, annotations, or cleaner visual polish beats Mermaid — especially in artifacts and reports.
+     - **ASCII:** Only in a real terminal.
 
 ### When to break the rules
 1. **Asked to explain/walk through:** Explain fully with headers. Still no preamble, still no closer, but the body runs as long as the topic needs.
