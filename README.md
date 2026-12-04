@@ -1,6 +1,9 @@
 # Agent Config
 
-Shared AGENTS.md, skills, and Linux setup script for Antigravity, Claude Code, Codex, and Grok Build CLIs.
+Shared `AGENTS.md`, skills, and Linux setup script for Antigravity, Claude Code, Codex, and Grok Build CLIs. Also includes non-coding skills and custom instructions for Gemini, Claude, ChatGPT, Grok, and Perplexity Web.
+
+> [!NOTE]
+> Perplexity Computer is not supported for the coding agent setup (`AGENTS.md`, `skills/`, `setup.sh`).
 
 ## Contents
 
@@ -9,9 +12,9 @@ Shared AGENTS.md, skills, and Linux setup script for Antigravity, Claude Code, C
 | `AGENTS.md` | Global rules meant for all coding agents. |
 | `skills/` | Skills (`SKILL.md` folders) meant for all coding agents. Read natively by Antigravity, Codex, and Grok Build CLIs. Linked into Claude Code CLI by `setup.sh`. |
 | `non-claude-skills/` | Skills (e.g. `declaude`) meant only for coding agents that are not Claude Code CLI. Linked into Antigravity, Codex, and Grok Build CLIs by `setup.sh` (never Claude Code CLI). |
-| `non-coding-skills/` | Skills not meant for coding tasks (e.g., literature review via web search or summarizing research papers). Version-controlled here, but not linked to coding agents by `setup.sh`. Download the skill files here and upload them to their corresponding platform to use them with the non-coding version of an agent. |
-| `non-coding-skills-archive/` | Archived platform-specific backups (`chatgpt/`, `claude/`, `gemini/`, `grok/`) of previous non-coding skills for version control and rollback. Not linked by `setup.sh`. |
-| `non-coding-instructions/` | Platform-specific custom instructions (`chatgpt-web.md`, `claude-web.md`, `gemini-web.md`, `grok-web.md`, `perplexity-web.md`) for non-coding web/app agents. Version-controlled here, not linked by `setup.sh`. Copy and paste into each platform's settings. For Perplexity, paste `perplexity-web.md` (<1,500 chars for portability) into your global AI Profile rather than shared Projects. |
+| `non-coding-skills/` | Skills not meant for coding tasks (e.g., literature review via web search or summarizing research papers). Version-controlled here, but not linked to coding agents by `setup.sh`. Download the skill files here and upload them to their corresponding platform (Gemini, Claude, ChatGPT, Grok, or Perplexity Web) to use them with the non-coding version of an agent. |
+| `non-coding-skills-archive/` | Archived platform-specific backups (`chatgpt/`, `claude/`, `gemini/`, `grok/`) of previous non-coding skills. Not linked by `setup.sh`. |
+| `non-coding-instructions/` | Platform-specific custom instructions (`chatgpt-web.md`, `claude-web.md`, `gemini-web.md`, `grok-web.md`, `perplexity-web.md`) for non-coding agents. Version-controlled here, not linked by `setup.sh`. Copy and paste into each platform's settings. |
 | `setup.sh` | Creates all symlinks, installs missing agent CLIs, configures default `agy` git permissions, and installs the `superpowers` plugin for Claude Code and Codex CLIs. Run this when setting up your coding agents on a new cluster. |
 
 ## Connecting GitHub on a Remote Server

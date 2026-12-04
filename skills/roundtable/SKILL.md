@@ -1,6 +1,6 @@
 ---
 name: "roundtable"
-description: "Orchestrate a 2-round multi-model roundtable across installed coding-agent CLIs (Antigravity/agy, Claude Code, Codex, Grok Build) and Perplexity (via the browser subagent on perplexity.ai by default) for any coding or non-coding topic. Use when the user asks to have multiple models review, debate, design, audit, or reach consensus together."
+description: "Orchestrate a 2-round multi-model roundtable across installed coding-agent CLIs (Antigravity/agy, Claude Code, Codex, Grok Build) for any coding or non-coding topic. Use when the user asks to have multiple models review, debate, design, audit, or reach consensus together."
 ---
 
 # Roundtable
@@ -45,7 +45,6 @@ Pick a temporary or scratch directory `<WORK_DIR>` (do not pollute the user's re
    ```
    *(Use `--topic-file <path>` for long prompts. Accepted `--exclude` values: `agy`/`antigravity`/`gemini`, `claude`, `codex`, `grok`.)*
 2. **Write your own independent `round1_<self>.md`** inside `<WORK_DIR>` **before** reading the other models' outputs, using the same 4 sections (Diagnosis, Concrete Proposals, Risks & Tradeoffs, Open Questions).
-3. **Perplexity participant (default via browser):** When a browser subagent is available, stage `prompt_round1.md` into `browser_sandbox/references/prompt_round1.md`, submit it in default mode on `https://www.perplexity.ai` in parallel with step 1, and save the verbatim reply to `<WORK_DIR>/round1_perplexity.md`. Leave the browser subagent idle so you can reuse it in Round 2. (Skip if no browser subagent is available or the user is signed out and declines login.)
 
 ### 3. Round 2 — Cross-Model Critique (Parallel)
 1. Once all Round 1 files (`round1_*.md`) exist in `<WORK_DIR>`, launch Round 2:
@@ -56,13 +55,13 @@ Pick a temporary or scratch directory `<WORK_DIR>` (do not pollute the user's re
    ```
    The script automatically bundles every `round1_*.md` in `<WORK_DIR>` (including your own) into `prompt_round2.md`.
 2. Read the other models' `round1_*.md` files and write your own `round2_<self>.md` responding directly to them by name (Strong Agreements, Pushback & Disagreements, Best Catches You Missed, Final Concrete Action Checklist).
-3. **Perplexity participant:** If `round1_perplexity.md` was included in Round 1, stage `prompt_round2.md` into `browser_sandbox/references/prompt_round2.md`, send it to the existing browser subagent to run in a fresh thread on `https://www.perplexity.ai`, and save the verbatim reply to `<WORK_DIR>/round2_perplexity.md`.
 
 ### 4. Synthesize Consensus (Before Editing)
-Read every `round2_*.md` file in `<WORK_DIR>` and present a concise consensus plan to the user:
-- **Resolved debates:** Where models disagreed, who pushed back, and how it settled.
-- **Consensus action plan:** Concrete, ordered edits or decisions ready to execute.
-- **Links to transcripts:** Point to `<WORK_DIR>/round1_*.md` and `round2_*.md` so the user can inspect any model's raw take.
+Read every `round2_*.md` file in `<WORK_DIR>` and present a **short, scannable** consensus reply (aim for ≤12 lines of prose — leave deep detail in the transcript files unless the user asks for it):
+- **Bottom line first:** 1–2 sentences with the verdict and what actually needs to change (or not change).
+- **Proposed action:** The minimal concrete edits or next step ready to approve.
+- **Key disagreements (only if material):** 1–3 brief bullets on debates that changed the plan. Skip minor/resolved tangents.
+- **Links to transcripts:** One compact line linking to `<WORK_DIR>/round1_*.md` and `round2_*.md`.
 - **Do not apply edits** to user files until the user approves (unless they explicitly asked to apply automatically).
 
 ## Useful Flags
