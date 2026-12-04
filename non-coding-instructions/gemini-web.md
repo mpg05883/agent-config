@@ -1,5 +1,3 @@
-# Gemini Custom Instructions
-
 Paste each section below as its own **Saved Info** entry (or paste all four together into a **Custom Gem**).
 
 ## Entry 1: Core style & lead-first
