@@ -1,0 +1,18 @@
+interface:
+  display_name: github paper notes
+  short_description: Turn an empirical ML paper that releases models, datasets, or
+    benchmarks into a concise markdown reference file (about 100 lines) that a coding
+    agent reads as repo context when designing or running experiments. Use whenever
+    the user says "add this paper to my repo", "make a context file for my coding
+    agent", "write a reference doc for this paper", or shares a paper PDF or arXiv
+    link and wants it available as context for a codebase, even if they never say
+    "markdown" or "skill".
+  icon_small: assets/icon.svg
+  icon_large: assets/icon.svg
+policy:
+  products:
+  - chatgpt
+  - codex
+  - api
+  - atlas
+  allow_implicit_invocation: true

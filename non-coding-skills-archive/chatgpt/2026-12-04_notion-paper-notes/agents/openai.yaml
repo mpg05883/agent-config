@@ -1,0 +1,14 @@
+interface:
+  display_name: notion paper notes
+  short_description: Fill a Notion page you link with a summary of a research paper
+    (PDF or arXiv HTML link), matching the format and style of your existing notes.
+    Works across several databases and learns each one's style over time.
+  icon_small: assets/icon.svg
+  icon_large: assets/icon.svg
+policy:
+  products:
+  - chatgpt
+  - codex
+  - api
+  - atlas
+  allow_implicit_invocation: true
