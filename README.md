@@ -1,20 +1,20 @@
 # Agent Config
 
-Shared AGENTS.md, skills, and Linux setup script for Antigravity, Claude Code, Codex, and Grok Build.
+Shared AGENTS.md, skills, and Linux setup script for Antigravity, Claude Code, Codex, and Grok Build CLIs.
 
 ## Contents
 
 | Path | Description |
 | :--- | :--- |
 | `AGENTS.md` | Global rules shared across every agent. |
-| `skills/` | Coding-agent skills (`SKILL.md` folders) meant for all coding agents (including Claude Code). Read natively by Antigravity, Antigravity CLI, Codex CLI, and Grok Build. Linked into Claude Code by `setup.sh`. |
-| `non-claude-skills/` | Coding-agent skills (e.g. `declaude`) meant only for coding agents that are not Claude Code. Linked into Antigravity, Codex, and Grok Build by `setup.sh` (never Claude Code). |
-| `non-coding-skills/` | General skills not meant for coding tasks (e.g., literature review via web search, paper summaries, research brainstorming, Notion notes). Version-controlled here, but not auto-discovered by coding agents or linked by `setup.sh`. Download the skill files here and upload them to their corresponding platform to use them with the non-coding version of an agent. |
-| `setup.sh` | Linux setup script that creates all symlinks, installs missing agent CLIs, configures default `agy` git permissions, and installs the `superpowers` plugin for Claude Code (with manual install instructions for Codex CLI). Run this when setting up your coding agents on a new cluster. |
+| `skills/` | Coding-agent skills (`SKILL.md` folders) meant for all coding agents (including Claude Code CLI). Read natively by Antigravity, Codex, and Grok Build CLIs. Linked into Claude Code CLI by `setup.sh`. |
+| `non-claude-skills/` | Coding-agent skills (e.g. `declaude`) meant only for coding agents that are not Claude Code CLI. Linked into Antigravity, Codex, and Grok Build CLIs by `setup.sh` (never Claude Code CLI). |
+| `non-coding-skills/` | General skills not meant for coding tasks (e.g., literature review via web search, summarizing research papers, or research brainstorming). Version-controlled here, but not auto-discovered by coding agents or linked by `setup.sh`. Download the skill files here and upload them to their corresponding platform to use them with the non-coding version of an agent. |
+| `setup.sh` | Creates all symlinks, installs missing agent CLIs, configures default `agy` git permissions, and installs the `superpowers` plugin for Claude Code and Codex CLIs. Run this when setting up your coding agents on a new cluster. |
 
 ## Connecting GitHub on a Remote Server
 
-To use `git` on a remote server over SSH, set up an SSH key on the server and add it to your GitHub account. Complete this section first before cloning this repo on the remote server.
+To use `git` on a remote server over SSH, set up an SSH key on the server and add it to your GitHub account. Complete this section before cloning this repo on the remote server.
 
 1. Log on to the remote server, generate an SSH key, and print the public key:
 
@@ -54,7 +54,7 @@ To use `git` on a remote server over SSH, set up an SSH key on the server and ad
    git clone git@github.com:mpg05883/agent-config.git ~/.agents
    ```
 
-2. Run `setup.sh` to symlink `AGENTS.md`, `skills/`, and `non-claude-skills/`, install missing `agy`, `claude`, `codex`, `gemini`, `grok`, and `gh` (GitHub) CLIs, configure `agy` CLI git permissions in `~/.gemini/antigravity-cli/settings.json`, and install the `superpowers` plugin for Claude Code (with manual install instructions printed for Codex CLI):
+2. Run `setup.sh` to symlink `AGENTS.md`, `skills/`, and `non-claude-skills/`, install missing `agy`, `claude`, `codex`, `gemini`, `grok`, and `gh` (GitHub) CLIs, configure `agy` CLI git permissions in `~/.gemini/antigravity-cli/settings.json`, and install the `superpowers` plugin for Claude Code and Codex CLIs:
 
    ```bash
    bash ~/.agents/setup.sh
