@@ -65,26 +65,34 @@ else
   echo "  [ok] agy already installed ($(command -v agy))"
 fi
 
-# Configure default git permissions in Antigravity CLI settings.json
+# Configure default permissions and sandboxed auto mode in Antigravity CLI settings.json
 AGY_SETTINGS="${HOME}/.gemini/antigravity-cli/settings.json"
 mkdir -p "$(dirname "${AGY_SETTINGS}")"
-echo "==> Updating ${AGY_SETTINGS} with default git permissions..."
+echo "==> Updating ${AGY_SETTINGS} with default permissions and auto mode..."
 if command -v python3 >/dev/null 2>&1; then
   python3 - "${AGY_SETTINGS}" <<'PY'
 import json, os, sys
 
 path = sys.argv[1]
 allow_rules = [
-    "command(git add)",
-    "command(git commit)",
-    "command(git push)",
-    "command(git pull)",
-    "command(git merge)",
+    "command(git)",
+    "command(gh)",
+    "command(python)",
+    "command(python3)",
+    "command(pytest)",
+    "command(uv)",
+    "command(pip)",
+    "command(npm)",
+    "command(npx)",
+    "command(node)",
 ]
 deny_rules = [
     "command(git push --force)",
     "command(git push -f)",
     "command(git push --force-with-lease)",
+    "command(git reset --hard)",
+    "command(git clean -fd)",
+    "command(rm -rf)",
 ]
 
 data = {}
@@ -100,6 +108,9 @@ if os.path.exists(path) and os.path.getsize(path) > 0:
     except json.JSONDecodeError as e:
         print(f"  [warn] {path} has invalid JSON ({e}) — skipping permissions update", file=sys.stderr)
         sys.exit(0)
+
+data.setdefault("agentMode", "auto")
+data.setdefault("enableTerminalSandbox", True)
 
 perms = data.setdefault("permissions", {})
 if not isinstance(perms, dict):
@@ -127,18 +138,28 @@ PY
 elif [[ ! -s "${AGY_SETTINGS}" ]]; then
   cat > "${AGY_SETTINGS}" <<'JSON'
 {
+  "agentMode": "auto",
+  "enableTerminalSandbox": true,
   "permissions": {
     "allow": [
-      "command(git add)",
-      "command(git commit)",
-      "command(git push)",
-      "command(git pull)",
-      "command(git merge)"
+      "command(git)",
+      "command(gh)",
+      "command(python)",
+      "command(python3)",
+      "command(pytest)",
+      "command(uv)",
+      "command(pip)",
+      "command(npm)",
+      "command(npx)",
+      "command(node)"
     ],
     "deny": [
       "command(git push --force)",
       "command(git push -f)",
-      "command(git push --force-with-lease)"
+      "command(git push --force-with-lease)",
+      "command(git reset --hard)",
+      "command(git clean -fd)",
+      "command(rm -rf)"
     ]
   }
 }
