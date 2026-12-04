@@ -24,7 +24,7 @@ To use `git` on a remote server over SSH, set up an SSH key on the server and ad
 1. Log on to the remote server, generate an SSH key, and print the public key:
 
    ```bash
-   ssh-keygen -t ed25519 -C "remote-server"
+   ssh-keygen -t ed25519
    cat ~/.ssh/id_ed25519.pub
    ```
 
