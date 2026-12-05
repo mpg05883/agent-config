@@ -1,27 +1,37 @@
 {
-  "version": 3,
+  "dismissed": {},
   "skills": {
-    "find-skills": {
-      "source": "vercel-labs/skills",
+    "claude-md-improver": {
+      "commit": "0222014ee4c005916dd3662a736fa3d0409b89ab",
+      "installedAt": "2026-12-05T06:55:29.309Z",
+      "skillFolderHash": "7188018e6710998fbc3227fdacd1b2b6e0508c38",
+      "skillPath": "plugins/claude-md-management/skills/claude-md-improver/SKILL.md",
+      "source": "anthropics/claude-plugins-official",
       "sourceType": "github",
-      "sourceUrl": "https://github.com/vercel-labs/skills.git",
-      "skillPath": "skills/find-skills/SKILL.md",
-      "skillFolderHash": "76a98a285cb0434f3d39e1a873823556330e398b",
-      "installMode": "copy",
-      "installedAt": "2026-11-15T22:58:23.957Z",
-      "updatedAt": "2026-11-15T23:19:41.689Z"
+      "sourceUrl": "https://github.com/anthropics/claude-plugins-official.git",
+      "updatedAt": "2026-12-05T06:55:29.309Z"
     },
     "data-viz-plots": {
+      "installMode": "copy",
+      "installedAt": "2026-11-15T22:58:34.713Z",
+      "ref": "main",
+      "skillFolderHash": "cfbfb85b43bc82cc715387eff4767eb1204b5280",
+      "skillPath": "skills_all/data-viz-plots/SKILL.md",
       "source": "Microck/ordinary-claude-skills",
       "sourceType": "github",
       "sourceUrl": "https://github.com/Microck/ordinary-claude-skills.git",
-      "ref": "main",
-      "skillPath": "skills_all/data-viz-plots/SKILL.md",
-      "skillFolderHash": "cfbfb85b43bc82cc715387eff4767eb1204b5280",
-      "installMode": "copy",
-      "installedAt": "2026-11-15T22:58:34.713Z",
       "updatedAt": "2026-11-15T23:19:53.149Z"
+    },
+    "find-skills": {
+      "installMode": "copy",
+      "installedAt": "2026-11-15T22:58:23.957Z",
+      "skillFolderHash": "76a98a285cb0434f3d39e1a873823556330e398b",
+      "skillPath": "skills/find-skills/SKILL.md",
+      "source": "vercel-labs/skills",
+      "sourceType": "github",
+      "sourceUrl": "https://github.com/vercel-labs/skills.git",
+      "updatedAt": "2026-11-15T23:19:41.689Z"
     }
   },
-  "dismissed": {}
+  "version": 3
 }
