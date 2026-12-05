@@ -76,3 +76,11 @@ Pulls the latest `AGENTS.md` and shared skills onto this machine so all linked a
 ```bash
 git -C ~/.agents pull
 ```
+
+To pull automatically every Monday at 09:00 (server time), install a cron job once per machine. Re-running it is safe because it removes any earlier copy first:
+
+```bash
+(crontab -l 2>/dev/null | grep -v 'git -C ~/.agents pull'; echo '0 9 * * 1 git -C ~/.agents pull --ff-only >> ~/.agents-pull.log 2>&1') | crontab -
+```
+
+Check it with `crontab -l`. Pull output goes to `~/.agents-pull.log`. Cron needs non-interactive git auth (SSH key without a passphrase, or a deploy key).
