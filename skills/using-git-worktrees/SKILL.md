@@ -19,10 +19,12 @@ BRANCH=$(git branch --show-current)
 
 **Windows (PowerShell):**
 ```powershell
-$GIT_DIR = (Resolve-Path (git rev-parse --git-dir)).Path
-$GIT_COMMON = (Resolve-Path (git rev-parse --git-common-dir)).Path
+$rawGitDir = git rev-parse --git-dir 2>$null
+$rawGitCommon = git rev-parse --git-common-dir 2>$null
+$GIT_DIR = if ($rawGitDir) { (Resolve-Path $rawGitDir).Path } else { $null }
+$GIT_COMMON = if ($rawGitCommon) { (Resolve-Path $rawGitCommon).Path } else { $null }
 $SUPER = git rev-parse --show-superproject-working-tree 2>$null
-$BRANCH = git branch --show-current
+$BRANCH = git branch --show-current 2>$null
 ```
 
 - **Submodule guard:** If `$SUPER` is non-empty, you are in a submodule, not a worktree — treat as a normal repo.
@@ -34,7 +36,7 @@ $BRANCH = git branch --show-current
 1. **Native worktree tool (preferred):** If the harness provides `EnterWorktree`, `WorktreeCreate`, `/worktree`, or `--worktree`, use it and skip to Step 2.
 2. **Git worktree fallback:**
    - Choose directory in order: declared repo/global preference → existing `.worktrees/` → existing `worktrees/` → new `.worktrees/`.
-   - Verify the worktree parent dir is gitignored (`git check-ignore -q .worktrees`); if not, add it to `.gitignore` and commit that change first.
+   - Verify the worktree parent dir is gitignored (`git check-ignore -q .worktrees` — check exit code `0`, i.e. `$LASTEXITCODE -eq 0` in PowerShell, since `-q` prints no stdout); if not, add it to `.gitignore` and commit that change first.
    - Create and enter: `git worktree add "<dir>/<branch>" -b "<branch>"`.
    - If the sandbox blocks `git worktree add`, tell the user and work in place.
 
@@ -45,13 +47,13 @@ Never blindly run `pip install` or `poetry install` in a new ML worktree unless 
 - **Find `$MAIN_ROOT`:**
   - **Linux / macOS / SSH (bash):** `MAIN_ROOT=$(git worktree list --porcelain | awk '/^worktree /{print substr($0,10); exit}')`
   - **Windows (PowerShell):** `$MAIN_ROOT = (Resolve-Path (((git worktree list --porcelain) | Select-String '^worktree ' | Select-Object -First 1).Line.Substring(9))).Path`
-- **What to link (only if present in `$MAIN_ROOT`, absent in worktree, and confirmed gitignored via `git check-ignore -q <item>`):**
+- **What to link (only if present in `$MAIN_ROOT`, absent in worktree, and confirmed gitignored via `git check-ignore -q <item>` returning exit code `0` / `$LASTEXITCODE -eq 0`):**
   - Always link `.venv` and `.env`.
   - Link `data` and `checkpoints` **only when needed for the task** — warn that linked directories are **shared and writable** across worktrees (ensure training writes to unique run subdirs, e.g., Hydra/W&B run IDs, so concurrent worktrees never overwrite each other).
 - **How to link:**
   - **Linux / macOS / SSH (bash):** `ln -s "$MAIN_ROOT/<item>" "<item>"`
   - **Windows (PowerShell):** `cmd /c mklink /J "<item>" "$MAIN_ROOT\<item>"` for directories (`.venv`, `data`, `checkpoints`); symlink or `Copy-Item "$MAIN_ROOT\.env" ".env"` if file symlinks require elevation.
-- **Editable-install guard (critical for `.venv`):** An editable install (`uv pip install -e .`) inside `$MAIN_ROOT\.venv` may silently import from `$MAIN_ROOT` instead of the worktree. Verify with `python -c "import <pkg>; print(<pkg>.__file__)"` or run with `PYTHONPATH=.`.
+- **Editable-install guard (critical for `.venv`):** An editable install (`uv pip install -e .`) inside `$MAIN_ROOT\.venv` may silently import from `$MAIN_ROOT` instead of the worktree. Verify with `python -c "import <pkg>; print(<pkg>.__file__)"` or run with `PYTHONPATH=.` (bash) / `$env:PYTHONPATH = "."` (PowerShell).
 - **Cleanup reminder:** Never `rm -rf` through linked `data/` or `checkpoints/` — always follow `finishing-a-development-branch` to unlink junctions/symlinks first.
 
 ## Step 3: Verify Clean Baseline

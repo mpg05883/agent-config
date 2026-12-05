@@ -27,12 +27,16 @@ MAIN_ROOT=$(git worktree list --porcelain | awk '/^worktree /{print substr($0,10
 
 **Windows (PowerShell):**
 ```powershell
-$GIT_DIR = (Resolve-Path (git rev-parse --git-dir)).Path
-$GIT_COMMON = (Resolve-Path (git rev-parse --git-common-dir)).Path
+$rawGitDir = git rev-parse --git-dir 2>$null
+$rawGitCommon = git rev-parse --git-common-dir 2>$null
+$rawTop = git rev-parse --show-toplevel 2>$null
+$rawMain = ((git worktree list --porcelain 2>$null) | Select-String '^worktree ' | Select-Object -First 1)
+$GIT_DIR = if ($rawGitDir) { (Resolve-Path $rawGitDir).Path } else { $null }
+$GIT_COMMON = if ($rawGitCommon) { (Resolve-Path $rawGitCommon).Path } else { $null }
 $SUPER = git rev-parse --show-superproject-working-tree 2>$null
-$WORKTREE_PATH = git rev-parse --show-toplevel
-$BRANCH = git branch --show-current
-$MAIN_ROOT = ((git worktree list --porcelain) | Select-String '^worktree ' | Select-Object -First 1).Line.Substring(9)
+$WORKTREE_PATH = if ($rawTop) { (Resolve-Path $rawTop).Path } else { $null }
+$BRANCH = git branch --show-current 2>$null
+$MAIN_ROOT = if ($rawMain) { (Resolve-Path $rawMain.Line.Substring(9)).Path } else { $null }
 ```
 
 - **Normal repo** (`GIT_DIR == GIT_COMMON` or `$SUPER` non-empty): no worktree cleanup needed.

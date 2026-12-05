@@ -47,7 +47,7 @@ Because local Markdown has no live issue-query UI, keep a compact **Open Tickets
 ---
 id: D001
 title: "<Decision title>"
-type: grilling # research | prototype | grilling | task
+type: grilling # research | prototype | grilling | domain | task
 status: open   # open | claimed | resolved | superseded | out_of_scope
 blocked_by: [] # e.g. [D000]
 claimed_by: ""

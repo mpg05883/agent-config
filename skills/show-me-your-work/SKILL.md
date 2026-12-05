@@ -19,7 +19,7 @@ Copy `references/decision-log-template.tsv` (or write the header row):
 - **evidence:** pointer only (`commit SHA`, `file:line`, run ID, or log path — never prose).
 - **result:** observable outcome (`tests green`, `reverted`, `loss=0.42`, `INCONCLUSIVE`, `open`).
 
-On Unix/Git Bash, `scripts/log.sh <logfile> <phase> <decision> <why> <evidence> <result>` stamps `ts`, strips tabs/newlines, and prefixes cells starting with `=`, `+`, `-`, `@`, or `"` with `'`. On Windows/PowerShell, append a sanitized single-line tab-separated row following the same escaping rules.
+Run `python "<SKILL_DIR>/scripts/log.py" <logfile> <phase> <decision> <why> <evidence> <result>` using the resolved absolute path to `<SKILL_DIR>` (do not pass literal `~` to `python.exe` on Windows; `scripts/log.sh` is also available on Unix/Git Bash). It stamps UTC `ts`, strips tabs/newlines, and prefixes cells starting with `=`, `+`, `-`, `@`, or `"` with `'`.
 
 ## Logging Rules
 

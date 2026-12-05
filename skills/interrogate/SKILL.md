@@ -36,6 +36,12 @@ Re-run each reported command in a **coordinator-controlled replica** of the capt
 
 *Note:* `interrogate` executes attacks and does not automatically satisfy the shared `AGENTS.md` read-only Code review gate — run `code-review` separately when required.
 
+## 5. Cleanup
+
+Once verification finishes:
+1. If any replica contains linked ML directories (`.venv`, `.env`, `data/`, `checkpoints/`), follow `finishing-a-development-branch` Step 5 to unlink junctions/symlinks **first** — never `rm -rf` through linked dirs.
+2. Remove all disposable coordinator-created replicas (`git worktree remove --force "<replica>"` — `--force` is safe only on these disposable replicas because Step 2 intentionally applies uncommitted patches/untracked files to them), then run `git worktree prune` and delete temporary scratch patches.
+
 ## Output
 
 - **Intent:** The restatement (and sequential-pass notice if applicable).

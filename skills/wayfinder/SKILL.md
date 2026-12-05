@@ -17,8 +17,8 @@ Chart a multi-session effort wrapped in fog as a canonical **decision map** of c
 
 - **Plan, don't do.** Tickets resolve *decisions*, not implementation deliverables. Once the frontier is empty and the destination's decision criteria are satisfied, hand off execution.
 - **Refer by name.** Refer to maps and tickets by their title (wrapping links/IDs), never by bare `#42` or slugs.
-- **Fog vs ticket test.** Create a ticket when the question can be phrased sharply now (even if blocked). Keep coarse, unsharpened areas in **Not yet specified** (fog of war) until earlier answers make them specifiable.
-- **Out of scope.** Work consciously ruled past the destination goes in **Out of scope** (never **Not yet specified** or **Decisions so far**). Supersede or close invalidated tickets rather than deleting their decision history.
+- **Fog vs ticket test.** Create a ticket when the question can be phrased sharply now (even if blocked). Keep coarse, unsharpened areas in **Not Yet Specified** (fog of war) until earlier answers make them specifiable.
+- **Out of scope.** Work consciously ruled past the destination goes in **Out of Scope** (never **Not Yet Specified** or **Decisions So Far**). Supersede or close invalidated tickets rather than deleting their decision history.
 - **One decision per invocation.** Never resolve more than one non-research decision ticket per invocation.
 
 ## Ticket Types
@@ -26,7 +26,7 @@ Chart a multi-session effort wrapped in fog as a canonical **decision map** of c
 - **Research (AFK):** Read-only investigation (subagent if available, else sequential pass) to surface facts a decision waits on. Write findings locally under the map's `assets/` directory (no throwaway branch pushes).
 - **Grilling (HITL):** Live Q&A — ask one question at a time with a recommended answer, and inspect the codebase yourself before asking. Never answer on the human's behalf.
 - **Prototype (HITL):** Small disposable experiment to answer "how should it look/behave?", linked as an asset.
-- **Domain / interface decision:** Invoke `codebase-design` when code or module interfaces are involved; otherwise use grilling.
+- **Domain / interface decision (`domain`, HITL):** Invoke `codebase-design` when code or module interfaces are involved; otherwise use grilling.
 - **Task (HITL or AFK):** Bounded prerequisite work (provisioning access, moving sample data) that unblocks a named decision.
 
 ## Modes
@@ -46,5 +46,5 @@ Read [`WAYFINDER-TRACKER.md`](WAYFINDER-TRACKER.md) when creating or updating a 
 1. Load the low-res `MAP.md` (not every ticket body).
 2. Select the named ticket or the first open, unblocked, unclaimed frontier ticket and claim it.
 3. Resolve it by its `type`, reading related closed tickets on demand.
-4. Record the resolution in the ticket, mark it resolved, and append a one-line gist + link to `Decisions so far`.
-5. Graduate newly specifiable fog into tickets, supersede invalidated tickets, or move beyond-destination work to `Out of scope`.
+4. Record the resolution in the ticket, mark it resolved, and append a one-line gist + link to `Decisions So Far`.
+5. Graduate newly specifiable fog into tickets, supersede invalidated tickets, or move beyond-destination work to `Out of Scope`.

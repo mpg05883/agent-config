@@ -1,0 +1,5 @@
+interface:
+  display_name: "CLAUDE.md Improver"
+  short_description: "Audit and improve CLAUDE.md and AGENTS.md files"
+policy:
+  allow_implicit_invocation: false

@@ -20,7 +20,7 @@ Do **not** use for trivial single-step edits or lookups.
 
 ## Script Location
 
-Resolve `<SKILL_DIR>/scripts/roundtable.py` relative to this skill's directory (typically `~/.agents/skills/roundtable/scripts/roundtable.py`). Requires Python 3.10+ (stdlib only, no pip installs).
+Resolve `<SKILL_DIR>/scripts/roundtable.py` to an absolute path (typically `$HOME/.agents/skills/roundtable/scripts/roundtable.py` — do not pass literal `~` to `python.exe` on Windows). Requires Python 3.10+ (stdlib only, no pip installs).
 
 All worker CLIs run in **read-only / plan mode** so no worker mutates repository files behind the lead agent's back:
 - `agy`: `agy -p --mode plan --output-format text --disable-slash-commands`
@@ -37,22 +37,16 @@ Pick a temporary or scratch directory `<WORK_DIR>` (do not pollute the user's re
 
 ### 2. Round 1 — Independent Takes (Parallel)
 1. Launch the other installed CLIs via `roundtable.py round1`:
-   ```bash
-   python <SKILL_DIR>/scripts/roundtable.py round1 \
-     --work-dir "<WORK_DIR>" \
-     --exclude <self> \
-     --topic "<clear task or question>" \
-     --context "<path1>" --context "<path2>"
+   ```text
+   python "<SKILL_DIR>/scripts/roundtable.py" round1 --work-dir "<WORK_DIR>" --exclude <self> --topic "<clear task or question>" --context "<path1>" --context "<path2>"
    ```
    *(Use `--topic-file <path>` for long prompts. Accepted `--exclude` values: `agy`/`antigravity`/`gemini`, `claude`, `codex`, `grok`.)*
 2. **Write your own independent `round1_<self>.md`** inside `<WORK_DIR>` **before** reading the other models' outputs, using the same 4 sections (Diagnosis, Concrete Proposals, Risks & Tradeoffs, Open Questions).
 
 ### 3. Round 2 — Cross-Model Critique (Parallel)
 1. Once all Round 1 files (`round1_*.md`) exist in `<WORK_DIR>`, launch Round 2:
-   ```bash
-   python <SKILL_DIR>/scripts/roundtable.py round2 \
-     --work-dir "<WORK_DIR>" \
-     --exclude <self>
+   ```text
+   python "<SKILL_DIR>/scripts/roundtable.py" round2 --work-dir "<WORK_DIR>" --exclude <self>
    ```
    The script automatically bundles every `round1_*.md` in `<WORK_DIR>` (including your own) into `prompt_round2.md`.
 2. Read the other models' `round1_*.md` files and write your own `round2_<self>.md` responding directly to them by name (Strong Agreements, Pushback & Disagreements, Best Catches You Missed, Final Concrete Action Checklist).
