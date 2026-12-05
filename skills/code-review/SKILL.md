@@ -57,7 +57,7 @@ Each smell reads *what it is* → *how to fix*; match it against the diff:
 ### 4. Run both reviewers in fresh independent contexts (Platform-Agnostic)
 
 - **If your platform supports subagents** (e.g., Antigravity, Claude Code, Codex): launch two fresh, read-only subagents in parallel (one for **Standards**, one for **Spec**). On Claude Code, use `Explore` or `Plan` (no Edit/Write) rather than `general-purpose`. On Antigravity, use the read-only `research` subagent. Do not pass your implementation reasoning — only pass the diff commands, commit list, verification evidence (if any), and the axis-specific brief below.
-- **If your platform does not support subagents** (or if you want cross-model independence): invoke another installed read-only coding CLI — e.g. `claude -p --permission-mode plan --allowedTools "Read,Grep,Glob,Bash(git diff:*),Bash(git log:*)"`, `codex exec -s read-only`, or `agy -p --mode plan` (confirm exact flags with `<cli> --help` if a CLI has updated) — or tell the user to run the review in a fresh agent session. Never silently fall back to self-reviewing code you just wrote in the same context.
+- **If your platform does not support read-only subagents** (e.g., Grok Build or Gemini CLI without a generic Task/subagent tool, or when you want cross-model independence): invoke another installed read-only coding CLI — e.g. `claude -p --permission-mode plan --allowedTools "Read,Grep,Glob,Bash(git diff:*),Bash(git log:*)"`, `codex exec -s read-only`, or `agy -p --mode plan` (confirm exact flags with `<cli> --help` if a CLI has updated) — or tell the user to run the review in a fresh agent session. Never silently fall back to self-reviewing code you just wrote in the same context.
 
 **Standards reviewer prompt** should include:
 

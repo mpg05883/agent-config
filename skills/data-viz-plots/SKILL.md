@@ -1,7 +1,7 @@
 ---
 name: data-viz-plots
 title: Data Visualization (Universal)
-description: Create publication-quality plots and visualizations using matplotlib and seaborn. Works with ANY LLM provider (GPT, Gemini, Claude, etc.).
+description: Create publication-quality plots and visualizations using matplotlib and seaborn.
 ---
 
 # Data Visualization (Universal)

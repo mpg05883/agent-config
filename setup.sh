@@ -22,13 +22,21 @@ ln -sfn "${AGENTS_DIR}/AGENTS.md" "${HOME}/.claude/CLAUDE.md"
 ln -sfn "${AGENTS_DIR}/AGENTS.md" "${HOME}/.codex/AGENTS.md"
 ln -sfn "${AGENTS_DIR}/AGENTS.md" "${HOME}/.grok/AGENTS.md"
 
-# Safely replace ~/.claude/skills with a symlink (back up if it is a real directory)
-if [[ -d "${HOME}/.claude/skills" && ! -L "${HOME}/.claude/skills" ]]; then
-  BACKUP="${HOME}/.claude/skills.bak.$(date +%Y%m%d%H%M%S)"
-  echo "==> Backing up existing ~/.claude/skills to ${BACKUP}"
-  mv "${HOME}/.claude/skills" "${BACKUP}"
+# Link each shared skill individually into ~/.claude/skills/ so Claude-only dirs (like synced/) stay isolated
+if [[ -L "${HOME}/.claude/skills" ]]; then
+  rm "${HOME}/.claude/skills"
 fi
-ln -sfn "${AGENTS_DIR}/skills" "${HOME}/.claude/skills"
+mkdir -p "${HOME}/.claude/skills"
+if [[ -d "${AGENTS_DIR}/skills" ]]; then
+  for skill_dir in "${AGENTS_DIR}/skills"/*; do
+    [[ -d "${skill_dir}" ]] || continue
+    skill_name="$(basename "${skill_dir}")"
+    case "${skill_name}" in
+      .trash|synced) continue ;;
+    esac
+    ln -sfn "${skill_dir}" "${HOME}/.claude/skills/${skill_name}"
+  done
+fi
 
 # Link non-Claude skills (e.g. declaude) ONLY into non-Claude agents
 if [[ -d "${AGENTS_DIR}/non-claude-skills" ]]; then
@@ -238,19 +246,6 @@ if ! command -v gh >/dev/null 2>&1; then
 else
   echo "  [ok] gh already installed ($(command -v gh))"
 fi
-
-# 3. Install Superpowers plugin
-echo ""
-echo "==> Installing Superpowers plugin..."
-
-if command -v claude >/dev/null 2>&1; then
-  claude plugin install superpowers@claude-plugins-official || \
-    echo "  [note] Run 'claude plugin install superpowers@claude-plugins-official' after logging into Claude Code."
-else
-  echo "  [note] After restarting your shell, run: claude plugin install superpowers@claude-plugins-official"
-fi
-
-echo "  [note] For Codex CLI, run '/plugins install superpowers' inside a 'codex' session."
 
 echo ""
 echo "==> Setup complete. Restart your shell (or run 'source ~/.bashrc') to use any newly installed CLIs."
