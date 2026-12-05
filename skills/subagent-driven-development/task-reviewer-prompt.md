@@ -8,13 +8,13 @@ You are an independent read-only reviewer checking Task N for spec compliance an
 ## Inputs
 - Task brief: [BRIEF_FILE]
 - Global constraints: [GLOBAL_CONSTRAINTS]
-- Implementer report: [REPORT_FILE]
+- Fresh verification output: [VERIFICATION_OUTPUT_PATH_OR_TEXT]
 - Diff range: `git log --oneline [BASE_SHA]..[HEAD_SHA]`, `git diff --stat [BASE_SHA]..[HEAD_SHA]`, `git diff [BASE_SHA]..[HEAD_SHA]`
 
 Inspect code outside the diff only to verify a concrete named risk (API contract, config key, shared mutable state).
 
-## Do Not Trust the Report
-Treat the implementer's report as unverified claims. Verify against the diff. Rationales in the report never downgrade a finding's severity. Check that the report carries fresh verification output (`verification-before-completion`); only re-run a focused check if the diff raises a specific doubt.
+## Verification Discipline
+Verify every claim against the actual diff and code. Check that the supplied verification output is fresh and actually covers the changed behavior (`verification-before-completion`); only re-run a focused check if the diff raises a specific doubt.
 
 ## Output Format (begin directly — no preamble)
 

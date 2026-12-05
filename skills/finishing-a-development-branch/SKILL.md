@@ -17,12 +17,12 @@ Capture these **while still inside the workspace** (Step 4 changes directory bef
 
 **Linux / macOS / SSH (bash):**
 ```bash
-GIT_DIR=$(cd "$(git rev-parse --git-dir)" 2>/dev/null && pwd -P)
-GIT_COMMON=$(cd "$(git rev-parse --git-common-dir)" 2>/dev/null && pwd -P)
+raw=$(git rev-parse --git-dir 2>/dev/null) && GIT_DIR=$(cd "$raw" && pwd -P) || GIT_DIR=""
+raw=$(git rev-parse --git-common-dir 2>/dev/null) && GIT_COMMON=$(cd "$raw" && pwd -P) || GIT_COMMON=""
 SUPER=$(git rev-parse --show-superproject-working-tree 2>/dev/null)
-WORKTREE_PATH=$(git rev-parse --show-toplevel)
-BRANCH=$(git branch --show-current)
-MAIN_ROOT=$(git worktree list --porcelain | awk '/^worktree /{print substr($0,10); exit}')
+raw=$(git rev-parse --show-toplevel 2>/dev/null) && WORKTREE_PATH=$(cd "$raw" && pwd -P) || WORKTREE_PATH=""
+BRANCH=$(git branch --show-current 2>/dev/null)
+raw=$(git worktree list --porcelain 2>/dev/null | awk '/^worktree /{print substr($0,10); exit}') && MAIN_ROOT=$(cd "$raw" && pwd -P) || MAIN_ROOT=""
 ```
 
 **Windows (PowerShell):**
@@ -39,9 +39,9 @@ $BRANCH = git branch --show-current 2>$null
 $MAIN_ROOT = if ($rawMain) { (Resolve-Path -LiteralPath $rawMain.Line.Substring(9)).Path } else { $null }
 ```
 
-- **Normal repo** (`GIT_DIR == GIT_COMMON` or `$SUPER` non-empty): no worktree cleanup needed.
-- **Linked worktree, named branch** (`GIT_DIR != GIT_COMMON` and `$SUPER` empty, `$BRANCH` non-empty): merge, PR, or keep; provenance-checked cleanup on merge/discard.
-- **Linked worktree, detached HEAD** (`$BRANCH` empty): push as new branch + PR, or keep as-is (leave externally managed workspace in place).
+- **Normal repo** (`GIT_DIR == GIT_COMMON`, `$WORKTREE_PATH == $MAIN_ROOT`, or `$SUPER` non-empty): no worktree cleanup needed.
+- **Linked worktree, named branch** (BOTH `$GIT_DIR != $GIT_COMMON` AND `$WORKTREE_PATH != $MAIN_ROOT`, `$SUPER` empty, `$BRANCH` non-empty): merge, PR, or keep; provenance-checked cleanup on merge/discard.
+- **Linked worktree, detached HEAD** (BOTH `$GIT_DIR != $GIT_COMMON` AND `$WORKTREE_PATH != $MAIN_ROOT`, `$BRANCH` empty): push as new branch + PR, or keep as-is (leave externally managed workspace in place).
 
 ## Step 3: Confirm Base Branch & Choice
 
@@ -54,37 +54,34 @@ Discard only on explicit user request, after listing branch, commits, and worktr
 
 ## Step 4: Execute Integration
 
-- **Merge locally:** `cd "$MAIN_ROOT"` → verify `git status --porcelain` is empty (if dirty, stop and ask before touching `$MAIN_ROOT`) → `git checkout <base-branch>` → if an upstream is configured (`git rev-parse --abbrev-ref --symbolic-full-name '@{u}' 2>$null` succeeds), run `git pull --ff-only` → `git merge <feature-branch>` (if merge conflicts occur, report conflicted files and stop rather than forcing resolution) → rerun verification (`verification-before-completion`). If tests fail on the merged result, stop and leave the worktree/branch intact. Once green, run Step 5, then `git branch -d <feature-branch>`.
+- **Merge locally:** `cd "$MAIN_ROOT"` → verify `git status --porcelain` is empty (if dirty, stop and ask before touching `$MAIN_ROOT`) → `git checkout <base-branch>` → if an upstream is configured (bash: `git rev-parse --abbrev-ref --symbolic-full-name '@{u}' 2>/dev/null`; PowerShell: `git rev-parse --abbrev-ref --symbolic-full-name '@{u}' 2>$null` succeeds), run `git pull --ff-only` → `git merge --no-commit --no-ff <feature-branch>` (if merge conflicts occur, report conflicted files and stop rather than forcing resolution) → rerun verification (`verification-before-completion`). If tests fail on the staged merge, run `git merge --abort` so `<base-branch>` is never left with a broken merge commit, and leave the worktree/branch intact. Only if green, run `git commit`, then run Step 5, then `git branch -d <feature-branch>`.
 - **Push & PR:** `git push -u origin <feature-branch>` and open PR against `<base-branch>` (`gh pr create` or report remote URL). Preserve the worktree for PR feedback.
 - **Keep as-is:** Report branch name and worktree path; stop.
 - **Confirmed `discard`:** `cd "$MAIN_ROOT"` → run Step 5 (all safety checks still apply) → `git branch -D <feature-branch>`.
 
 ## Step 5: Safe Worktree Cleanup (ML Safety Checks)
 
-Runs **only** for local merge or confirmed `discard`, from `$MAIN_ROOT` (outside `$WORKTREE_PATH`), when `$WORKTREE_PATH` is a registered linked worktree (`git worktree list --porcelain` lists it, `$WORKTREE_PATH != $MAIN_ROOT`, and it is not a host-managed workspace). For host-managed workspaces, leave in place or use the platform's native workspace-exit tool.
+Runs **only** for local merge or confirmed `discard`, from `$MAIN_ROOT` (outside `$WORKTREE_PATH`), when `$WORKTREE_PATH` is a registered linked worktree (`git worktree list --porcelain` lists it, BOTH `$GIT_DIR != $GIT_COMMON` AND `$WORKTREE_PATH != $MAIN_ROOT`, and it is not a host-managed workspace). For host-managed workspaces, leave in place or use the platform's native workspace-exit tool.
 
-1. **Active training / cluster jobs:** Warn and pause if any running local training process or cluster job references `$WORKTREE_PATH` (Linux clusters: `squeue -u $USER` + `scontrol show job <id>` for `WorkDir`; Windows: `Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like "*$WORKTREE_PATH*" }`).
-2. **Unmerged commits:** Unless confirmed `discard`, verify `git log <base-branch>..<feature-branch> --oneline` is empty.
-3. **Unlink symlinks / junctions FIRST — NEVER `rm -rf` or `git worktree remove` through linked `data/` or `checkpoints/`:**
-   Check `.venv`, `.env`, `data`, `checkpoints` inside `$WORKTREE_PATH` (verified registered linked worktree, never `$MAIN_ROOT`):
-   - **Linux / macOS / SSH (bash):**
-     ```bash
-     for item in .venv .env data checkpoints; do
-       [ -L "$WORKTREE_PATH/$item" ] && rm "$WORKTREE_PATH/$item"
-     done
-     ```
-   - **Windows (PowerShell):**
+1. **Active training / cluster jobs:** Warn and pause if any running local training process or cluster job references `$WORKTREE_PATH`:
+   - **Linux clusters:** `squeue -u $USER` + `scontrol show job <id>` for `WorkDir`.
+   - **Windows (PowerShell):** Normalize `/` vs `\` and escape wildcards before matching:
      ```powershell
-     foreach ($item in @('.venv', '.env', 'data', 'checkpoints')) {
-       $p = Join-Path $WORKTREE_PATH $item
-       $fi = Get-Item -LiteralPath $p -Force -ErrorAction SilentlyContinue
-       if ($fi -and ($fi.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
-         if ($fi.PSIsContainer) { [System.IO.Directory]::Delete($p) } else { [System.IO.File]::Delete($p) }
-       }
-     }
+     $wtNorm = ($WORKTREE_PATH -replace '/', '\').TrimEnd('\')
+     $wtPat = '*' + [WildcardPattern]::Escape($wtNorm) + '*'
+     Get-CimInstance Win32_Process | Where-Object { ($_.CommandLine -replace '/', '\') -like $wtPat }
      ```
-     *(Non-recursive `[System.IO.Directory]::Delete($p)` removes the NTFS junction without touching target files and without `cmd /c`. Regular `.env` copies are removed cleanly by `git worktree remove` — do not delete `$MAIN_ROOT\.env`.)*
-   - **Verify zero links remain:** Re-check `.venv`, `.env`, `data`, `checkpoints` in `$WORKTREE_PATH` (and any other top-level reparse points/symlinks). If any symlink or reparse point remains, **abort** — never run `git worktree remove` (on Git for Windows, `git worktree remove --force` traverses NTFS junctions and silently wipes target files).
+     *Note:* `Win32_Process.CommandLine` cannot detect processes whose CWD is `$WORKTREE_PATH` without referencing the path in arguments — treat "no match" as **unknown, not guaranteed idle**.
+2. **Preflight BEFORE unlinking (unmerged commits + dirty/ignored files):**
+   - Unless confirmed `discard`, verify `git log <base-branch>..<feature-branch> --oneline` is empty.
+   - Run `git -C "$WORKTREE_PATH" status --porcelain --ignored -uall` **before** unlinking anything. Confirm no unexpected dirty/untracked files or valuable ignored regular files (copied `.env` edits, non-link `data/` or `checkpoints/`, or training outputs) will be wiped by `git worktree remove`. Ask the user before deleting any non-link ignored outputs.
+3. **Unlink symlinks / junctions FIRST — NEVER `rm -rf` or `git worktree remove` through linked `data/` or `checkpoints/`:**
+   Run the cross-platform helper from `<SKILL_DIR>` (works identically on PowerShell, Windows Git Bash `MINGW*`/`MSYS*`, and Linux/macOS — never use PowerShell 5.1 `Get-ChildItem -Recurse`):
+   ```bash
+   python "<SKILL_DIR>/scripts/worktree_links.py" unlink "$WORKTREE_PATH"
+   ```
+   The script verifies `$WORKTREE_PATH` is a registered linked worktree (and never `$MAIN_ROOT`), performs a non-descending full-tree scan (skipping real `.git` dirs and never misclassifying OneDrive/Cloud Files placeholders as junctions), logs `unlinked\t<kind>\t<path>\t<target>` before unlinking non-recursively (so links can be restored if removal is refused), and immediately re-scans to confirm zero links remain.
+   - **Abort gate:** If exit code != `0`, **abort immediately** — never run `git worktree remove` (on Git for Windows, `git worktree remove --force` traverses NTFS junctions and silently wipes target files).
 4. **Remove worktree cleanly:**
    ```bash
    git worktree remove "$WORKTREE_PATH"

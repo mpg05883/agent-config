@@ -4,6 +4,15 @@
 # Usage: log.sh <logfile> <phase> <decision> <why> <evidence> <result>
 set -euo pipefail
 
+script_dir="$(dirname -- "$0")"
+if [ -f "$script_dir/log.py" ]; then
+	if command -v python3 >/dev/null 2>&1; then
+		exec python3 "$script_dir/log.py" "$@"
+	elif command -v python >/dev/null 2>&1; then
+		exec python "$script_dir/log.py" "$@"
+	fi
+fi
+
 if [ "$#" -ne 6 ]; then
 	printf 'usage: log.sh <logfile> <phase> <decision> <why> <evidence> <result>\n' >&2
 	exit 1
@@ -12,7 +21,7 @@ fi
 logfile="$1"
 shift
 
-logdir="$(dirname "$logfile")"
+logdir="$(dirname -- "$logfile")"
 if [ -n "$logdir" ] && [ "$logdir" != "." ] && [ ! -d "$logdir" ]; then
 	mkdir -p "$logdir"
 fi
@@ -20,14 +29,14 @@ fi
 prefix=""
 if [ ! -s "$logfile" ]; then
 	prefix=$'ts\tphase\tdecision\twhy\tevidence\tresult\n'
-elif [ "$(tail -c 1 "$logfile" | wc -l)" -eq 0 ]; then
+elif [ "$(tail -c 1 -- "$logfile" | wc -l)" -eq 0 ]; then
 	prefix=$'\n'
 fi
 
 ts="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 clean() {
 	local v trimmed
-	v=$(printf '%s' "$1" | tr '\t\n\r\013\014' '     ')
+	v=$(printf '%s' "$1" | tr '\000\t\n\r\013\014\034\035\036' '         ')
 	trimmed="${v#"${v%%[![:space:]]*}"}"
 	case "$trimmed" in
 		=*|+*|-*|@*|\"*) printf "'%s" "$v" ;;

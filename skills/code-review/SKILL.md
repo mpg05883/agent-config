@@ -14,7 +14,7 @@ Review changes since a fixed point on two independent axes so one never masks th
 ## Process
 
 ### 1. Pin the fixed point
-Use the user's fixed point (SHA, branch, tag, `HEAD~5`) or default to the merge-base with `main`/`master`. Confirm `git rev-parse <fixed-point>` resolves and the diff (`git diff --merge-base <fixed-point>` plus `git ls-files --others --exclude-standard`) is non-empty. List commits with `git log <fixed-point>..HEAD --oneline`.
+Use the user's fixed point (SHA, branch, tag, `HEAD~5`) or default to the merge-base with `main`/`master`. Confirm `git rev-parse <fixed-point>` resolves and the diff (`git diff --merge-base <fixed-point>` plus any untracked files from `git ls-files --others --exclude-standard`) is non-empty. Include untracked files' **contents** for reviewers (e.g., `git diff --no-index /dev/null <file>` or pass file contents directly), not just filenames. List commits with `git log <fixed-point>..HEAD --oneline`.
 
 ### 2. Identify Spec & Standards sources
 - **Spec (in order):** user-supplied path/issue → `docs/`/`specs/`/`notes/`/`.scratch/` matching branch → issue/PR refs in commits (`gh`) → verbatim task prompt/plan from this conversation. If none exists, ask; if confirmed absent, skip the Spec reviewer and note `"no spec available"`.
@@ -24,7 +24,7 @@ Use the user's fixed point (SHA, branch, tag, `HEAD~5`) or default to the merge-
 - **Antigravity:** Spawn 2 parallel `research` subagents (read-only).
 - **Claude Code:** Spawn 2 parallel `Explore` or `Plan` subagents (no Edit/Write).
 - **Codex:** Spawn 2 parallel read-only subagents (`spawn_agent`).
-- **Platforms without subagents (e.g., Grok Build, Gemini CLI):** Invoke another installed read-only CLI (`codex exec -s read-only`, `agy -p --mode plan`, or `claude -p --permission-mode plan --allowedTools "Read,Grep,Glob,Bash(git diff:*),Bash(git log:*),Bash(git ls-files:*),Bash(git rev-parse:*)"` — preferably pass coordinator-generated diff text rather than allowing `--output=` flags) or ask the user to run the review in a fresh session. Never silently self-review.
+- **Platforms without subagents (e.g., Grok Build, Gemini CLI):** Invoke another installed read-only CLI (`codex exec -s read-only`, `agy -p --mode plan`, or `claude -p --permission-mode plan --settings <temp_no_hooks.json> --allowedTools "Read,Grep,Glob"` where `<temp_no_hooks.json>` contains `{"disableAllHooks": true}` so Stop hooks do not corrupt or block reviewer stdout, passing coordinator-generated diff text + untracked contents directly — omit `Bash(git diff:*)` since `git diff --output=<file>` can write files even in plan mode) or ask the user to run the review in a fresh session. Never silently self-review.
 
 **Standards reviewer brief:**
 > Diff commands (or pre-generated diff text), commit list, standards-source files, and the **absolute path** to `smell-baseline.md` (since fresh subagents run in the repo `cwd`). Report per file/hunk: (a) documented standard breaches (cite file + rule as hard violations); (b) judgement-call smells (quote hunk; repo standards override; skip tool-enforced rules). Under 400 words.

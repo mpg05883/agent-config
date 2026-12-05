@@ -11,10 +11,10 @@ description: Ensure an isolated workspace before feature work, refactors, or pla
 
 **Linux / macOS / SSH (bash):**
 ```bash
-GIT_DIR=$(cd "$(git rev-parse --git-dir)" 2>/dev/null && pwd -P)
-GIT_COMMON=$(cd "$(git rev-parse --git-common-dir)" 2>/dev/null && pwd -P)
+raw=$(git rev-parse --git-dir 2>/dev/null) && GIT_DIR=$(cd "$raw" && pwd -P) || GIT_DIR=""
+raw=$(git rev-parse --git-common-dir 2>/dev/null) && GIT_COMMON=$(cd "$raw" && pwd -P) || GIT_COMMON=""
 SUPER=$(git rev-parse --show-superproject-working-tree 2>/dev/null)
-BRANCH=$(git branch --show-current)
+BRANCH=$(git branch --show-current 2>/dev/null)
 ```
 
 **Windows (PowerShell):**
@@ -35,8 +35,19 @@ $BRANCH = git branch --show-current 2>$null
 
 1. **Native worktree tool (preferred):** If the harness provides `EnterWorktree`, `WorktreeCreate`, `/worktree`, or `--worktree`, use it and skip to Step 2.
 2. **Git worktree fallback:**
-   - Choose directory in order: declared repo/global preference → existing `.worktrees/` → existing `worktrees/` → new `.worktrees/`.
-   - Verify the worktree parent dir is ignored (`git check-ignore -q .worktrees/` — check exit code `0`, i.e. `$LASTEXITCODE -eq 0` in PowerShell, using a trailing `/` when `.worktrees` does not exist yet). If not ignored, append `/.worktrees` to `<git-common-dir>/info/exclude` (local to this repo and shared across worktrees — do not auto-commit `.gitignore` without asking).
+   - Choose directory `<wt-dir>` in order: declared repo/global preference → existing `.worktrees/` → existing `worktrees/` → new `.worktrees/`.
+   - If `<wt-dir>` is **inside the repository** (skip repo exclude if `<wt-dir>` is external to the repo), verify the **actual selected** parent dir is ignored (`git check-ignore -q "<wt-dir>/"` — check exit code `0`, i.e. `$LASTEXITCODE -eq 0` in PowerShell, using a trailing `/` when `<wt-dir>` does not exist yet). If not ignored, append `/<wt-dir>` to `<git-common-dir>/info/exclude` (local to this repo and shared across worktrees — do not auto-commit `.gitignore` without asking). On PowerShell 5.1, never use `>>` (which writes UTF-16LE and corrupts git exclude files); write UTF-8 without BOM:
+     ```powershell
+     $exclude = Join-Path $GIT_COMMON 'info\exclude'
+     $infoDir = Split-Path -Parent $exclude
+     if (-not (Test-Path -LiteralPath $infoDir)) { New-Item -ItemType Directory -Path $infoDir -Force | Out-Null }
+     $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+     $lines = if (Test-Path -LiteralPath $exclude) { [System.IO.File]::ReadAllLines($exclude) } else { @() }
+     $entry = "/$($wtDir.Trim('/\'))"
+     if ($lines -notcontains $entry) {
+       [System.IO.File]::WriteAllLines($exclude, ($lines + $entry), $utf8NoBom)
+     }
+     ```
    - Create and enter using a slugged folder name (`/` → `-` so `feat/foo` does not leave nested empty dirs): `git worktree add "<dir>/<branch-slug>" -b "<branch>"`.
    - If the sandbox blocks `git worktree add`, tell the user and work in place.
 
@@ -52,13 +63,13 @@ Never blindly run `pip install` or `poetry install` in a new ML worktree unless 
     $MAIN_ROOT = if ($rawMain) { (Resolve-Path -LiteralPath $rawMain.Line.Substring(9)).Path } else { $null }
     ```
 - **What to link (only if present in `$MAIN_ROOT` and absent in worktree):**
-  - Always link `.venv` and `.env`.
+  - Always link `.venv` and `.env`. Warn that a linked `.venv` is **shared and writable** — running `pip install` or `uv pip install` mutates `$MAIN_ROOT\.venv` for all worktrees.
   - Link `data` and `checkpoints` **only when needed for the task** — warn that linked directories are **shared and writable** across worktrees (ensure training writes to unique run subdirs, e.g., Hydra/W&B run IDs, so concurrent worktrees never overwrite each other).
-  - **Ignore guard (required before/after linking):** Trailing-slash `.gitignore` rules like `data/` fail `git check-ignore -q data` on absent dirs and do not ignore POSIX symlinks. Ensure anchored slash-less entries (`/.venv`, `/.env`, `/data`, `/checkpoints`) exist in `<git-common-dir>/info/exclude` (note: shared by every worktree of the repo), and confirm `git check-ignore -q "<item>"` exits `0` in the worktree after linking.
+  - **Ignore guard (required before/after linking):** Trailing-slash `.gitignore` rules like `data/` fail `git check-ignore -q data` on absent dirs and do not ignore POSIX symlinks. Before adding `/data` or `/checkpoints` to `<git-common-dir>/info/exclude`, check `git ls-files --error-unmatch "<item>"` (bash: `2>/dev/null`; PowerShell: `2>$null`) so tracked directories are never hidden. For untracked linked items, ensure anchored slash-less entries (`/.venv`, `/.env`, and untracked `/data`, `/checkpoints`) exist in `<git-common-dir>/info/exclude` (using UTF-8 without BOM on PowerShell; shared by every worktree of the repo), and confirm `git check-ignore -q "<item>"` exits `0` in the worktree after linking.
 - **How to link:**
   - **Linux / macOS / SSH (`uname -s` is `Linux` or `Darwin` only — NEVER run `ln -s` under Windows Git Bash / MINGW / MSYS, which silently copies multi-GB dirs by default):** `ln -s "$MAIN_ROOT/<item>" "<item>"`
   - **Windows (PowerShell):** `New-Item -ItemType Junction -Path "<item>" -Target (Join-Path $MAIN_ROOT "<item>")` for directories (`.venv`, `data`, `checkpoints`) — never use `cmd /c mklink`. For `.env`, use a file symlink if elevated/Developer Mode is enabled, else `Copy-Item -LiteralPath (Join-Path $MAIN_ROOT '.env') -Destination '.env'`.
-- **Editable-install guard (critical for `.venv`):** An editable install (`uv pip install -e .`) inside `$MAIN_ROOT\.venv` may silently import from `$MAIN_ROOT` instead of the worktree. Verify with `python -c "import <pkg>; print(<pkg>.__file__)"` or run with `PYTHONPATH=.` (bash) / `$env:PYTHONPATH = "."` (PowerShell).
+- **Editable-install guard (mandatory for `.venv`):** An editable install (`uv pip install -e .`) inside `$MAIN_ROOT\.venv` may silently import from `$MAIN_ROOT` instead of the worktree. You **must** verify import origin before running tests or code: `python -c "import <pkg>; print(<pkg>.__file__)"` and confirm the path resolves inside the worktree. If it points to `$MAIN_ROOT`, set `PYTHONPATH=.` (bash) / `$env:PYTHONPATH = "."` (PowerShell) for flat layouts, or `PYTHONPATH=src` / `$env:PYTHONPATH = "src"` for `src/` layouts (note: `PYTHONPATH=.` does not cover `src/` layouts).
 - **Cleanup reminder:** Never `rm -rf` or `git worktree remove --force` through linked `data/` or `checkpoints/` — always follow `finishing-a-development-branch` to unlink junctions/symlinks first.
 
 ## Step 3: Verify Clean Baseline

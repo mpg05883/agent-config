@@ -14,18 +14,24 @@ Audit, evaluate, and improve project instruction files (`AGENTS.md`, `CLAUDE.md`
 
 ### Phase 1: Discovery
 
-Find all instruction files in the repository:
+Find all instruction files in the repository (prune heavy/excluded directories before descent and do not follow symlinks or NTFS junctions):
 
 ```bash
-find . \( -name "CLAUDE.md" -o -name "AGENTS.md" -o -name ".claude.md" -o -name ".claude.local.md" -o -name "CLAUDE.local.md" \) \
-  -not -path "*/node_modules/*" -not -path "*/.venv/*" -not -path "*/AppData/*" 2>/dev/null | head -50
+find . \( -name .git -o -name node_modules -o -name .venv -o -name .worktrees -o -name data -o -name checkpoints -o -name AppData \) -prune -o \
+  -type f \( -name "CLAUDE.md" -o -name "AGENTS.md" -o -name ".claude.md" -o -name ".claude.local.md" -o -name "CLAUDE.local.md" \) -print 2>/dev/null
 ```
 
-PowerShell equivalent:
+PowerShell / cross-platform equivalent:
 
 ```powershell
-Get-ChildItem -Recurse -Include CLAUDE.md,AGENTS.md,.claude.md,CLAUDE.local.md,.claude.local.md -ErrorAction SilentlyContinue | Where-Object { $_.FullName -notmatch 'node_modules|\.venv|AppData' } | Select-Object -First 50
+# Fast tracked-only check (misses gitignored *.local.md):
+git ls-files -- '*CLAUDE.md' '*AGENTS.md' '*.claude.md'
+
+# Full pruned walk (prunes excluded dirs and skips symlinks/NTFS junctions before descent):
+python -c "import os; skip={'.git','node_modules','.venv','.worktrees','data','checkpoints','AppData'}; names={'CLAUDE.md','AGENTS.md','.claude.md','CLAUDE.local.md','.claude.local.md'}; [print(os.path.join(r,f)) for r,ds,fs in os.walk('.',followlinks=False) if not ds.__setitem__(slice(None),[d for d in ds if d not in skip and not os.path.islink(os.path.join(r,d)) and not (getattr(os.lstat(os.path.join(r,d)),'st_file_attributes',0)&0x400)]) for f in fs if f in names]"
 ```
+
+Do not silently truncate discovery output (e.g., `| head -50` or `Select-Object -First 50`). If you cap the per-file report on a large repo, still record the true total in `Files found: X` and state how many files were omitted.
 
 | Type | Location | Purpose |
 |------|----------|---------|

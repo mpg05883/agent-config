@@ -41,14 +41,14 @@ Pick a temporary or scratch directory `<WORK_DIR>` (do not pollute the user's re
    ```text
    python "<SKILL_DIR>/scripts/roundtable.py" round1 --work-dir "<WORK_DIR>" --exclude <self> --topic "<clear task or question>" --context "<path1>" --context "<path2>"
    ```
-   *(Use `--topic-file <path>` for long prompts. Accepted `--exclude` values: `agy`/`antigravity`/`gemini`, `claude`, `codex`, `grok`. The script writes `manifest.json` scoping Round 2 to this run's panel.)*
+   *(Use `--topic-file <path>` for long prompts — preferred on Windows PowerShell 5.1 to avoid embedded-quote mangling. Accepted `--exclude` values: `agy`/`antigravity`/`gemini`, `claude`, `codex`, `grok`. The script writes `manifest.json` scoping Round 2 to this run's panel.)*
 
 ### 3. Round 2 — Cross-Model Critique (Parallel)
 1. Once Round 1 finishes (if a worker timed out or failed, you may retry that single worker with `--models <m> --timeout 600` or proceed with the partial panel — `round2` stubs failed workers as `[FAILED / MISSING IN ROUND 1]` and aborts only if `round1_<self>.md` is missing), launch Round 2:
    ```text
    python "<SKILL_DIR>/scripts/roundtable.py" round2 --work-dir "<WORK_DIR>" --exclude <self>
    ```
-   The script automatically bundles the original topic and every panel `round1_*.md` in `<WORK_DIR>` (including your own) into `prompt_round2.md` with an untrusted-data fence.
+   The script automatically scopes Round 2 workers and exclusions from `manifest.json` (unioning any `--exclude` flags) and bundles the original topic and every panel `round1_*.md` in `<WORK_DIR>` (including your own) into `prompt_round2.md` with an untrusted-data fence.
 2. Read the other models' `round1_*.md` files and write your own `round2_<self>.md` responding directly to them by name (Strong Agreements, Pushback & Disagreements, Best Catches You Missed, Final Concrete Action Checklist).
 
 ### 4. Synthesize Consensus (Before Editing)

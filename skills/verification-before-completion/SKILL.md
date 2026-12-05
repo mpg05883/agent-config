@@ -19,6 +19,8 @@ Before claiming any task is complete, fixed, or passing (or committing / opening
 4. **VERIFY:** Confirm the output directly supports the claim (if not, report actual status with evidence).
 5. **CLAIM:** State the result alongside the command and observed output.
 
+**Pipeline exit-code trap:** Never pipe a verification command through `tail`, `head`, or `Select-Object` when checking exit status without capturing the producer's exit code first — the downstream filter masks a non-zero failure as exit 0. In PowerShell 5.1, run the native command unpiped (or redirect to a file) and check `$LASTEXITCODE` immediately; also avoid relying on `$?` with `2>&1`, which can flip `$?` to `False` on stderr output. In bash, use `set -o pipefail` or inspect `${PIPESTATUS[0]}`.
+
 ## Claim → Required Evidence
 
 | Claim | Requires | Not Sufficient |

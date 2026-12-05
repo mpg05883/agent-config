@@ -3,7 +3,8 @@
 
 Usage:
   python log.py <logfile> <phase> <decision> <why> <evidence> <result>
-  python log.py --json <logfile>  # JSON object on stdin
+  python log.py --json <logfile>                    # JSON object on stdin
+  python log.py --json-file <json_path> <logfile>   # JSON object from file
 """
 
 from __future__ import annotations
@@ -49,7 +50,7 @@ def clean(value: str) -> str:
 
 
 @contextmanager
-def _exclusive_lock(fd: int, timeout_s: float = 2.0) -> Iterator[None]:
+def _exclusive_lock(fd: int, timeout_s: float = 10.0) -> Iterator[None]:
     if os.name == "nt":
         import msvcrt
 
@@ -92,28 +93,49 @@ def _exclusive_lock(fd: int, timeout_s: float = 2.0) -> Iterator[None]:
                 pass
 
 
+def _parse_json_payload(raw: str, source: str) -> list[str]:
+    try:
+        obj = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"log.py: invalid JSON from {source}: {exc}") from exc
+    if not isinstance(obj, dict):
+        raise ValueError(f"log.py: JSON from {source} must be an object")
+    missing = [k for k in REQUIRED_FIELDS if k not in obj]
+    if missing:
+        raise ValueError(f"log.py: missing JSON keys: {', '.join(missing)}")
+    values: list[str] = []
+    for k in REQUIRED_FIELDS:
+        val = obj[k]
+        if not isinstance(val, (str, int, float, bool)):
+            raise ValueError(
+                f"log.py: JSON field '{k}' must be a string or scalar, got {type(val).__name__}"
+            )
+        values.append(str(val))
+    return values
+
+
 def _parse_args(argv: list[str]) -> tuple[Path, list[str]]:
     if len(argv) == 3 and argv[1] == "--json":
         logfile = Path(argv[2])
-        raw = sys.stdin.read().lstrip("\ufeff")
-        try:
-            obj = json.loads(raw)
-        except json.JSONDecodeError as exc:
-            raise ValueError(f"log.py: invalid JSON on stdin: {exc}") from exc
-        if not isinstance(obj, dict):
-            raise ValueError("log.py: stdin JSON must be an object")
-        missing = [k for k in REQUIRED_FIELDS if k not in obj]
-        if missing:
-            raise ValueError(f"log.py: missing JSON keys: {', '.join(missing)}")
-        values = [str(obj[k]) for k in REQUIRED_FIELDS]
-        return logfile, values
+        raw = sys.stdin.buffer.read().decode("utf-8-sig", errors="replace")
+        return logfile, _parse_json_payload(raw, "stdin")
 
-    if len(argv) == 7 and argv[1] != "--json":
+    if len(argv) == 4 and argv[1] == "--json-file":
+        json_path = Path(argv[2])
+        logfile = Path(argv[3])
+        try:
+            raw = json_path.read_bytes().decode("utf-8-sig", errors="replace")
+        except OSError as exc:
+            raise ValueError(f"log.py: could not read JSON file '{json_path}': {exc}") from exc
+        return logfile, _parse_json_payload(raw, str(json_path))
+
+    if len(argv) == 7 and argv[1] not in ("--json", "--json-file"):
         return Path(argv[1]), list(argv[2:7])
 
     raise ValueError(
         "usage: log.py <logfile> <phase> <decision> <why> <evidence> <result>\n"
-        "   or: log.py --json <logfile>"
+        "   or: log.py --json <logfile>\n"
+        "   or: log.py --json-file <json_path> <logfile>"
     )
 
 
@@ -145,7 +167,7 @@ def main(argv: list[str]) -> int:
                 os.lseek(fd, size - 1, os.SEEK_SET)
                 if os.read(fd, 1) != b"\n":
                     prefix = "\n"
-            payload = (prefix + row).encode("utf-8")
+            payload = (prefix + row).encode("utf-8", errors="replace")
             os.lseek(fd, 0, os.SEEK_END)
             view = memoryview(payload)
             written = 0
@@ -154,6 +176,9 @@ def main(argv: list[str]) -> int:
                 if n <= 0:
                     raise OSError("log.py: short write")
                 written += n
+    except TimeoutError as exc:
+        sys.stderr.write(str(exc) + "\n")
+        return 1
     finally:
         os.close(fd)
     return 0
