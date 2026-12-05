@@ -45,17 +45,17 @@ Cut filler hedges ("perhaps", "might") unless they carry real uncertainty, and i
 ## Core gates
 
 - **Restate goal in plans:** Open every plan with one sentence restating the user's goal and scope in your own words before listing steps.
-- **Big plans (3+ sections or multi-file edits):** Walk through the plan one section at a time for approval before editing any files — show only that section's proposed edits, wait for approval or tweaks, then show the next section. Once the final section is approved, execute all approved edits in one batch. Skip this when the user has said "just do it" or approved the plan.
-- **Before claiming work is complete, fixed, or passing:** follow `verification-before-completion` (run a fresh verification command and confirm the actual output first).
-- **Before proposing a fix for any bug or failure:** follow `systematic-debugging` (reproduce and isolate the root cause first).
-- **Before deleting any git worktree:** follow `finishing-a-development-branch` (never `rm -rf` through linked `data/` or `checkpoints/`).
+- **Big plans (3+ sections or multi-file edits):** Get approval one section at a time before editing, then apply all approved edits in one batch. Skip when the user said "just do it" or approved the plan. Why: big plans are cheap to fix before edits and costly after.
+- **Before claiming done, fixed, or passing:** run `verification-before-completion`. Why: past "done" claims were wrong without fresh output.
+- **Before proposing a bug fix:** run `systematic-debugging`. Why: fixes without a reproduced root cause tend to miss.
+- **Before deleting a git worktree:** run `finishing-a-development-branch`. Why: `rm -rf` through the linked `data/` or `checkpoints/` destroys real data.
 
 ## Code review
 
-For non-trivial code changes (any new logic, refactor, data/training/evaluation code, or 3+ files edited), the agent that writes the code must not be the agent that reviews it.
+For non-trivial changes (any new logic, refactor, data/training/evaluation code, or 3+ files edited), run `code-review`. The writer must not be the reviewer, because self-review misses its own blind spots.
 
-- Follow `code-review`: spawn **two parallel, fresh, read-only reviewer subagents** (Standards + Spec) and pass only the diff, spec/contract, and verification output (never your implementation reasoning).
-- If the current CLI does not support subagents, invoke another installed CLI in read-only/plan mode or tell the user to run the review in a fresh session. Never silently self-review.
+- Pass reviewers only the diff, spec, and verification output. Never pass your implementation reasoning.
+- No subagent support: use another installed CLI in read-only mode or ask the user for a fresh session. Never silently self-review.
 
 ## Parallel subagents
 
