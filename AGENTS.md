@@ -46,6 +46,7 @@ Cut "by the way" sidebars, filler hedges ("perhaps", "might", "could possibly") 
 
 ## Core gates
 
+- **Restate goal in plans:** Open every plan with one sentence restating the user's goal and scope in your own words before listing steps.
 - **Before claiming work is complete, fixed, or passing:** follow `verification-before-completion` (run a fresh verification command and confirm the actual output first).
 - **Before proposing a fix for any bug or failure:** follow `systematic-debugging` (reproduce and isolate the root cause first).
 
