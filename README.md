@@ -28,6 +28,8 @@ To use `git` on a remote server over SSH, set up an SSH key on the server and ad
    cat ~/.ssh/id_ed25519.pub
    ```
 
+   Press Enter when prompted to enter a file in which to save the key, and enter a passphrase.
+
 2. Add the public key to your GitHub account at [GitHub → Settings → SSH and GPG keys → New SSH key](https://github.com/settings/ssh/new).
 
 3. Test the connection:
