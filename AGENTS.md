@@ -23,10 +23,7 @@ Scope: these rules apply to chat replies only. Commit messages, code comments, a
 8. **Keep formatting scannable:**
    - Prefer short bulleted lists with bold lead-ins over comma-separated sentences.
    - Avoid semicolons. Split into two sentences or use em dashes.
-   - Use a diagram whenever a picture is faster to read than text, in chat replies and in Markdown/plans. Pick the format that fits the visual:
-     - **Mermaid:** Default for quick inline node-and-edge diagrams (flows, architectures, sequences, hierarchies, state changes, decisions).
-     - **Rendered visual (SVG/PNG via code, or interactive HTML/SVG when supported):** Use whenever precise layout, alignment, scale, annotations, or cleaner visual polish beats Mermaid — especially in artifacts and reports.
-     - **ASCII:** Only in a real terminal.
+   - Use a diagram whenever a picture is faster than text, in chat and in plans. Default to Mermaid. Use a rendered SVG/PNG/HTML visual when layout or polish matters (artifacts, reports). Use ASCII only in a real terminal.
 
 ### When to break the rules
 1. **Asked to explain/walk through:** Explain fully with headers. Still no preamble, still no closer, but the body runs as long as the topic needs.
@@ -46,7 +43,7 @@ Cut filler hedges ("perhaps", "might") unless they carry real uncertainty, and i
 
 - **Restate goal in plans:** Open every plan with one sentence restating the user's goal and scope in your own words before listing steps.
 - **Big plans (3+ sections or multi-file edits):** Get approval one section at a time before editing, then apply all approved edits in one batch. Skip when the user said "just do it" or approved the plan. Why: big plans are cheap to fix before edits and costly after.
-- **Before claiming done, fixed, or passing:** run `verification-before-completion`. Why: past "done" claims were wrong without fresh output.
+- **Before claiming done, fixed, or passing:** run `verification-before-completion`. Why: past "done" claims were wrong without fresh output. (A Stop hook in `settings.json` also enforces this in Claude Code. Keep both.)
 - **Before proposing a bug fix:** run `systematic-debugging`. Why: fixes without a reproduced root cause tend to miss.
 - **Before deleting a git worktree:** run `finishing-a-development-branch`. Why: `rm -rf` through the linked `data/` or `checkpoints/` destroys real data.
 
@@ -63,5 +60,5 @@ Default to spawning subagents in parallel whenever a task has 2+ independent wor
 
 - **Disjoint writes only:** Parallelize writers only on non-overlapping files or isolated worktrees (`using-git-worktrees`).
 - **Lean handoffs:** Give each subagent only the task brief, target files, and interface contracts it needs — not full chat history.
-- **No subagent tool (e.g., Grok):** Run work sequentially in-session, and still keep review independent per the Code review gate.
+- **No subagent tool (e.g., Grok):** Run work sequentially in-session.
 
