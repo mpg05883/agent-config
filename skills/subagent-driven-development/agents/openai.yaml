@@ -1,0 +1,5 @@
+interface:
+  display_name: "Subagent-Driven Development"
+  short_description: "Execute multi-task plans with fresh subagents and independent reviews"
+policy:
+  allow_implicit_invocation: false

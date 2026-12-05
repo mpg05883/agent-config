@@ -1,5 +1,5 @@
 interface:
   display_name: "Find Skills"
-  short_description: "Discover and install agent skills"
+  short_description: "Search and vet skills from the open skills ecosystem"
 policy:
   allow_implicit_invocation: false

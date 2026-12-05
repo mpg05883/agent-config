@@ -1,6 +1,7 @@
 ---
 name: deslop
 description: "Clean AI-generated code slop (extra comments, abnormal defensive checks, type-escape casts, deep nesting) from the current branch diff before review or PR, preserving behavior."
+disable-model-invocation: true
 ---
 
 # Deslop
@@ -14,10 +15,10 @@ Remove AI-generated code slop introduced in the current branch diff while strict
    - `git merge-base HEAD <base>`
    - `git diff <merge-base-sha>`
    - Also check untracked files via `git status --porcelain`.
-3. **Capture baseline and snapshot.** Record any pre-existing test/lint/typecheck failures before editing. Snapshot the working tree with `git diff HEAD --binary --output=<scratch-file>` so pre-existing uncommitted edits are never lost.
+3. **Capture baseline and snapshot.** Record pre-existing test/lint/typecheck failures before editing. Snapshot tracked edits with `git diff HEAD --binary --output=<scratch-file>` (note: this does not capture untracked files — never delete or overwrite untracked files listed by `git status --porcelain`).
 4. **Clean focused slop only:**
    - Unnecessary comments or comments inconsistent with local style.
-   - Abnormal defensive checks or `try/catch` blocks on trusted internal paths.
+   - Abnormal defensive checks or `try/catch` blocks on trusted internal paths (verify caller contracts first before removing any check).
    - Type-escape casts (e.g., `any`, unchecked casts) used only to silence type errors.
    - Deeply nested branches that simplify cleanly with early returns.
    - Patterns inconsistent with the surrounding file and codebase.

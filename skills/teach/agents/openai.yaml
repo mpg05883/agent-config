@@ -1,0 +1,5 @@
+interface:
+  display_name: "Teach"
+  short_description: "Explain how a system works and why it was built that way"
+policy:
+  allow_implicit_invocation: false

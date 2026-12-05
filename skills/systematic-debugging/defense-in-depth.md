@@ -2,20 +2,17 @@
 
 ## Overview
 
-When you fix a bug caused by invalid data, adding validation at one place feels sufficient. But that single check can be bypassed by different code paths, refactoring, or mocks.
+After fixing a bug caused by invalid data or state, add validation at the **trust boundary that failed** plus a regression test — and add secondary checks only where a distinct failure mode or bypass path genuinely exists. Avoid scattering redundant `try/except` blocks on trusted internal paths (which creates slop that `deslop` removes).
 
-**Core principle:** Validate at EVERY layer data passes through. Make the bug structurally impossible.
+## Layers (Apply Only Where Justified)
 
-## The Four Layers
-
-1. **Layer 1 — Entry Point Validation:** Reject obviously invalid input at the boundary (missing paths, wrong shapes/dtypes, invalid config values).
-2. **Layer 2 — Core Logic Validation:** Assert invariants inside the function or module that consumes the data.
-3. **Layer 3 — Environment Guards:** Prevent dangerous operations in specific contexts (e.g., refusing writes outside temp dirs during tests, refusing full training/SLURM runs during smoke tests).
-4. **Layer 4 — Diagnostic Instrumentation:** Log enough context (inputs, shapes, paths, stack) right before risky operations so future failures are immediately traceable.
+1. **Entry Point / Trust Boundary:** Reject invalid external input, missing paths, wrong tensor shapes/dtypes, or bad config values at the boundary that failed.
+2. **Core Invariant Assertion:** Assert critical domain invariants inside the consuming function only if multiple callers can bypass Layer 1.
+3. **Environment Guard:** Block dangerous operations in the wrong context (e.g., refusing writes outside temp dirs during tests, or refusing full training/SLURM runs during smoke tests).
+4. **Diagnostic Logging:** Log inputs, shapes, and paths right before risky operations when failures would otherwise be opaque.
 
 ## Applying the Pattern
 
 1. Trace the data flow from origin to failure.
-2. Map all checkpoints data passes through.
-3. Add validation at each layer.
-4. Verify each layer independently (try bypassing Layer 1 and confirm Layer 2 catches it).
+2. Place the primary check at the boundary that actually failed and add a regression test.
+3. Add an inner guard only if another real caller can reach the bug without crossing Layer 1.

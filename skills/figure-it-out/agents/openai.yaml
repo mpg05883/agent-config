@@ -1,0 +1,5 @@
+interface:
+  display_name: "Figure It Out"
+  short_description: "Run large or unattended work with baseline harness and decision log"
+policy:
+  allow_implicit_invocation: false

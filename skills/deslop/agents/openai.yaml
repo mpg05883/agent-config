@@ -1,0 +1,5 @@
+interface:
+  display_name: "Deslop"
+  short_description: "Clean AI-generated code slop from the branch diff before PR"
+policy:
+  allow_implicit_invocation: false

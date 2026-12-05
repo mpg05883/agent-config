@@ -8,7 +8,7 @@ When assessing a candidate for deepening, classify its dependencies. The categor
 
 ### 1. In-process
 
-Pure computation, in-memory state, no I/O. Always deepenable: merge the modules and test through the new interface directly. No adapter needed.
+Pure computation, in-memory state, no I/O. Usually deepenable when merging simplifies caller interfaces: combine the modules and test through the new interface directly (no adapter needed).
 
 ### 2. Local-substitutable
 
@@ -29,7 +29,7 @@ Third-party services you don't control (e.g., external APIs, W&B remote sync). T
 
 ## Testing strategy: replace, don't layer
 
-- Old unit tests on shallow modules become waste once tests at the deepened module's interface exist; delete them.
+- Once interface-level tests cover the deepened module's observable behavior, retire redundant unit tests on obsolete shallow internals (keep any unit test that guards a subtle edge case not easily exercised through the public seam).
 - Write new tests at the deepened module's interface. The **interface is the test surface**.
 - Tests assert on observable outcomes through the interface, not internal state.
 - Tests should survive internal refactors, since they describe behaviour, not implementation. If a test has to change when the implementation changes, it's testing past the interface.

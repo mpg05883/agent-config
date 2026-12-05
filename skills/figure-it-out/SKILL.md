@@ -6,40 +6,26 @@ disable-model-invocation: true
 
 # Figure It Out
 
-Design an auditable execution playbook when no narrower workflow fits: a large migration, an ambitious multi-part refactor, or unattended work a human reviews after stepping away. Track phases in the runtime's task list, or in the decision log if no task tool exists.
+Auditable execution playbook for large migrations, ambitious refactors, or unattended runs a human reviews later.
 
-## Phase A: Frame
+## 1. Frame
+State up front:
+- **Definition of done:** a falsifiable predicate.
+- **Quantified scope & external gates:** rough units, blockers, and external sign-offs (a local stand-in never satisfies an external sign-off).
+- **Unattended check:** Before a multi-hour or unattended run, present framing/tradeoffs once and confirm permission/sandbox mode so it won't stall on prompts.
 
-Ground first, then commit. State:
-- **Definition of done** as a falsifiable predicate.
-- **Quantified scope** (rough units, effort, and surfaced blockers).
-- **External gates** (soaks, human sign-offs). Treat external sign-offs as unresolved until actually obtained; a local stand-in never satisfies them.
-- **Rigor level** (gates and artifacts, not "try harder") — high for one-way doors and wide blast radius, lighter for reversible steps.
-- **Unattended check:** Before a multi-hour or unattended run, present framing/tradeoffs once and confirm permission/sandbox mode so the run does not stall on approval prompts. Reversible work otherwise proceeds without blocking on the human.
+## 2. Harness Before Edits
+- Decompose into atomic, independently landable units ordered riskiest-unknown-first.
+- Build the verification harness and capture the pre-change baseline before editing code.
+- **Validate the gate:** A gate counts only once its first run shows what it bound to, items run vs expected, exit codes, and (where reversible) a planted failure turning it red.
+- Use `codebase-design` / `blast-radius` (or `roundtable`) for one-way doors only, and `using-git-worktrees` for isolated parallel seams (separate shared stores/ports/envs before adding locks).
 
-## Phase B: Design the Workflow
+## 3. Hypothesis Loop & Decision Log
+For each unit:
+1. State hypothesis, make the smallest change, and measure against the real artifact (never self-report).
+2. Keep if it advances; if it regresses, revert **only the experiment's owned edits** (preserve pre-existing changes). Route unexpected failures through `systematic-debugging`.
+3. Grade every check strictly: `VERIFIED`, `NOT VERIFIED`, or `INCONCLUSIVE` (`INCONCLUSIVE` is never a pass).
+4. Append a row to `decisions.tsv` (`ts	phase	decision	why	evidence	result`; append-only, pointer evidence only — see `show-me-your-work` if full format is needed).
 
-- **Harness before features.** Decompose into atomic, independently landable units ordered riskiest-unknown-first. Build the verification harness and capture the pre-change baseline before editing code so checks read as old vs new.
-- **Validate the gate.** A gate counts only once its first run shows what it bound to, how many items ran vs expected, each step's exit code, and (where safely reversible) a planted failure turning it red.
-- **One-way doors only.** Use `codebase-design` and `blast-radius` for consequential interface or impact decisions (or `roundtable` when multi-perspective critique is warranted). No second design round over a settled design.
-- **Separate per worker, then lock.** Parallelize only across clean seams using `using-git-worktrees`. Separate shared runtime resources (stores, virtualenvs, test DBs, ports) per worker before adding locks.
-- Write the phase list down so a human can review it.
-
-## Phase C: Run the Hypothesis Loop
-
-Verify each unit before starting the next:
-1. State the hypothesis, make the smallest change, and measure against the predicate on the real artifact (never a self-report).
-2. Keep the change if it advances; if it regresses, restore **only the experiment's owned changes** (preserving pre-existing edits).
-3. Route unexpected failures through `systematic-debugging`.
-4. Grade every check strictly as `VERIFIED`, `NOT VERIFIED`, or `INCONCLUSIVE` (`INCONCLUSIVE` is never a pass).
-
-## Phase D: Audit Trail
-
-Log decision points, pivots, reverts, and verified units as each lands via `show-me-your-work` (`decisions.tsv`). Commit the trail when the work is ambitious enough that a reviewer needs it to trust the result.
-
-## Phase E: Verify and Hand Back
-
-1. Run `verification-before-completion` against the Phase A predicate on the real product.
-2. Run the independent read-only review required by `AGENTS.md` (e.g., `code-review`) for non-trivial code.
-3. Encode any recurring correction as a gate, lint rule, type check, or script.
-4. Lead the final reply with `Done:` followed by the designed playbook, decision-trail path, verified predicate state, and any open items.
+## 4. Verify & Hand Back
+Run `verification-before-completion` against the Phase 1 predicate, run independent `code-review` for non-trivial code, and lead with `Done:` followed by the decision-log path, verified predicate state, and open items.

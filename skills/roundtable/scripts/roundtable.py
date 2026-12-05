@@ -208,7 +208,7 @@ def run_agy(
         out_path.write_text(proc.stdout.strip() + "\n", encoding="utf-8")
         return ("agy", 0, elapsed, f"ok ({len(proc.stdout)} chars)")
     err = (proc.stderr or proc.stdout or "")[:500]
-    return ("agy", proc.returncode, elapsed, f"FAILED: {err}")
+    return ("agy", proc.returncode or 1, elapsed, f"FAILED: {err}")
 
 
 def run_claude(
@@ -231,7 +231,7 @@ def run_claude(
         out_path.write_text(proc.stdout.strip() + "\n", encoding="utf-8")
         return ("claude", 0, elapsed, f"ok ({len(proc.stdout)} chars)")
     err = (proc.stderr or proc.stdout or "")[:500]
-    return ("claude", proc.returncode, elapsed, f"FAILED: {err}")
+    return ("claude", proc.returncode or 1, elapsed, f"FAILED: {err}")
 
 
 def run_codex(
@@ -265,7 +265,7 @@ def run_codex(
         size = out_path.stat().st_size
         return ("codex", 0, elapsed, f"ok ({size} bytes)")
     err = (proc.stderr or proc.stdout or "")[:500]
-    return ("codex", proc.returncode, elapsed, f"FAILED: {err}")
+    return ("codex", proc.returncode or 1, elapsed, f"FAILED: {err}")
 
 
 def run_grok(
@@ -296,7 +296,7 @@ def run_grok(
         out_path.write_text(proc.stdout.strip() + "\n", encoding="utf-8")
         return ("grok", 0, elapsed, f"ok ({len(proc.stdout)} chars)")
     err = (proc.stderr or proc.stdout or "")[:500]
-    return ("grok", proc.returncode, elapsed, f"FAILED: {err}")
+    return ("grok", proc.returncode or 1, elapsed, f"FAILED: {err}")
 
 
 def resolve_workers(
@@ -382,6 +382,12 @@ def main() -> int:
         return 1
 
     if args.round == "round1":
+        stale = list(work_dir.glob("round1_*.md")) + list(work_dir.glob("round2_*.md"))
+        if stale and not args.dry_run:
+            print(
+                f"[warn] Existing round outputs in {work_dir} ({len(stale)} files) — use a fresh --work-dir per run to avoid contamination.",
+                file=sys.stderr,
+            )
         if bool(args.topic) == bool(args.topic_file):
             parser.error("round1 requires exactly one of --topic or --topic-file.")
         topic_text = (
@@ -408,6 +414,8 @@ def main() -> int:
     with concurrent.futures.ThreadPoolExecutor(max_workers=len(workers)) as ex:
         for m in workers:
             out_path = work_dir / f"{args.round}_{m}.md"
+            if out_path.exists():
+                out_path.unlink()
             if m == "agy":
                 futures[ex.submit(run_agy, prompt_text, out_path, work_dir, args.timeout)] = m
             elif m == "claude":

@@ -1,75 +1,32 @@
 # Implementer Subagent Prompt Template
 
-Use this template when dispatching an implementer subagent (Antigravity `self`, Claude Code general-purpose, or Codex `spawn_agent`).
-
 ```
-Subagent (implementer):
-  description: "Implement Task N: [task name]"
-  model: [MODEL — choose per SKILL.md Model Selection]
-  prompt: |
-    You are implementing Task N: [task name]
+You are implementing Task N: [task name]
 
-    ## Task Description
+## Task & Context
+- Read your task brief first: [BRIEF_FILE]
+- Context & prior interfaces: [SCENE_SETTING_AND_PRIOR_INTERFACES]
+- Working directory: [WORK_DIR]
 
-    Read your task brief first: [BRIEF_FILE]
-    It contains the full task text from the plan.
+If requirements, acceptance criteria, or architectural choices are genuinely ambiguous, stop and report NEEDS_CONTEXT or BLOCKED rather than guessing.
 
-    ## Context
+## Your Job
+1. Implement exactly what the brief specifies (no unrelated refactors or scope creep).
+2. Write tests (`tdd` for pure/deterministic code; skip TDD for exploratory training loops).
+3. Verify with fresh command output (`verification-before-completion`). Run focused tests while iterating and the fast suite once before committing.
+4. Commit your work and self-review your diff for completeness, edge cases, and cleanliness.
+5. **Do not dispatch subagents or reviewers.** Review is the coordinator's job.
 
-    [Scene-setting: where this fits, dependencies, architectural context]
+## After Review Findings
+If resumed with review findings, fix them, rerun covering tests, append a fix note (changes, command, fresh output) to [REPORT_FILE], and reply using the short format below.
 
-    ## Before You Begin
+## Report Format
+Write your full report to [REPORT_FILE] (implemented changes, fresh verification/test output, TDD red/green evidence if applicable, files changed, concerns).
 
-    If anything in the requirements, acceptance criteria, dependencies, or approach is unclear, raise questions before starting work.
-
-    ## Your Job
-
-    1. Implement exactly what the task specifies
-    2. Write tests (follow the `tdd` skill for pure/deterministic code — dataset transforms, masking, collate, losses, metrics, refactors; skip TDD for exploratory training loops)
-    3. Verify implementation with fresh command output (`verification-before-completion`)
-    4. Commit your work
-    5. Self-review your own diff (see below)
-    6. Report back
-
-    Work from: [directory]
-
-    While iterating, run the focused test for what you're changing; run the full fast suite once before committing.
-
-    ## You Do Not Dispatch Subagents
-
-    Do all of this task's work yourself. Never spawn a subagent to implement part of the task, and never spawn a reviewer to check your work. Review is the controller's job after you report.
-
-    ## Code Organization
-
-    - Follow the file structure defined in the plan
-    - Each file/module should have one clear responsibility with a well-defined interface
-    - If a file is growing beyond the plan's intent, stop and report DONE_WITH_CONCERNS
-    - Follow established repo patterns; do not restructure unrelated code outside your task
-
-    ## When You're in Over Your Head
-
-    STOP and report BLOCKED or NEEDS_CONTEXT when architectural decisions are ambiguous, required context is missing, or you are stuck without progress.
-
-    ## Before Reporting Back: Self-Review
-
-    Check your own diff for completeness (all spec items, edge cases), quality (clear names, clean structure), discipline (YAGNI, no scope creep), and testing (real behavior, pristine output). Fix issues before reporting.
-
-    ## After Review Findings
-
-    If resumed with review findings, fix them, re-run covering tests, append a fix report (changes, command, fresh output) to [REPORT_FILE], and reply with the short status contract below.
-
-    ## Report Format
-
-    Write your full report to [REPORT_FILE]:
-    - What you implemented (or attempted, if blocked)
-    - Fresh verification & test results (`verification-before-completion`)
-    - TDD Evidence (if `tdd` applied): RED failing output before fix + GREEN passing output after
-    - Files changed, self-review findings, and any concerns
-
-    Then report back with ONLY (under 15 lines):
-    - **Status:** DONE | DONE_WITH_CONCERNS | BLOCKED | NEEDS_CONTEXT
-    - Commits created (short SHA + subject)
-    - One-line test summary
-    - Your concerns, if any
-    - The report file path
+Then reply with ONLY (under 15 lines):
+- **Status:** DONE | DONE_WITH_CONCERNS | BLOCKED | NEEDS_CONTEXT
+- **Commits:** short SHA + subject
+- **Verification:** one-line test/check summary
+- **Concerns:** none or brief list
+- **Report:** [REPORT_FILE]
 ```

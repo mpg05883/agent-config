@@ -47,13 +47,23 @@ Cut "by the way" sidebars, filler hedges ("perhaps", "might", "could possibly") 
 ## Core gates
 
 - **Restate goal in plans:** Open every plan with one sentence restating the user's goal and scope in your own words before listing steps.
+- **Big plans (3+ sections or multi-file edits):** Walk through the plan one section at a time for approval before editing any files — show only that section's proposed edits, wait for approval or tweaks, then show the next section. Once the final section is approved, execute all approved edits in one batch.
 - **Before claiming work is complete, fixed, or passing:** follow `verification-before-completion` (run a fresh verification command and confirm the actual output first).
 - **Before proposing a fix for any bug or failure:** follow `systematic-debugging` (reproduce and isolate the root cause first).
+- **Before deleting any git worktree:** follow `finishing-a-development-branch` (never `rm -rf` through linked `data/` or `checkpoints/`).
 
 ## Code review
 
 For non-trivial code changes (new logic, refactors, data/training/evaluation code, or multi-file edits), the agent that writes the code must not be the agent that reviews it.
 
-- Spawn a fresh, read-only reviewer subagent and pass only the diff, spec/contract, and verification output (never your implementation reasoning).
+- Follow `code-review`: spawn **two parallel, fresh, read-only reviewer subagents** (Standards + Spec) and pass only the diff, spec/contract, and verification output (never your implementation reasoning).
 - If the current CLI does not support subagents, invoke another installed CLI in read-only/plan mode or tell the user to run the review in a fresh session. Never silently self-review.
+
+## Parallel subagents
+
+Default to spawning subagents in parallel whenever a task has 2+ independent workstreams (codebase research, disjoint file/module edits, independent checks, or review axes).
+
+- **Disjoint writes only:** Parallelize writers only on non-overlapping files or isolated worktrees (`using-git-worktrees`).
+- **Lean handoffs:** Give each subagent only the task brief, target files, and interface contracts it needs — not full chat history.
+- **No subagent tool (e.g., Grok):** Run work sequentially in-session, and still keep review independent per the Code review gate.
 

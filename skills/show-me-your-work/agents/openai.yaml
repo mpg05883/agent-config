@@ -1,0 +1,5 @@
+interface:
+  display_name: "Show Me Your Work"
+  short_description: "Append-only TSV decision trail for long or unattended runs"
+policy:
+  allow_implicit_invocation: false

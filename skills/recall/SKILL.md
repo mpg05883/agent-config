@@ -1,6 +1,6 @@
 ---
 name: recall
-description: "Reconstruct recent working context when asked 'where did I leave off', 'catch me up on X', or what was previously decided, into a tight status brief from session history, git, and PRs."
+description: "Reconstruct recent working context ('where did I leave off', 'catch me up on X') into a tight status brief verified against session history, live git state, and PRs."
 ---
 
 # Recall

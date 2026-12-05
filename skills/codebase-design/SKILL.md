@@ -10,7 +10,7 @@ Design **deep modules**: a lot of behaviour behind a small interface, placed at 
 ## Before writing code (Sketch Twice)
 
 1. **Trace what the change touches** (callers, configs, data/tensor shapes, state owners).
-2. **Sketch two different shapes** (types, signatures, module boundaries) and pick the one where each piece of state has one owner, each task has one supported way, and callers need to know least. For large or contested designs, spawn 2–3 fresh subagents in parallel to brainstorm radically different interfaces and compare them (see [DESIGN-IT-TWICE.md](DESIGN-IT-TWICE.md)).
+2. **Sketch two different shapes (for consequential or uncertain interfaces):** Compare two distinct boundary/type shapes and pick the one where each piece of state has one owner, each task has one supported way, and callers need to know least. For large or contested designs, spawn 2–3 fresh subagents in parallel to propose radically different interfaces and compare them.
 3. **Track deviations honestly.** As implementation fills in, compare accepted deviations against the saved sketch. Update the sketch when the user accepts a change — never silently rewrite the sketch just to justify what was implemented.
 
 ## Glossary
@@ -58,5 +58,4 @@ Use these terms consistently:
 
 ## Going deeper
 
-- **Deepening a cluster given its dependencies:** see [DEEPENING.md](DEEPENING.md) (dependency categories, seam discipline, and replace-don't-layer testing).
-- **Exploring radically different interfaces:** see [DESIGN-IT-TWICE.md](DESIGN-IT-TWICE.md).
+- **Deepening a cluster given its dependencies:** see [DEEPENING.md](DEEPENING.md) (dependency categories, seam discipline, and interface-level testing).
