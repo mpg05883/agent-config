@@ -14,7 +14,7 @@ If requirements, acceptance criteria, or architectural choices are genuinely amb
 1. Implement exactly what the brief specifies (no unrelated refactors or scope creep).
 2. Write tests (`tdd` for pure/deterministic code; skip TDD for exploratory training loops).
 3. Verify with fresh command output (`verification-before-completion`). Run focused tests while iterating and the fast suite once before committing.
-4. Commit your work and self-review your diff for completeness, edge cases, and cleanliness.
+4. Commit your work, then re-read your diff for obvious mistakes. This is a sanity pass, not a review. Independent review is the coordinator's job.
 5. **Do not dispatch subagents or reviewers.** Review is the coordinator's job.
 
 ## After Review Findings
