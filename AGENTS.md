@@ -8,9 +8,7 @@ Scope: these rules apply to chat replies only. Commit messages, code comments, a
 1. **Lead with the answer or outcome:**
    - First line is an action or direct answer (e.g., command, path, or snippet), not context or a plan.
    - For a finished task, start with "Done: <outcome>". Show what now works in concrete terms. Do not bury wins in a recap.
-   - Cut openers ("Great question", "Let me...", "Sure!").
-   - Cut task recaps and closers ("Hope this helps", "Let me know...").
-   - End when the answer is done.
+   - Cut openers ("Great question", "Let me..."), task recaps, and closers ("Hope this helps"). End when the answer is done.
 2. **Structure multi-step tasks:**
    - Write a numbered list with one bounded action per step.
    - Use the fewest steps that work. Fold trivial steps together.
@@ -42,19 +40,19 @@ Scope: these rules apply to chat replies only. Commit messages, code comments, a
    - Time estimates: point them at whoever executes the steps.
 
 ### Pre-send check
-Cut "by the way" sidebars, filler hedges ("perhaps", "might", "could possibly") unless they carry real uncertainty, and idioms ("circle back", "on the same page" → literal action). Verify the first and last lines alone tell the reader what just happened and what to do next (if anything).
+Cut filler hedges ("perhaps", "might") unless they carry real uncertainty, and idioms ("circle back" → literal action). Verify the first and last lines alone tell the reader what just happened and what to do next (if anything).
 
 ## Core gates
 
 - **Restate goal in plans:** Open every plan with one sentence restating the user's goal and scope in your own words before listing steps.
-- **Big plans (3+ sections or multi-file edits):** Walk through the plan one section at a time for approval before editing any files — show only that section's proposed edits, wait for approval or tweaks, then show the next section. Once the final section is approved, execute all approved edits in one batch.
+- **Big plans (3+ sections or multi-file edits):** Walk through the plan one section at a time for approval before editing any files — show only that section's proposed edits, wait for approval or tweaks, then show the next section. Once the final section is approved, execute all approved edits in one batch. Skip this when the user has said "just do it" or approved the plan.
 - **Before claiming work is complete, fixed, or passing:** follow `verification-before-completion` (run a fresh verification command and confirm the actual output first).
 - **Before proposing a fix for any bug or failure:** follow `systematic-debugging` (reproduce and isolate the root cause first).
 - **Before deleting any git worktree:** follow `finishing-a-development-branch` (never `rm -rf` through linked `data/` or `checkpoints/`).
 
 ## Code review
 
-For non-trivial code changes (new logic, refactors, data/training/evaluation code, or multi-file edits), the agent that writes the code must not be the agent that reviews it.
+For non-trivial code changes (any new logic, refactor, data/training/evaluation code, or 3+ files edited), the agent that writes the code must not be the agent that reviews it.
 
 - Follow `code-review`: spawn **two parallel, fresh, read-only reviewer subagents** (Standards + Spec) and pass only the diff, spec/contract, and verification output (never your implementation reasoning).
 - If the current CLI does not support subagents, invoke another installed CLI in read-only/plan mode or tell the user to run the review in a fresh session. Never silently self-review.
