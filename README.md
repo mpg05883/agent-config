@@ -15,7 +15,7 @@ Shared `AGENTS.md`, skills, and Linux setup script for Antigravity, Claude Code,
 | `non-coding-skills/` | Skills not meant for coding tasks (e.g., literature review via web search or summarizing research papers). Version-controlled here, but not linked to coding agents by `setup.sh`. Download the skill files here and upload them to their corresponding platform (Gemini, Claude, ChatGPT, Grok, or Perplexity Web) to use them with the non-coding version of an agent. |
 | `non-coding-skills-archive/` | Archived platform-specific backups (`chatgpt/`, `claude/`, `gemini/`, `grok/`) of previous non-coding skills. Not linked by `setup.sh`. |
 | `non-coding-instructions/` | Platform-specific custom instructions (`chatgpt-web.md`, `claude-web.md`, `gemini-web.md`, `grok-web.md`, `perplexity-web.md`) for non-coding agents. Version-controlled here, not linked by `setup.sh`. Copy and paste into each platform's settings. |
-| `setup.sh` | Creates all symlinks, installs missing agent CLIs, configures default `agy` git permissions, and installs the `superpowers` plugin for Claude Code and Codex CLIs. Run this when setting up your coding agents on a new cluster. |
+| `setup.sh` | Creates all symlinks (per-skill symlinks into `~/.claude/skills/` so Claude-only dirs like `synced/` stay isolated), installs missing agent CLIs, and configures default `agy` git permissions. Does **not** install the `superpowers` plugin (selected skills are vendored directly in `skills/` and tracked in `skills/SOURCES.md`). Run this when setting up your coding agents on a new cluster. |
 
 ## Connecting GitHub on a Remote Server
 
@@ -59,13 +59,13 @@ To use `git` on a remote server over SSH, set up an SSH key on the server and ad
    git clone git@github.com:mpg05883/agent-config.git ~/.agents
    ```
 
-2. Run `setup.sh` to symlink `AGENTS.md`, `skills/`, and `non-claude-skills/`, install missing `agy`, `claude`, `codex`, `gemini`, `grok`, and `gh` (GitHub) CLIs, configure `agy` CLI git permissions in `~/.gemini/antigravity-cli/settings.json`, and install the `superpowers` plugin for Claude Code and Codex CLIs:
+2. Run `setup.sh` to symlink `AGENTS.md`, `skills/` (per-skill symlinks into `~/.claude/skills/`), and `non-claude-skills/`, install missing `agy`, `claude`, `codex`, `gemini`, `grok`, and `gh` (GitHub) CLIs, and configure `agy` CLI git permissions in `~/.gemini/antigravity-cli/settings.json` (the `superpowers` plugin is no longer installed — selected skills are vendored directly in `skills/`):
 
    ```bash
    bash ~/.agents/setup.sh
    ```
 
-   Or pass `--links-only` to create the default symlinks without installing CLIs or plugins:
+   Or pass `--links-only` to create the default symlinks without installing CLIs:
 
    ```bash
    bash ~/.agents/setup.sh --links-only
