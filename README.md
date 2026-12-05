@@ -55,7 +55,7 @@ To use `git` on a remote server over SSH, set up an SSH key on the server and ad
    git clone git@github.com:mpg05883/agent-config.git ~/.agents
    ```
 
-2. Run `setup.sh` to symlink `AGENTS.md`, `skills/` (per-skill symlinks into `~/.claude/skills/`), and `non-claude-skills/`, install missing `agy`, `claude`, `codex`, `gemini`, `grok`, and `gh` (GitHub) CLIs, and configure `agy` CLI git permissions in `~/.gemini/antigravity-cli/settings.json` (the `superpowers` plugin is no longer installed — selected skills are vendored directly in `skills/`):
+2. Run `setup.sh` to symlink `AGENTS.md`, `skills/` (per-skill symlinks into `~/.claude/skills/`), and `non-claude-skills/`, install missing `agy`, `claude`, `codex`, `gemini`, `grok`, and `gh` (GitHub) CLIs, and configure `agy` CLI git permissions in `~/.gemini/antigravity-cli/settings.json`:
 
    ```bash
    bash ~/.agents/setup.sh
