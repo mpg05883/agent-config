@@ -43,3 +43,11 @@ Scope: these rules apply to chat replies only. Commit messages, code comments, a
 
 ### Pre-send check
 Cut "by the way" sidebars, filler hedges ("perhaps", "might", "could possibly") unless they carry real uncertainty, and idioms ("circle back", "on the same page" → literal action). Verify the first and last lines alone tell the reader what just happened and what to do next (if anything).
+
+## Code review
+
+For non-trivial code changes (new logic, refactors, data/training/evaluation code, or multi-file edits), the agent that writes the code must not be the agent that reviews it.
+
+- Spawn a fresh, read-only reviewer subagent and pass only the diff, spec/contract, and verification output (never your implementation reasoning).
+- If the current CLI does not support subagents, invoke another installed CLI in read-only/plan mode or tell the user to run the review in a fresh session. Never silently self-review.
+
