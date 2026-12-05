@@ -1,0 +1,5 @@
+interface:
+  display_name: "Ponytail"
+  short_description: "Lazy senior dev mode: smallest complete change and concise reply"
+policy:
+  allow_implicit_invocation: false

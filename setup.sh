@@ -50,6 +50,15 @@ if [[ -d "${AGENTS_DIR}/non-claude-skills" ]]; then
   done
 fi
 
+# Link Gemini/Antigravity-only skills (e.g. gh-pr) ONLY into ~/.gemini/config/skills
+if [[ -d "${AGENTS_DIR}/gemini-skills" ]]; then
+  for skill_dir in "${AGENTS_DIR}/gemini-skills"/*; do
+    [[ -d "${skill_dir}" ]] || continue
+    skill_name="$(basename "${skill_dir}")"
+    ln -sfn "${skill_dir}" "${HOME}/.gemini/config/skills/${skill_name}"
+  done
+fi
+
 echo "==> Symlinks created:"
 ls -l "${HOME}/.gemini/GEMINI.md" \
       "${HOME}/.claude/CLAUDE.md" \
