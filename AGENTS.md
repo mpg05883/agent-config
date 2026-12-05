@@ -44,6 +44,11 @@ Scope: these rules apply to chat replies only. Commit messages, code comments, a
 ### Pre-send check
 Cut "by the way" sidebars, filler hedges ("perhaps", "might", "could possibly") unless they carry real uncertainty, and idioms ("circle back", "on the same page" → literal action). Verify the first and last lines alone tell the reader what just happened and what to do next (if anything).
 
+## Core gates
+
+- **Before claiming work is complete, fixed, or passing:** follow `verification-before-completion` (run a fresh verification command and confirm the actual output first).
+- **Before proposing a fix for any bug or failure:** follow `systematic-debugging` (reproduce and isolate the root cause first).
+
 ## Code review
 
 For non-trivial code changes (new logic, refactors, data/training/evaluation code, or multi-file edits), the agent that writes the code must not be the agent that reviews it.
