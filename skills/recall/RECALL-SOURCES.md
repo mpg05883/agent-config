@@ -6,9 +6,9 @@ Consult this file only when the current runtime has no native conversation-histo
 
 | Runtime | Probe Pattern | Notes |
 | :--- | :--- | :--- |
-| **Antigravity** | `$HOME/.gemini/antigravity/brain/<conversation-id>/.system_generated/logs/transcript.jsonl` | Check `conversations` skill first if available. Match active workspace inside log metadata. |
-| **Claude Code** | `${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects/*/*.jsonl` | Match by the `cwd` field inside JSONL records rather than guessing encoded directory names. |
-| **Codex** | `${CODEX_HOME:-$HOME/.codex}/sessions/YYYY/MM/DD/rollout-*.jsonl` | Honor `CODEX_HOME` when set; match workspace `cwd` inside session metadata. |
+| **Antigravity** | Unix: `$HOME/.gemini/antigravity/brain/<id>/.system_generated/logs/transcript.jsonl`<br>PowerShell: `"$env:USERPROFILE\.gemini\antigravity\brain\<id>\.system_generated\logs\transcript.jsonl"` | Check `conversations` skill first if available. Match active workspace inside log metadata. |
+| **Claude Code** | Unix: `${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects/*/*.jsonl`<br>PowerShell: `"$(if ($env:CLAUDE_CONFIG_DIR) { $env:CLAUDE_CONFIG_DIR } else { "$env:USERPROFILE\.claude" })\projects\*\*.jsonl"` | Match by the `cwd` field inside JSONL records rather than guessing encoded directory names. |
+| **Codex** | Unix: `${CODEX_HOME:-$HOME/.codex}/sessions/YYYY/MM/DD/rollout-*.jsonl`<br>PowerShell: `"$(if ($env:CODEX_HOME) { $env:CODEX_HOME } else { "$env:USERPROFILE\.codex" })\sessions\*\*\*\rollout-*.jsonl"` | Honor `CODEX_HOME` when set; match workspace `cwd` inside session metadata. |
 | **Grok Build** | *(Unverified — probe local config or skip)* | Do not assert a path if none is present; report coverage gap and rely on git/PRs/notes. |
 
 ## Cross-Shell Tips

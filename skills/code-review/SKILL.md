@@ -24,10 +24,10 @@ Use the user's fixed point (SHA, branch, tag, `HEAD~5`) or default to the merge-
 - **Antigravity:** Spawn 2 parallel `research` subagents (read-only).
 - **Claude Code:** Spawn 2 parallel `Explore` or `Plan` subagents (no Edit/Write).
 - **Codex:** Spawn 2 parallel read-only subagents (`spawn_agent`).
-- **Platforms without subagents (e.g., Grok Build, Gemini CLI):** Invoke another installed read-only CLI (`claude -p --permission-mode plan --allowedTools "Read,Grep,Glob,Bash(git diff:*),Bash(git log:*)"`, `codex exec -s read-only`, or `agy -p --mode plan`) or ask the user to run the review in a fresh session. Never silently self-review.
+- **Platforms without subagents (e.g., Grok Build, Gemini CLI):** Invoke another installed read-only CLI (`codex exec -s read-only`, `agy -p --mode plan`, or `claude -p --permission-mode plan --allowedTools "Read,Grep,Glob,Bash(git diff:*),Bash(git log:*),Bash(git ls-files:*),Bash(git rev-parse:*)"` — preferably pass coordinator-generated diff text rather than allowing `--output=` flags) or ask the user to run the review in a fresh session. Never silently self-review.
 
 **Standards reviewer brief:**
-> Diff commands, commit list, standards-source files, and path to `smell-baseline.md`. Report per file/hunk: (a) documented standard breaches (cite file + rule as hard violations); (b) judgement-call smells (quote hunk; repo standards override; skip tool-enforced rules). Under 400 words.
+> Diff commands (or pre-generated diff text), commit list, standards-source files, and the **absolute path** to `smell-baseline.md` (since fresh subagents run in the repo `cwd`). Report per file/hunk: (a) documented standard breaches (cite file + rule as hard violations); (b) judgement-call smells (quote hunk; repo standards override; skip tool-enforced rules). Under 400 words.
 
 **Spec reviewer brief:**
 > Diff commands, commit list, fresh verification output, and spec/contract path or text. Report: (a) missing or partial requirements; (b) unrequested behavior (scope creep); (c) implemented requirements that look wrong or unverified. Quote the spec line for each finding. Under 400 words.

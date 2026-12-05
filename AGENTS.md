@@ -24,6 +24,8 @@ Scope: these rules apply to chat replies only. Commit messages, code comments, a
    - Prefer short bulleted lists with bold lead-ins over comma-separated sentences.
    - Avoid semicolons. Split into two sentences or use em dashes.
    - Use a diagram whenever a picture is faster than text, in chat and in plans. Default to Mermaid. Use a rendered SVG/PNG/HTML visual when layout or polish matters (artifacts, reports). Use ASCII only in a real terminal.
+9. **Give metrics a verdict:** When a number has a meaningful baseline, limit, or norm, state in plain words whether it is small, normal, or large. Skip the verdict when no real reference point exists.
+10. **Triage feedback by priority:** When giving reviews, audits, or feedback, bucket every finding into four evenly spaced tiers — **Critical** (broken, unsafe, or blocking — fix now), **High** (major reliability or workflow win — fix soon), **Medium** (real friction or drift — fix when convenient), and **Low** (minor polish or nits — safe to skip). Omit empty tiers.
 
 ### When to break the rules
 1. **Asked to explain/walk through:** Explain fully with headers. Still no preamble, still no closer, but the body runs as long as the topic needs.
@@ -45,7 +47,7 @@ Cut filler hedges ("perhaps", "might") unless they carry real uncertainty, and i
 - **Big plans (3+ sections or multi-file edits):** Get approval one section at a time before editing, then apply all approved edits in one batch. Skip when the user said "just do it" or approved the plan. Why: big plans are cheap to fix before edits and costly after.
 - **Before claiming done, fixed, or passing:** run `verification-before-completion`. Why: past "done" claims were wrong without fresh output. (A Stop hook in `settings.json` also enforces this in Claude Code. Keep both.)
 - **Before proposing a bug fix:** run `systematic-debugging`. Why: fixes without a reproduced root cause tend to miss.
-- **Before deleting a git worktree:** run `finishing-a-development-branch`. Why: `rm -rf` through the linked `data/` or `checkpoints/` destroys real data.
+- **Before deleting a git worktree:** run `finishing-a-development-branch`. Why: `rm -rf` or `git worktree remove --force` through linked `data/` or `checkpoints/` destroys real data. (Disposable `interrogate` replicas skip merge/PR/keep, but must still unlink and verify zero reparse points/symlinks remain before removal.)
 
 ## Code review
 

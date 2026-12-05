@@ -21,8 +21,8 @@ BRANCH=$(git branch --show-current)
 ```powershell
 $rawGitDir = git rev-parse --git-dir 2>$null
 $rawGitCommon = git rev-parse --git-common-dir 2>$null
-$GIT_DIR = if ($rawGitDir) { (Resolve-Path $rawGitDir).Path } else { $null }
-$GIT_COMMON = if ($rawGitCommon) { (Resolve-Path $rawGitCommon).Path } else { $null }
+$GIT_DIR = if ($rawGitDir) { (Resolve-Path -LiteralPath $rawGitDir).Path } else { $null }
+$GIT_COMMON = if ($rawGitCommon) { (Resolve-Path -LiteralPath $rawGitCommon).Path } else { $null }
 $SUPER = git rev-parse --show-superproject-working-tree 2>$null
 $BRANCH = git branch --show-current 2>$null
 ```
@@ -36,8 +36,8 @@ $BRANCH = git branch --show-current 2>$null
 1. **Native worktree tool (preferred):** If the harness provides `EnterWorktree`, `WorktreeCreate`, `/worktree`, or `--worktree`, use it and skip to Step 2.
 2. **Git worktree fallback:**
    - Choose directory in order: declared repo/global preference → existing `.worktrees/` → existing `worktrees/` → new `.worktrees/`.
-   - Verify the worktree parent dir is gitignored (`git check-ignore -q .worktrees` — check exit code `0`, i.e. `$LASTEXITCODE -eq 0` in PowerShell, since `-q` prints no stdout); if not, add it to `.gitignore` and commit that change first.
-   - Create and enter: `git worktree add "<dir>/<branch>" -b "<branch>"`.
+   - Verify the worktree parent dir is ignored (`git check-ignore -q .worktrees/` — check exit code `0`, i.e. `$LASTEXITCODE -eq 0` in PowerShell, using a trailing `/` when `.worktrees` does not exist yet). If not ignored, append `/.worktrees` to `<git-common-dir>/info/exclude` (local to this repo and shared across worktrees — do not auto-commit `.gitignore` without asking).
+   - Create and enter using a slugged folder name (`/` → `-` so `feat/foo` does not leave nested empty dirs): `git worktree add "<dir>/<branch-slug>" -b "<branch>"`.
    - If the sandbox blocks `git worktree add`, tell the user and work in place.
 
 ## Step 2: ML Project Setup (Link Existing Env & Assets)
@@ -46,15 +46,20 @@ Never blindly run `pip install` or `poetry install` in a new ML worktree unless 
 
 - **Find `$MAIN_ROOT`:**
   - **Linux / macOS / SSH (bash):** `MAIN_ROOT=$(git worktree list --porcelain | awk '/^worktree /{print substr($0,10); exit}')`
-  - **Windows (PowerShell):** `$MAIN_ROOT = (Resolve-Path (((git worktree list --porcelain) | Select-String '^worktree ' | Select-Object -First 1).Line.Substring(9))).Path`
-- **What to link (only if present in `$MAIN_ROOT`, absent in worktree, and confirmed gitignored via `git check-ignore -q <item>` returning exit code `0` / `$LASTEXITCODE -eq 0`):**
+  - **Windows (PowerShell):**
+    ```powershell
+    $rawMain = (git worktree list --porcelain 2>$null) | Select-String '^worktree ' | Select-Object -First 1
+    $MAIN_ROOT = if ($rawMain) { (Resolve-Path -LiteralPath $rawMain.Line.Substring(9)).Path } else { $null }
+    ```
+- **What to link (only if present in `$MAIN_ROOT` and absent in worktree):**
   - Always link `.venv` and `.env`.
   - Link `data` and `checkpoints` **only when needed for the task** — warn that linked directories are **shared and writable** across worktrees (ensure training writes to unique run subdirs, e.g., Hydra/W&B run IDs, so concurrent worktrees never overwrite each other).
+  - **Ignore guard (required before/after linking):** Trailing-slash `.gitignore` rules like `data/` fail `git check-ignore -q data` on absent dirs and do not ignore POSIX symlinks. Ensure anchored slash-less entries (`/.venv`, `/.env`, `/data`, `/checkpoints`) exist in `<git-common-dir>/info/exclude` (note: shared by every worktree of the repo), and confirm `git check-ignore -q "<item>"` exits `0` in the worktree after linking.
 - **How to link:**
-  - **Linux / macOS / SSH (bash):** `ln -s "$MAIN_ROOT/<item>" "<item>"`
-  - **Windows (PowerShell):** `cmd /c mklink /J "<item>" "$MAIN_ROOT\<item>"` for directories (`.venv`, `data`, `checkpoints`); symlink or `Copy-Item "$MAIN_ROOT\.env" ".env"` if file symlinks require elevation.
+  - **Linux / macOS / SSH (`uname -s` is `Linux` or `Darwin` only — NEVER run `ln -s` under Windows Git Bash / MINGW / MSYS, which silently copies multi-GB dirs by default):** `ln -s "$MAIN_ROOT/<item>" "<item>"`
+  - **Windows (PowerShell):** `New-Item -ItemType Junction -Path "<item>" -Target (Join-Path $MAIN_ROOT "<item>")` for directories (`.venv`, `data`, `checkpoints`) — never use `cmd /c mklink`. For `.env`, use a file symlink if elevated/Developer Mode is enabled, else `Copy-Item -LiteralPath (Join-Path $MAIN_ROOT '.env') -Destination '.env'`.
 - **Editable-install guard (critical for `.venv`):** An editable install (`uv pip install -e .`) inside `$MAIN_ROOT\.venv` may silently import from `$MAIN_ROOT` instead of the worktree. Verify with `python -c "import <pkg>; print(<pkg>.__file__)"` or run with `PYTHONPATH=.` (bash) / `$env:PYTHONPATH = "."` (PowerShell).
-- **Cleanup reminder:** Never `rm -rf` through linked `data/` or `checkpoints/` — always follow `finishing-a-development-branch` to unlink junctions/symlinks first.
+- **Cleanup reminder:** Never `rm -rf` or `git worktree remove --force` through linked `data/` or `checkpoints/` — always follow `finishing-a-development-branch` to unlink junctions/symlinks first.
 
 ## Step 3: Verify Clean Baseline
 

@@ -24,8 +24,9 @@ Treat the implementer's report as unverified claims. Verify against the diff. Ra
 
 ### Issues (cite file:line, impact, and fix)
 - **Critical (Must Fix):**
-- **Important (Should Fix):**
-- **Minor (Nice to Have):**
+- **High (Should Fix):**
+- **Medium (Fix When Convenient):**
+- **Low (Nice to Have):**
 
 ### Assessment
 - **Task quality:** Approved | Needs fixes

@@ -17,7 +17,7 @@ Execute a multi-step plan by dispatching a fresh implementer subagent per task, 
 ## Setup
 
 1. **Isolated workspace:** Follow `using-git-worktrees` before multi-task implementation (never work directly on `main`/`master` without explicit consent).
-2. **Scratch ledger:** Create a gitignored scratch directory `.audit/sdd/<plan-slug>/` (outside tracked source) with `progress.md` starting with `# SDD ledger — <plan>`. If `progress.md` already exists, read it first and resume from the first incomplete task.
+2. **Scratch ledger:** Ensure `/.audit` is listed in `<git-common-dir>/info/exclude` (so scratch files are never committed or block `git worktree remove`), then create `.audit/sdd/<plan-slug>/` with `progress.md` starting with `# SDD ledger — <plan>`. If `progress.md` already exists, read it first and resume from the first incomplete task.
 3. **Plan & batching:** Read the plan once, note Global Constraints, and create a todo per task. Batch small same-shape edits across files into one implementer dispatch instead of spawning one agent per file.
 4. **Parallelism:** Only dispatch implementers in parallel when their target files are strictly disjoint (per `AGENTS.md` Parallel subagents).
 
@@ -36,7 +36,7 @@ For each task `N`:
    - Pass brief path, report path, `BASE..HEAD` range, and Global Constraints. Never pre-judge findings ("do not flag X").
 
 3. **Fix loop (max 2 rounds):**
-   - If the review has a spec ❌, any Critical/Important finding, or an unverified `⚠️` gap, resume/dispatch an implementer with the findings, then run a scoped re-review over the fix range.
+   - If the review has a spec ❌, any Critical/High finding, or an unverified `⚠️` gap, resume/dispatch an implementer with the findings, then run a scoped re-review over the fix range.
    - If issues remain after 2 fix rounds, **stop and report** the unresolved findings honestly to the user (never let a round cap imply readiness).
 
 4. **Record completion:** Append `Task <N>: complete (<base7>..<head7>, review clean)` (or note unresolved findings) to `.audit/sdd/<plan-slug>/progress.md` and mark the todo done.

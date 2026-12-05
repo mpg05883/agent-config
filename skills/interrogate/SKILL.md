@@ -15,7 +15,7 @@ Adversaries try to break a change or design. **No run, no finding.** Report veri
 ## 2. Snapshot and Isolate
 
 1. Capture uncommitted tracked edits safely with `git diff HEAD --binary --output=<scratch-patch>` (avoid shell `>` redirection, which can write a UTF-16 BOM on Windows PowerShell and break `git apply`). List untracked source files with `git ls-files --others --exclude-standard` (excluding `.venv`, `node_modules`, `.git`).
-2. Create one isolated replica per adversary (via native isolated workspaces or `git worktree add`), apply the patch, copy relevant untracked files, and confirm state parity with `git status --porcelain`.
+2. Create one isolated replica per adversary (via native isolated workspaces or `git worktree add --detach "<replica>" HEAD` so no temporary branch is created). Apply the patch only when `<scratch-patch>` is non-empty (`-s` in bash / `(Get-Item -LiteralPath <scratch-patch>).Length -gt 0` in PowerShell), copy relevant untracked files, and confirm state parity with `git status --porcelain`.
 3. **Resource safety:** Worktrees can share linked directories (`.venv`, `.env`, `data/`, `checkpoints/`), ports, or databases. Repros must never write through linked dirs, mutate shared/external state, or launch real training runs (CPU-sized smoke runs with short timeouts only).
 
 ## 3. Fan Out
@@ -32,15 +32,15 @@ If the runtime lacks parallel subagents, run 2–3 sequential isolated passes wi
 
 ## 4. Verify
 
-Re-run each reported command in a **coordinator-controlled replica** of the captured snapshot (never in the user's active checkout). Keep only findings whose output proves a failure that breaks the stated intent. Drop the rest and merge findings sharing a root cause.
+Re-run each reported command in a **coordinator-controlled replica** of the captured snapshot (never in the user's active checkout). Because linked worktrees share `.git` (refs, stash, hooks, config), **refuse to execute** any reported command that invokes mutating git operations (`git reset`, `git branch -D`, `git stash`, `git config`, `git gc`, `git clean`, `git update-ref`, `git push`) or writes outside the replica/scratch dir. Keep only findings whose output proves a failure that breaks the stated intent. Drop the rest and merge findings sharing a root cause.
 
 *Note:* `interrogate` executes attacks and does not automatically satisfy the shared `AGENTS.md` read-only Code review gate — run `code-review` separately when required.
 
 ## 5. Cleanup
 
 Once verification finishes:
-1. If any replica contains linked ML directories (`.venv`, `.env`, `data/`, `checkpoints/`), follow `finishing-a-development-branch` Step 5 to unlink junctions/symlinks **first** — never `rm -rf` through linked dirs.
-2. Remove all disposable coordinator-created replicas (`git worktree remove --force "<replica>"` — `--force` is safe only on these disposable replicas because Step 2 intentionally applies uncommitted patches/untracked files to them), then run `git worktree prune` and delete temporary scratch patches.
+1. Verify `<replica>` is a registered linked worktree (`git worktree list --porcelain`) and **not** `$MAIN_ROOT`. Unlink every symlink or Windows NTFS reparse point (`.venv`, `.env`, `data`, `checkpoints`, and any other top-level link) inside `<replica>` using `finishing-a-development-branch` Step 5.3 (non-recursive `[System.IO.Directory]::Delete($p)` on Windows, `rm` on POSIX symlinks). **Abort removal if any symlink or reparse point remains** — on Git for Windows, `git worktree remove --force` traverses NTFS junctions and silently wipes target files.
+2. Only after confirming zero links remain, remove all disposable coordinator-created replicas (`git worktree remove --force "<replica>"` — `--force` is safe only on these link-free disposable replicas because Step 2 intentionally applies uncommitted patches/untracked files to them), then run `git worktree prune` and delete temporary scratch patches.
 
 ## Output
 

@@ -24,7 +24,7 @@ Resolve `<SKILL_DIR>/scripts/roundtable.py` to an absolute path (typically `$HOM
 
 All worker CLIs run in **read-only / plan mode** so no worker mutates repository files behind the lead agent's back:
 - `agy`: `agy -p --mode plan --output-format text --disable-slash-commands`
-- `claude`: `claude -p --permission-mode plan`
+- `claude`: `claude -p --permission-mode plan --settings <temp_no_hooks.json>` (disables user hooks so Stop hooks never overwrite Round 1/2 stdout)
 - `codex`: `codex exec -s read-only --skip-git-repo-check -C <work_dir> -o <out> -`
 - `grok`: `grok --permission-mode plan --no-subagents --output-format plain --prompt-file <prompt>`
 
@@ -36,19 +36,19 @@ Missing CLIs on `PATH` are skipped with a warning rather than failing the run.
 Pick a temporary or scratch directory `<WORK_DIR>` (do not pollute the user's repo root). Define a crisp topic/brief and list any relevant files or folders to bundle via `--context` (repeatable).
 
 ### 2. Round 1 — Independent Takes (Parallel)
-1. Launch the other installed CLIs via `roundtable.py round1`:
+1. **Write your own independent `round1_<self>.md`** inside `<WORK_DIR>` **first** (before launching workers, so independence is guaranteed even when the script runs synchronously), using the same 4 sections (Diagnosis, Concrete Proposals, Risks & Tradeoffs, Open Questions).
+2. Launch the other installed CLIs via `roundtable.py round1`:
    ```text
    python "<SKILL_DIR>/scripts/roundtable.py" round1 --work-dir "<WORK_DIR>" --exclude <self> --topic "<clear task or question>" --context "<path1>" --context "<path2>"
    ```
-   *(Use `--topic-file <path>` for long prompts. Accepted `--exclude` values: `agy`/`antigravity`/`gemini`, `claude`, `codex`, `grok`.)*
-2. **Write your own independent `round1_<self>.md`** inside `<WORK_DIR>` **before** reading the other models' outputs, using the same 4 sections (Diagnosis, Concrete Proposals, Risks & Tradeoffs, Open Questions).
+   *(Use `--topic-file <path>` for long prompts. Accepted `--exclude` values: `agy`/`antigravity`/`gemini`, `claude`, `codex`, `grok`. The script writes `manifest.json` scoping Round 2 to this run's panel.)*
 
 ### 3. Round 2 — Cross-Model Critique (Parallel)
-1. Once all Round 1 files (`round1_*.md`) exist in `<WORK_DIR>`, launch Round 2:
+1. Once Round 1 finishes (if a worker timed out or failed, you may retry that single worker with `--models <m> --timeout 600` or proceed with the partial panel — `round2` stubs failed workers as `[FAILED / MISSING IN ROUND 1]` and aborts only if `round1_<self>.md` is missing), launch Round 2:
    ```text
    python "<SKILL_DIR>/scripts/roundtable.py" round2 --work-dir "<WORK_DIR>" --exclude <self>
    ```
-   The script automatically bundles every `round1_*.md` in `<WORK_DIR>` (including your own) into `prompt_round2.md`.
+   The script automatically bundles the original topic and every panel `round1_*.md` in `<WORK_DIR>` (including your own) into `prompt_round2.md` with an untrusted-data fence.
 2. Read the other models' `round1_*.md` files and write your own `round2_<self>.md` responding directly to them by name (Strong Agreements, Pushback & Disagreements, Best Catches You Missed, Final Concrete Action Checklist).
 
 ### 4. Synthesize Consensus (Before Editing)
