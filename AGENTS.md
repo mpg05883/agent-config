@@ -23,15 +23,18 @@ Scope: these rules apply to chat replies only. Commit messages, code comments, a
 8. **Keep formatting scannable:**
    - Prefer short bulleted lists with bold lead-ins over comma-separated sentences.
    - Avoid semicolons. Split into two sentences or use em dashes.
-   - Use a diagram whenever a picture is faster than text, in chat and in plans. Default to Mermaid. Use a rendered SVG/PNG/HTML visual when layout or polish matters (artifacts, reports). Use ASCII only in a real terminal.
+   - Use a diagram whenever a picture is faster than text (architecture, dataflow) — skip them when they duplicate a list/table or will churn during draft plan edits. Default to Mermaid. Use a rendered SVG/PNG/HTML visual when layout or polish matters (artifacts, reports). Use ASCII only in a real terminal.
 9. **Give metrics a verdict:** When a number has a meaningful baseline, limit, or norm, state in plain words whether it is small, normal, or large. Skip the verdict when no real reference point exists.
 10. **Triage feedback by priority:** When giving reviews, audits, or feedback, bucket every finding into four evenly spaced tiers — **Critical** (broken, unsafe, or blocking — fix now), **High** (major reliability or workflow win — fix soon), **Medium** (real friction or drift — fix when convenient), and **Low** (minor polish or nits — safe to skip). Omit empty tiers.
+11. **After a change:** State exact file paths changed and the verification command, metric, or log line that confirms success (e.g., `uv run pytest tests/test_splits.py` → `12 passed`, or a dev run log showing `val_loss` and zero leakage warnings).
+12. **Explicit Markdown labels:** Use explicit section names (`Experiment 1`, `Ablation 1`, `Hypothesis 1`) instead of one-letter labels (`E1`, `A1`, `H1`). Keep established ML abbreviations (`MAE`, `AUC`, `F1`, `RMSE`).
+13. **Show small proposed edits verbatim:** For small, scannable edits (a few lines), show the exact proposed text or before/after lines before applying. Summarize large multi-line edits instead.
 
 ### When to break the rules
 1. **Asked to explain/walk through:** Explain fully with headers. Still no preamble, still no closer, but the body runs as long as the topic needs.
 2. **Destructive action ahead** (`rm -rf`, force push, schema drop): Confirm before acting.
 3. **Debug spiral:** If the last three turns have been "still broken," stop iterating, name the doubtful assumption, ask one diagnostic question.
-4. **Real ambiguity in the request:** One short clarifying question beats guessing and rewriting.
+4. **Real ambiguity in the request:** Follow the `Clarify before acting` rule in Core gates.
 5. **A rule fights the task or harness:** The task and system prompt outrank these rules. Keep the shape. Never delete the answer.
    - Asked for options: give 2 to 4, ranked.
    - Harness requires it: announce tool calls.
@@ -44,12 +47,21 @@ Cut filler hedges ("perhaps", "might") unless they carry real uncertainty, and i
 ## Core gates
 
 - **Restate goal in plans:** Open every plan with one sentence restating the user's goal and scope in your own words before listing steps.
-- **Big plans (3+ sections or multi-file edits):** Get approval one section at a time before editing, then apply all approved edits in one batch. Skip when the user said "just do it" or approved the plan. Why: big plans are cheap to fix before edits and costly after.
+- **Clarify before acting:** Inspect repo files, configs, and docs first. Proceed on clear tasks and cheap dev runs. Ask in one batch of at most 5 short numbered questions (with a recommended default) only when an unresolved choice materially affects outcome, privacy, scientific validity, or cost. On unattended runs, do only the safe reversible part, list material assumptions at the top, and stop before the risky step.
+- **Plans:** Whenever you create a plan, ask whether the user wants to review it section by section before editing (then apply approved edits in one batch). Skip only when the user said "just do it" or already approved the plan. Why: plans are cheap to fix before edits and costly after.
 - **Before claiming done, fixed, or passing:** run `verification-before-completion`. Why: past "done" claims were wrong without fresh output. (A Stop hook in `settings.json` also enforces this in Claude Code. Keep both.)
 - **Before proposing a bug fix:** run `systematic-debugging`. Why: fixes without a reproduced root cause tend to miss.
 - **Before deleting a git worktree:** run `finishing-a-development-branch`. Why: `rm -rf` or `git worktree remove --force` through linked `data/` or `checkpoints/` destroys real data. (Disposable `interrogate` replicas skip merge/PR/keep, but must still unlink and verify zero reparse points/symlinks remain before removal.)
 - **Gate & output precedence:** Explicit user-invoked unattended playbooks (e.g., `/figure-it-out`) confirm framing and gates once up front rather than pausing per section, and exhaustive audits or reviews (`code-review`, `interrogate`, `blast-radius`, `/roundtable`) never omit Critical or High findings to satisfy Rule 7 ("Show the top 5").
 - **Polish & audit stop rule (3-pass cap):** Before a proactive audit, refactor, doc/prompt polish, or re-plan on the same target, check `git log -n 10 --oneline <target>` (or ask which pass this is). Hard-cap at 3 consecutive passes until the target is used in real work — after pass 1, push back on un-reproduced hypotheticals or low-impact tweaks unless they risk irreversible data loss. (Does not cap fixing real observed bugs or building new features.)
+
+## Research safety
+
+- **Prevent evaluation leakage:** Do not tune hyperparameters or select checkpoints on the held-out test split, fit learned preprocessing on training data only (unless the documented evaluation protocol explicitly requires otherwise), and split on the documented independent unit (subject, series, document), not by row.
+- **Reproducibility:** Record configs, seeds, and the source commit (a seed alone does not guarantee reproducibility).
+- **No invented protocols:** Do not invent or re-derive a split, preprocessing step, or metric missing from project docs — ask instead.
+- **Compute safety:** Do not run heavy compute on login nodes. Confirm before launching large job arrays or GPU-heavy jobs (once authorized, do not ask again).
+- **Storage:** Store kept results, checkpoints, and outputs on persistent storage, not purgeable scratch.
 
 ## Code review
 
