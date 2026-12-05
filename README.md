@@ -38,19 +38,13 @@ To use `git` on a remote server over SSH, set up an SSH key on the server and ad
    ssh -T git@github.com
    ```
 
-   If it succeeds, GitHub responds with `Hi <username>! You've successfully authenticated, but GitHub does not provide shell access.`
+   When asked if you want to continue connecting, enter `yes`. If it succeeds, GitHub responds with `Hi <username>! You've successfully authenticated, but GitHub does not provide shell access.`
 
 4. Set your Git commit identity on the server (if not already configured):
 
    ```bash
    git config --global user.name "Your Name"
    git config --global user.email "you@example.com"
-   ```
-
-5. If this repo was cloned via HTTPS, switch its remote to SSH:
-
-   ```bash
-   git -C ~/.agents remote set-url origin git@github.com:mpg05883/agent-config.git
    ```
 
 ## Setup (Linux)

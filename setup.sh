@@ -185,7 +185,7 @@ fi
 
 if ! command -v codex >/dev/null 2>&1; then
   echo "==> Installing OpenAI Codex CLI..."
-  curl -fsSL https://chatgpt.com/codex/install.sh | sh
+  curl -fsSL https://chatgpt.com/codex/install.sh | CODEX_NON_INTERACTIVE=1 sh
 else
   echo "  [ok] codex already installed ($(command -v codex))"
 fi
