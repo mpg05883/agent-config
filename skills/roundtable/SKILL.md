@@ -1,6 +1,7 @@
 ---
 name: "roundtable"
-description: "Orchestrate a 2-round multi-model roundtable across installed coding-agent CLIs (Antigravity/agy, Claude Code, Codex, Grok Build) for any coding or non-coding topic. Use when the user asks to have multiple models review, debate, design, audit, or reach consensus together."
+description: "Orchestrate a 2-round multi-model roundtable across installed coding-agent CLIs (Antigravity/agy, Claude Code, Codex, Grok Build)."
+disable-model-invocation: true
 ---
 
 # Roundtable

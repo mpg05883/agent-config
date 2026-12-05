@@ -34,7 +34,7 @@ Step 4 is usually one small script that imports the same library/module the proj
 3. Look where grep stops. Read the source of the library you call, and check its pinned version and any local patch. Follow what a symbol search misses: config keys (YAML/Hydra), serialized formats/checkpoints, dict keys, tensor shapes/layouts, CLI launch scripts, wire formats, code three hops downstream.
 4. Be honest about each risk. Give it a real chance of happening and a real cost if it does. Keep the risks you confirmed. List the ones you checked and cleared separately. Cite a real `file:line`, a search that finds nothing is still an answer, and never make up a caller or an API.
 5. Prove the one fact. Write a script or test that runs the real code, run it, and paste what happened.
-6. For a big or wide change, ask a second model (e.g., via `roundtable`) the same question and merge the answers. Different models catch different real bugs.
+6. For a big or wide change, spawn 2–3 fresh read-only subagents in parallel to brainstorm and investigate blast radius from independent angles (e.g., different subsystems, callers, or failure modes) and merge their findings (or explore multiple angles yourself if your platform lacks subagents). Different independent passes catch different real bugs.
 
 ## What to hand back
 

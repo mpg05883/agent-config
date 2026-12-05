@@ -1,0 +1,5 @@
+interface:
+  display_name: "Roundtable"
+  short_description: "Run a 2-round multi-model roundtable across CLIs"
+policy:
+  allow_implicit_invocation: false
