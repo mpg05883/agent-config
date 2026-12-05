@@ -17,7 +17,14 @@ Audit, evaluate, and improve CLAUDE.md files across a codebase to ensure Claude 
 Find all CLAUDE.md files in the repository:
 
 ```bash
-find . -name "CLAUDE.md" -o -name ".claude.md" -o -name ".claude.local.md" 2>/dev/null | head -50
+find . \( -name "CLAUDE.md" -o -name "AGENTS.md" -o -name ".claude.md" -o -name ".claude.local.md" -o -name "CLAUDE.local.md" \) \
+  -not -path "*/node_modules/*" -not -path "*/.venv/*" -not -path "*/AppData/*" 2>/dev/null | head -50
+```
+
+PowerShell equivalent:
+
+```powershell
+Get-ChildItem -Recurse -Include CLAUDE.md,AGENTS.md,CLAUDE.local.md,.claude.local.md -ErrorAction SilentlyContinue | Where-Object { $_.FullName -notmatch 'node_modules|\.venv|AppData' } | Select-Object -First 50
 ```
 
 **File Types & Locations:**
