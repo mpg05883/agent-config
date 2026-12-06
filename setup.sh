@@ -378,24 +378,6 @@ else
   echo "  [ok] grok already installed ($(command -v grok))"
 fi
 
-if ! command -v gemini >/dev/null 2>&1; then
-  if command -v npm >/dev/null 2>&1; then
-    echo "==> Installing Gemini CLI..."
-    NPM_PREFIX="$(npm config get prefix)"
-    if [[ ! -w "${NPM_PREFIX}/lib" ]]; then
-      echo "  (global npm prefix is not writable — installing to ~/.npm-global)"
-      mkdir -p "${HOME}/.npm-global"
-      npm config set prefix "${HOME}/.npm-global"
-      export PATH="${HOME}/.npm-global/bin:${PATH}"
-    fi
-    npm install -g @google/gemini-cli
-  else
-    echo "  [skip] npm not found — install Node.js, then run: npm install -g @google/gemini-cli"
-  fi
-else
-  echo "  [ok] gemini already installed ($(command -v gemini))"
-fi
-
 if ! command -v gh >/dev/null 2>&1; then
   case "$(uname -m)" in
     x86_64|amd64) GH_ARCH="amd64" ;;
