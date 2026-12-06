@@ -69,7 +69,7 @@ To use `git` on a remote server over SSH, set up an SSH key on the server and ad
 
 3. Restart your shell (or run `source ~/.bashrc`) to pick up any newly installed CLIs.
 
-### Keeping machines in sync
+## Keeping machines in sync
 
 1. Pull the latest `AGENTS.md` and shared skills onto this machine so all linked agents update immediately:
 
