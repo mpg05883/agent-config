@@ -17,7 +17,9 @@ import sys
 import tempfile
 from pathlib import Path
 
-DESLOP_SKILL_PATH = r"C:\Users\Mike\.agents\skills\deslop\SKILL.md"
+DESLOP_SKILL_PATH = str(
+    Path(__file__).resolve().parent.parent / "skills" / "deslop" / "SKILL.md"
+)
 REASON = (
     "Pre-PR deslop gate (autonomous): before opening a PR, read "
     f"{DESLOP_SKILL_PATH} and run it on the current branch diff (clean AI slop, "

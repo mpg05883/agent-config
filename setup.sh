@@ -185,6 +185,178 @@ else
   echo "  [warn] python3 not found and ${AGY_SETTINGS} already exists — merge permissions manually"
 fi
 
+# Register shared hooks for Antigravity (~/.gemini/config/hooks.json) and Claude Code (~/.claude/settings.json)
+AGY_HOOKS="${HOME}/.gemini/config/hooks.json"
+CLAUDE_SETTINGS="${HOME}/.claude/settings.json"
+mkdir -p "$(dirname "${AGY_HOOKS}")" "$(dirname "${CLAUDE_SETTINGS}")"
+echo "==> Registering shared hooks in ${AGY_HOOKS} and ${CLAUDE_SETTINGS}..."
+if command -v python3 >/dev/null 2>&1; then
+  python3 - "${AGY_HOOKS}" "${CLAUDE_SETTINGS}" "${AGENTS_DIR}" <<'PY'
+import json, os, shlex, sys
+
+agy_hooks_path, claude_settings_path, agents_dir = sys.argv[1:4]
+hooks_dir = os.path.join(agents_dir, "hooks")
+
+
+def hook_cmd(script: str) -> str:
+    return f"python3 {shlex.quote(os.path.join(hooks_dir, script))}"
+
+
+def load_json_dict(path: str):
+    if not (os.path.exists(path) and os.path.getsize(path) > 0):
+        return {}
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            loaded = json.load(f)
+    except json.JSONDecodeError as e:
+        print(f"  [warn] {path} has invalid JSON ({e}) — skipping hooks update", file=sys.stderr)
+        return None
+    if not isinstance(loaded, dict):
+        print(f"  [warn] {path} is not a JSON object — skipping hooks update", file=sys.stderr)
+        return None
+    return loaded
+
+
+def write_json_atomic(path: str, data: dict) -> None:
+    tmp_path = f"{path}.tmp"
+    with open(tmp_path, "w", encoding="utf-8") as f:
+        json.dump(data, f, indent=2)
+        f.write("\n")
+    os.replace(tmp_path, path)
+
+
+# 1. Antigravity hooks.json
+agy_data = load_json_dict(agy_hooks_path)
+if agy_data is not None:
+    agy_data["pre-pr-deslop"] = {
+        "PreToolUse": [
+            {
+                "matcher": "run_command",
+                "hooks": [
+                    {
+                        "type": "command",
+                        "command": hook_cmd("pre_pr_deslop.py"),
+                        "timeout": 10,
+                    }
+                ],
+            }
+        ]
+    }
+    agy_data["python-quality"] = {
+        "PreToolUse": [
+            {
+                "matcher": "run_command",
+                "hooks": [
+                    {
+                        "type": "command",
+                        "command": hook_cmd("pre_commit_check.py"),
+                        "timeout": 30,
+                    }
+                ],
+            }
+        ],
+        "PostToolUse": [
+            {
+                "matcher": "edit_file|write_file",
+                "hooks": [
+                    {
+                        "type": "command",
+                        "command": hook_cmd("post_edit.py"),
+                        "timeout": 30,
+                    }
+                ],
+            }
+        ],
+    }
+    write_json_atomic(agy_hooks_path, agy_data)
+
+
+# 2. Claude Code settings.json
+claude_data = load_json_dict(claude_settings_path)
+if claude_data is not None:
+    hooks = claude_data.setdefault("hooks", {})
+    if not isinstance(hooks, dict):
+        print(f"  [warn] hooks in {claude_settings_path} is not a JSON object — skipping", file=sys.stderr)
+    else:
+        def ensure_command_hooks(event, matcher, desired):
+            entries = hooks.setdefault(event, [])
+            if not isinstance(entries, list):
+                print(f"  [warn] hooks.{event} in {claude_settings_path} is not a list — skipping", file=sys.stderr)
+                return
+            target = next(
+                (e for e in entries if isinstance(e, dict) and e.get("matcher") == matcher and isinstance(e.get("hooks"), list)),
+                None,
+            )
+            if target is None:
+                target = {"matcher": matcher, "hooks": []}
+                entries.append(target)
+            existing_hooks = target["hooks"]
+            for script, timeout in desired:
+                cmd = hook_cmd(script)
+                matched = next(
+                    (
+                        h for h in existing_hooks
+                        if isinstance(h, dict) and h.get("type") == "command" and script in str(h.get("command", ""))
+                    ),
+                    None,
+                )
+                if matched is not None:
+                    matched["command"] = cmd
+                    matched["timeout"] = timeout
+                else:
+                    existing_hooks.append({"type": "command", "command": cmd, "timeout": timeout})
+
+        ensure_command_hooks(
+            "PreToolUse",
+            "Bash",
+            [("pre_pr_deslop.py", 10), ("pre_commit_check.py", 30)],
+        )
+        ensure_command_hooks(
+            "PostToolUse",
+            "Edit|Write|MultiEdit",
+            [("post_edit.py", 30)],
+        )
+
+        stop_prompt = (
+            "If the assistant's final message claims work is complete, fixed, or passing, "
+            "check that a verification command ran this turn and its output was shown. "
+            'If not, respond {"ok": false, "reason": "Run a fresh verification command and confirm the output before claiming done."}. '
+            'Otherwise {"ok": true}.'
+        )
+        stop_entries = hooks.setdefault("Stop", [])
+        if not isinstance(stop_entries, list):
+            print(f"  [warn] hooks.Stop in {claude_settings_path} is not a list — skipping", file=sys.stderr)
+        else:
+            has_verify_stop = any(
+                isinstance(e, dict)
+                and isinstance(e.get("hooks"), list)
+                and any(
+                    isinstance(h, dict)
+                    and h.get("type") == "prompt"
+                    and "verification command" in str(h.get("prompt", ""))
+                    for h in e["hooks"]
+                )
+                for e in stop_entries
+            )
+            if not has_verify_stop:
+                stop_entries.append(
+                    {
+                        "hooks": [
+                            {
+                                "type": "prompt",
+                                "prompt": stop_prompt,
+                                "timeout": 30,
+                            }
+                        ]
+                    }
+                )
+
+        write_json_atomic(claude_settings_path, claude_data)
+PY
+else
+  echo "  [warn] python3 not found — register hooks in ${AGY_HOOKS} and ${CLAUDE_SETTINGS} manually"
+fi
+
 if ! command -v claude >/dev/null 2>&1; then
   echo "==> Installing Claude Code CLI..."
   curl -fsSL https://claude.ai/install.sh | bash

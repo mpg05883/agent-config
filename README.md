@@ -11,6 +11,7 @@ Shared `AGENTS.md`, skills, and Linux setup script for Antigravity, Claude Code,
 | :--- | :--- |
 | `AGENTS.md` | Global rules meant for all coding agents. |
 | `skills/` | Skills meant for all coding agents. Read natively by Antigravity, Codex, and Grok Build CLIs. Linked into Claude Code CLI by `setup.sh`. |
+| `hooks/` | Shared hook scripts for Antigravity and Claude Code. Registered automatically into `~/.gemini/config/hooks.json` and `~/.claude/settings.json` by `setup.sh`. |
 | `non-claude-skills/` | Skills  meant only for coding agents that are not Claude Code CLI. Linked into Antigravity, Codex, and Grok Build CLIs by `setup.sh` (never Claude Code CLI). |
 | `non-coding-skills/` | Skills not meant for coding tasks (e.g., literature review via web search or summarizing research papers). Version-controlled here, but not linked to coding agents by `setup.sh`. Download the skill files here and upload them to their corresponding platform (Gemini, Claude, ChatGPT, Grok, or Perplexity Web) to use them with the non-coding version of an agent. Archived platform-specific backups are in `non-coding-skills/archive/`. |
 | `non-coding-instructions/` | Platform-specific custom instructions for non-coding agents. Version-controlled here, not linked by `setup.sh`. Copy and paste into each platform's settings. |
@@ -52,7 +53,7 @@ To use `git` on a remote server over SSH, set up an SSH key on the server and ad
    git clone git@github.com:mpg05883/agent-config.git ~/.agents
    ```
 
-2. Run `setup.sh` to symlink `AGENTS.md`, `skills/` (per-skill symlinks into `~/.claude/skills/`), and `non-claude-skills/`, install missing `agy`, `claude`, `codex`, `gemini`, `grok`, and `gh` (GitHub) CLIs, and configure `agy` CLI git permissions in `~/.gemini/antigravity-cli/settings.json`:
+2. Run `setup.sh` to symlink `AGENTS.md`, `skills/` (per-skill symlinks into `~/.claude/skills/`), and `non-claude-skills/`, install missing `agy`, `claude`, `codex`, `gemini`, `grok`, and `gh` (GitHub) CLIs, configure `agy` CLI git permissions in `~/.gemini/antigravity-cli/settings.json`, and register shared hooks in `~/.gemini/config/hooks.json` and `~/.claude/settings.json`:
 
    ```bash
    bash ~/.agents/setup.sh
