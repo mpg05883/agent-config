@@ -20,8 +20,8 @@ plannotator last
 
 Behavior:
 
-1. Launch the command with Bash.
-2. Wait for the annotation session to finish.
+1. Launch the command with Bash in the background (so you can reply while the session stays open).
+2. After launching, read the session URL (e.g. `http://localhost:<port>`) from command stderr or `plannotator sessions --json`, include a clickable link to it in your response, and end your turn to wait for the annotation session to finish.
 3. If feedback is returned, incorporate it into the follow-up response.
 4. If the session closes without feedback (the output is empty, or a JSON object with `"decision": "dismissed"`), acknowledge it in one sentence and stop. Do not begin any work: closing the session is not approval.
 5. An approval may still carry notes — a `"decision": "approved"` result with a
