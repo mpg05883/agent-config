@@ -1,0 +1,5 @@
+interface:
+  display_name: "Chore"
+  short_description: "Small mechanical change on a chore branch with an auto-merge PR"
+policy:
+  allow_implicit_invocation: false

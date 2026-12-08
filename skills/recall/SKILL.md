@@ -1,6 +1,7 @@
 ---
 name: recall
 description: "Reconstruct recent working context ('where did I leave off', 'catch me up on X') into a tight status brief verified against session history, live git state, and PRs."
+disable-model-invocation: true
 ---
 
 # Recall

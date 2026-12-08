@@ -1,6 +1,7 @@
 ---
 name: wayfinder
 description: "Map unresolved decisions for a loose idea or planning request clearly too large or foggy to resolve in 1-2 sessions, or resume an existing decision map. For single-session planning, plan normally."
+disable-model-invocation: true
 ---
 
 # Wayfinder
