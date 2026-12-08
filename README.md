@@ -12,6 +12,7 @@ Shared `AGENTS.md`, skills, and Linux setup script for Antigravity, Claude Code,
 | `AGENTS.md` | Global rules meant for all coding agents. |
 | `skills/` | Skills meant for all coding agents. Read natively by Antigravity, Codex, and Grok Build CLIs. Linked into Claude Code CLI by `setup.sh`. |
 | `hooks/` | Shared hook scripts for Antigravity and Claude Code. Registered automatically into `~/.gemini/config/hooks.json` and `~/.claude/settings.json` by `setup.sh`. |
+| `scripts/` | Cluster-agnostic utility scripts (including `slurm_watch.py` for watching and optionally auto-debugging Slurm jobs on any Yale or Slurm HPC cluster). |
 | `non-claude-skills/` | Skills  meant only for coding agents that are not Claude Code CLI. Linked into Antigravity, Codex, and Grok Build CLIs by `setup.sh` (never Claude Code CLI). |
 | `non-coding-skills/` | Skills not meant for coding tasks (e.g., literature review via web search or summarizing research papers). Version-controlled here, but not linked to coding agents by `setup.sh`. Download the skill files here and upload them to their corresponding platform (Gemini, Claude, ChatGPT, Grok, or Perplexity Web) to use them with the non-coding version of an agent. Archived platform-specific backups are in `non-coding-skills/archive/`. |
 | `non-coding-instructions/` | Platform-specific custom instructions for non-coding agents. Version-controlled here, not linked by `setup.sh`. Copy and paste into each platform's settings. |
@@ -82,3 +83,40 @@ To use `git` on a remote server over SSH, set up an SSH key on the server and ad
    ```
 
 3. Check it with `crontab -l`. Pull output goes to `~/.agents-pull.log`.
+
+## Slurm Job Watcher (Grace, Bouchet, McCleary, Milgram, Misha, or Any Slurm Cluster)
+
+`scripts/slurm_watch.py` is a cluster-agnostic, stdlib-only Python watcher that works on **any Yale CRC Slurm cluster** (Grace, Bouchet, McCleary, Milgram, Misha) or any other Slurm HPC cluster — install it once via this repo rather than duplicating it per project.
+
+- **Zero token burn while waiting:** Checks `squeue` / `sacct` in plain Python and only invokes your headless agent CLI (`SLURM_WATCH_AGENT_CMD`, default `claude -p`) inside the job's auto-detected `WorkDir` once a job reaches `COMPLETED`, `FAILED`, `TIMEOUT`, or `OUT_OF_MEMORY`.
+- **Auto-loads each repo's `AGENTS.md`:** Detects `WorkDir`, `StdOut`, `StdErr`, and cluster name from Slurm automatically.
+- **Bounded `--autofix`:** Hard-capped at 2 retries and a walltime ceiling (`--max-time`, default `24:00:00`); escalates instead of resubmitting on NaN loss or divergence.
+
+### Setup on any Slurm cluster
+
+1. Set your notification email in `~/.bashrc` (optional — reports are always saved to `~/.slurm_watch/reports/`):
+
+   ```bash
+   export SLURM_WATCH_EMAIL="you@yale.edu"
+   alias slurm-watch="python3 ~/.agents/scripts/slurm_watch.py"
+   ```
+
+2. Run it automatically every 15 minutes via `crontab` (preferred if enabled on the cluster). Pass `--auto` to auto-discover every new batch job you or an agent submits (skips `devel`, `gpu_devel`, and `interactive` by default; add `--autofix` to allow bounded retries):
+
+   ```bash
+   (crontab -l 2>/dev/null | grep -v 'slurm_watch.py'; echo '*/15 * * * * python3 ~/.agents/scripts/slurm_watch.py poll --auto >> ~/.slurm_watch/cron.log 2>&1') | crontab -
+   ```
+
+   Or, if `crontab` is disabled on a cluster's login node, run it inside `tmux`:
+
+   ```bash
+   tmux new -s slurm-watch "python3 ~/.agents/scripts/slurm_watch.py daemon --auto --interval 900"
+   ```
+
+3. Optional manual overrides from any project repo (for example, to watch a `gpu_devel` job or enable `--autofix` on a single job):
+
+   ```bash
+   slurm-watch add <JOB_ID>               # summarize + email when done or failed
+   slurm-watch add <JOB_ID> --autofix     # also debug / bump time or mem & resubmit (max 2 retries)
+   slurm-watch list                       # check watched jobs
+   ```

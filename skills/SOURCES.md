@@ -19,6 +19,8 @@
 | `claude-md-improver` | `https://github.com/anthropics/claude-plugins-official` (`plugins/claude-md-management/skills/claude-md-improver`) | `0222014ee4c005916dd3662a736fa3d0409b89ab` | Demoted to user-only (`disable-model-invocation: true` + `agents/openai.yaml`); removed Claude-only tool names/`#` shortcut and orphaned `references/update-guidelines.md`; updated discovery & templates for `AGENTS.md`/`CLAUDE.md` and aligned scoring with `writing-for-agents` (no environment/tree caching). |
 | `ponytail` | `https://github.com/DietrichGebert/ponytail` (`skills/ponytail`) | `ebd8654c2c627f721eb8f9c0d1bd4090a29f9e10` | Demoted to user-only (`disable-model-invocation: true` + `agents/openai.yaml`); trimmed auto-trigger phrasing from `description` so agents that ignore `disable-model-invocation` do not auto-load it. |
 | `handoff` | `https://github.com/mattpocock/skills` (`skills/productivity/handoff`) | `b2fb44151ea2afdfc7a15b5928eff495285e2dc4` | Preserved upstream user-only settings (`disable-model-invocation: true` + `agents/openai.yaml` with `allow_implicit_invocation: false`); replaced Claude-specific `call the Skill tool for` wording with platform-agnostic `load or read`. |
+| `literature-review` (in `non-coding-skills/`) | `https://github.com/bytedance/deer-flow` (`skills/public/systematic-literature-review`) | `1c3b816bbb79b18e32a6262dedc662066e947d46` | Local wrapper around Anthropic's `deep-research`; only the report layout and BibTeX template are adapted from upstream (MIT, notice in `LICENSE-deer-flow`). |
+| `property-based-testing` | `https://github.com/trailofbits/skills` (`plugins/property-based-testing/skills/property-based-testing`) | `123037ec8aed26f0d86327cc39137ee5043e5deb` | None (installed via `npx --yes skills@1.10.1 add trailofbits/skills@property-based-testing -g`; verified all 7 Markdown/YAML files match upstream). |
 
 ## Local / Custom Skills
 
@@ -29,8 +31,10 @@
 | `figure-it-out` | Local custom (user-only long-running auditable execution playbook). |
 | `find-skills` | Local custom (user-only `npx skills` search wrapper). |
 | `interrogate` | Local custom (adversarial stress-testing with isolated worktree cleanup). |
+| `pr-ci-loop` | Local custom (`run_workflow` PR create/reuse + CI watch + 2-round fresh fixer loop; never auto-merges). |
 | `recall` | Local custom (reconstruct recent context from local transcripts + git). |
 | `roundtable` | Local custom (user-only 2-round multi-model CLI roundtable + `scripts/roundtable.py`). |
 | `teach` | Local custom (user-only plain-language walkthrough). |
+| `verify-fix-loop` | Local custom (model-invoked `run_workflow` baseline + risk-routed parallel verification + 2-round fix loop + separate Commit 2, with Claude Code subagent fallback). |
 | `wayfinder` | Local custom (multi-session decision map + `WAYFINDER-TRACKER.md`). |
 | `why` | Local custom (trace design rationale from git history and PRs). |
