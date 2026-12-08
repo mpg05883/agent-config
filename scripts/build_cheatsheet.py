@@ -201,8 +201,8 @@ def write_if_changed(path, text):
     # Replace in one step so two sessions starting together cannot leave half a
     # page.
     temp = path.with_name(f"{path.name}.{os.getpid()}.tmp")
-    temp.write_text(text, encoding="utf-8")
     try:
+        temp.write_text(text, encoding="utf-8")
         os.replace(temp, path)
     finally:
         temp.unlink(missing_ok=True)
