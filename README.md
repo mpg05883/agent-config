@@ -94,10 +94,9 @@ To use `git` on a remote server over SSH, set up an SSH key on the server and ad
 
 ### Setup on any Slurm cluster
 
-1. Set your notification email in `~/.bashrc` (optional — reports are always saved to `~/.slurm_watch/reports/`):
+1. Add the `slurm-watch` alias to `~/.bashrc` (notifications automatically use your `git config --global user.email` — set `SLURM_WATCH_EMAIL` only if you want a different address; reports always save to `~/.slurm_watch/reports/`):
 
    ```bash
-   export SLURM_WATCH_EMAIL="you@yale.edu"
    alias slurm-watch="python3 ~/.agents/scripts/slurm_watch.py"
    ```
 

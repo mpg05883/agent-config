@@ -75,6 +75,16 @@ def detect_cluster_name() -> str:
     return socket.gethostname().split(".")[0]
 
 
+def default_email() -> str:
+    """Resolve email from SLURM_WATCH_EMAIL, else `git config --global
+    user.email`."""
+    env_email = os.environ.get("SLURM_WATCH_EMAIL", "").strip()
+    if env_email:
+        return env_email
+    rc, out, _ = run_cmd(["git", "config", "--global", "user.email"])
+    return out.strip() if rc == 0 and out.strip() else ""
+
+
 def load_jobs() -> dict[str, dict]:
     if not JOBS_FILE.exists():
         return {}
@@ -160,7 +170,7 @@ def auto_discover_jobs(
             "retries": 0,
             "max_retries": min(max_retries, MAX_RETRIES_CAP),
             "max_time": max_time,
-            "email": email or os.environ.get("SLURM_WATCH_EMAIL", ""),
+            "email": email or default_email(),
             "added_at": datetime.now(timezone.utc).isoformat(),
             "auto_discovered": True,
         }
@@ -352,7 +362,7 @@ def cmd_add(args: argparse.Namespace) -> None:
     stderr_path = args.stderr or meta.get("StdErr", "") or stdout_path
     job_name = meta.get("JobName") or sacct_meta.get("JobName") or job_id
     cluster = detect_cluster_name()
-    email = args.email or os.environ.get("SLURM_WATCH_EMAIL", "")
+    email = args.email or default_email()
     max_retries = min(args.max_retries, MAX_RETRIES_CAP)
 
     jobs[job_id] = {
@@ -453,7 +463,7 @@ def poll_once(
             report_path.write_text(report_body, encoding="utf-8")
 
             subject = f"[{info.get('cluster', 'slurm')}] Job {jid} ({info.get('job_name', '')}) {state}"
-            send_email(info.get("email") or os.environ.get("SLURM_WATCH_EMAIL", ""), subject, report_body)
+            send_email(info.get("email") or default_email(), subject, report_body)
 
             match = re.search(r"^\s*NEW_JOB_ID:\s*(\d+)\s*$", summary, re.MULTILINE)
             promoted = bool(match and state in TERMINAL_OK and info.get("promote_cmd"))
