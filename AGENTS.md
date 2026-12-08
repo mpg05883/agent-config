@@ -54,6 +54,7 @@ Cut filler hedges ("perhaps", "might") unless they carry real uncertainty, and i
 - **Before deleting a git worktree:** run `finishing-a-development-branch`. Why: `rm -rf` or `git worktree remove --force` through linked `data/` or `checkpoints/` destroys real data. (Disposable `interrogate` replicas skip merge/PR/keep, but must still unlink and verify zero reparse points/symlinks remain before removal.)
 - **Gate & output precedence:** Explicit user-invoked unattended playbooks (e.g., `/figure-it-out`) confirm framing and gates once up front rather than pausing per section, and exhaustive audits or reviews (`code-review`, `interrogate`, `blast-radius`, `/roundtable`) never omit Critical or High findings to satisfy Rule 7 ("Show the top 5").
 - **Polish & audit stop rule (3-pass cap):** Before a proactive audit, refactor, doc/prompt polish, or re-plan on the same target, check `git log -n 10 --oneline <target>` (or ask which pass this is). Hard-cap at 3 consecutive passes until the target is used in real work — after pass 1, push back on un-reproduced hypotheticals or low-impact tweaks unless they risk irreversible data loss. (Does not cap fixing real observed bugs or building new features.)
+- **Deferred follow-ups (`backlog`):** Whenever the user agrees to or expresses interest in a follow-up that is not being executed immediately, automatically add it to `backlog.md` (via the `backlog` skill) and confirm in one line — never leave agreed follow-ups only in chat history.
 
 ## Code review
 
