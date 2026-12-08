@@ -17,47 +17,35 @@ mkdir -p "${HOME}/.gemini/config/skills" \
          "${HOME}/.codex/skills" \
          "${HOME}/.grok/skills"
 
-ln -sfn "${AGENTS_DIR}/AGENTS.md" "${HOME}/.gemini/GEMINI.md"
-ln -sfn "${AGENTS_DIR}/AGENTS.md" "${HOME}/.claude/CLAUDE.md"
-ln -sfn "${AGENTS_DIR}/AGENTS.md" "${HOME}/.codex/AGENTS.md"
-ln -sfn "${AGENTS_DIR}/AGENTS.md" "${HOME}/.grok/AGENTS.md"
+# Git Bash's plain `ln -s` copies instead of linking, so ask for a real symlink there.
+for rules in .gemini/GEMINI.md .claude/CLAUDE.md .codex/AGENTS.md .grok/AGENTS.md; do
+  [[ "${HOME}/${rules}" -ef "${AGENTS_DIR}/AGENTS.md" ]] && continue
+  MSYS=winsymlinks:nativestrict ln -sfn "${AGENTS_DIR}/AGENTS.md" "${HOME}/${rules}"     || echo "  [warn] Could not link ~/${rules} (on Windows, enable Developer Mode)"
+done
+
+# Skill folders are linked by link_skills.py: junctions on Windows, symlinks elsewhere,
+# and anything already at the destination is left alone.
+PYTHON="$(command -v python3 || command -v python)"
+link_skills() {
+  if [[ -d "${AGENTS_DIR}/$1" ]]; then
+    "${PYTHON}" "${AGENTS_DIR}/scripts/link_skills.py" "${AGENTS_DIR}/$1" "${HOME}/$2"
+  fi
+}
 
 # Link each shared skill individually into ~/.claude/skills/ so Claude-only dirs (like synced/) stay isolated
 if [[ -L "${HOME}/.claude/skills" ]]; then
   rm "${HOME}/.claude/skills"
 fi
 mkdir -p "${HOME}/.claude/skills"
-if [[ -d "${AGENTS_DIR}/skills" ]]; then
-  for skill_dir in "${AGENTS_DIR}/skills"/*; do
-    [[ -d "${skill_dir}" ]] || continue
-    skill_name="$(basename "${skill_dir}")"
-    case "${skill_name}" in
-      .trash|synced) continue ;;
-    esac
-    ln -sfn "${skill_dir}" "${HOME}/.claude/skills/${skill_name}"
-  done
-fi
+link_skills skills .claude/skills
 
 # Link non-Claude skills (e.g. declaude) ONLY into non-Claude agents
-if [[ -d "${AGENTS_DIR}/non-claude-skills" ]]; then
-  for skill_dir in "${AGENTS_DIR}/non-claude-skills"/*; do
-    [[ -d "${skill_dir}" ]] || continue
-    skill_name="$(basename "${skill_dir}")"
-    ln -sfn "${skill_dir}" "${HOME}/.gemini/config/skills/${skill_name}"
-    ln -sfn "${skill_dir}" "${HOME}/.gemini/skills/${skill_name}"
-    ln -sfn "${skill_dir}" "${HOME}/.codex/skills/${skill_name}"
-    ln -sfn "${skill_dir}" "${HOME}/.grok/skills/${skill_name}"
-  done
-fi
+for dest in .gemini/config/skills .gemini/skills .codex/skills .grok/skills; do
+  link_skills non-claude-skills "${dest}"
+done
 
 # Link Gemini/Antigravity-only skills (e.g. gh-pr) ONLY into ~/.gemini/config/skills
-if [[ -d "${AGENTS_DIR}/gemini-skills" ]]; then
-  for skill_dir in "${AGENTS_DIR}/gemini-skills"/*; do
-    [[ -d "${skill_dir}" ]] || continue
-    skill_name="$(basename "${skill_dir}")"
-    ln -sfn "${skill_dir}" "${HOME}/.gemini/config/skills/${skill_name}"
-  done
-fi
+link_skills gemini-skills .gemini/config/skills
 
 echo "==> Symlinks created:"
 ls -l "${HOME}/.gemini/GEMINI.md" \
@@ -198,8 +186,8 @@ agy_hooks_path, claude_settings_path, agents_dir = sys.argv[1:4]
 hooks_dir = os.path.join(agents_dir, "hooks")
 
 
-def hook_cmd(script: str) -> str:
-    return f"python3 {shlex.quote(os.path.join(hooks_dir, script))}"
+def hook_cmd(script: str, directory: str = hooks_dir) -> str:
+    return f"python3 {shlex.quote(os.path.join(directory, script))}"
 
 
 def load_json_dict(path: str):
@@ -278,7 +266,7 @@ if claude_data is not None:
     if not isinstance(hooks, dict):
         print(f"  [warn] hooks in {claude_settings_path} is not a JSON object — skipping", file=sys.stderr)
     else:
-        def ensure_command_hooks(event, matcher, desired):
+        def ensure_command_hooks(event, matcher, desired, directory=hooks_dir):
             entries = hooks.setdefault(event, [])
             if not isinstance(entries, list):
                 print(f"  [warn] hooks.{event} in {claude_settings_path} is not a list — skipping", file=sys.stderr)
@@ -288,11 +276,11 @@ if claude_data is not None:
                 None,
             )
             if target is None:
-                target = {"matcher": matcher, "hooks": []}
+                target = {"hooks": []} if matcher is None else {"matcher": matcher, "hooks": []}
                 entries.append(target)
             existing_hooks = target["hooks"]
             for script, timeout in desired:
-                cmd = hook_cmd(script)
+                cmd = hook_cmd(script, directory)
                 matched = next(
                     (
                         h for h in existing_hooks
@@ -306,6 +294,12 @@ if claude_data is not None:
                 else:
                     existing_hooks.append({"type": "command", "command": cmd, "timeout": timeout})
 
+        ensure_command_hooks(
+            "SessionStart",
+            None,
+            [("link_skills.py", 10)],
+            os.path.join(agents_dir, "scripts"),
+        )
         ensure_command_hooks(
             "PreToolUse",
             "Bash",
