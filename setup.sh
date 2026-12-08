@@ -302,7 +302,7 @@ if claude_data is not None:
         ensure_command_hooks(
             "SessionStart",
             None,
-            [("link_skills.py", 10)],
+            [("link_skills.py", 10), ("build_cheatsheet.py", 10)],
             os.path.join(agents_dir, "scripts"),
         )
         ensure_command_hooks(

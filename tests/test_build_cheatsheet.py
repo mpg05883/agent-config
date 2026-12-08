@@ -1,0 +1,61 @@
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "build_cheatsheet.py"
+
+
+class BuildCheatsheetTest(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.skills = Path(temp.name) / "skills"
+        self.skills.mkdir()
+        self.output = Path(temp.name) / "sheet.html"
+
+    def add(self, name, text):
+        (self.skills / name).mkdir()
+        (self.skills / name / "SKILL.md").write_text(text, encoding="utf-8")
+
+    def build(self):
+        result = subprocess.run(
+            [sys.executable, str(SCRIPT), str(self.skills), str(self.output)],
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        self.assertEqual(result.stdout + result.stderr, "")
+        return self.output.read_text(encoding="utf-8")
+
+    def test_known_locked_skill_uses_hand_written_summary(self):
+        self.add("bro", "---\nname: bro\ndisable-model-invocation: true\n---\nBody <b>\n")
+        page = self.build()
+        self.assertIn("The last reply made no sense", page)
+        self.assertIn("1 skills: 1 only you can invoke, 0 that agents", page)
+        self.assertIn("<pre>Body &lt;b&gt;</pre>", page)
+        self.assertNotIn("Uncategorized", page)
+
+    def test_new_skill_is_uncategorized_with_its_description(self):
+        self.add("plain", '---\nname: plain\ndescription: "Does a thing."\n---\nx\n')
+        self.add("folded", "---\nname: folded\ndescription: >\n  First line\n  second line.\nlicense: MIT\n---\nx\n")
+        page = self.build()
+        self.assertIn("Uncategorized", page)
+        self.assertIn("<td>Does a thing.</td>", page)
+        self.assertIn("<td>First line second line.</td>", page)
+        self.assertIn("2 skills: 0 only you can invoke, 2 that agents", page)
+
+    def test_rebuild_picks_up_added_skill_and_skips_folder_without_skill_file(self):
+        (self.skills / "synced").mkdir()
+        self.add("first", "no front matter\n")
+        self.assertIn("1 skills", self.build())
+        self.add("second", "---\nname: second\n---\nx\n")
+        page = self.build()
+        self.assertIn("2 skills", page)
+        self.assertNotIn("/synced", page)
+        self.assertEqual(list(self.output.parent.glob("*.tmp")), [])
+
+
+if __name__ == "__main__":
+    unittest.main()
