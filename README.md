@@ -18,6 +18,13 @@ Shared `AGENTS.md`, skills, and Linux setup script for Antigravity, Claude Code,
 | `non-coding-instructions/` | Platform-specific custom instructions for non-coding agents. Version-controlled here, not linked by `setup.sh`. Copy and paste into each platform's settings. |
 | `setup.sh` | Creates all symlinks (per-skill symlinks into `~/.claude/skills/` so Claude Code CLI-only dirs like `synced/` stay isolated), installs missing agent CLIs, and configures default `agy` git permissions. Run this when setting up your coding agents on a new cluster. |
 
+## Adding a New Skill
+
+- **Custom skills you create:** Always make them **model-invoked** — omit `disable-model-invocation` and write a trigger-bearing `description`.
+- **Third-party / installed skills (not created by you):** Start them **user-invoked** (`disable-model-invocation: true` with a one-line human-facing `description`) so they add zero permanent context load. Upgrade to model-invoked only after using them roughly **5+ times within a week** (loose threshold — enough to prove they earn permanent context load) or when another skill needs to invoke them.
+- **Check usage before promoting or pruning:** Run `python scripts/skill_usage.py --days 7` (or default `--days 30`) to inspect actual usage across Claude Code and Codex, and remove skills that go unused.
+- **Authoring rules:** See [`skills/writing-for-agents/SKILL.md`](skills/writing-for-agents/SKILL.md) and [`skills/writing-for-agents/SKILL-MECHANICS.md`](skills/writing-for-agents/SKILL-MECHANICS.md) for frontmatter, progressive disclosure, and pruning guidelines.
+
 ## Connecting GitHub on a Remote Server via SSH
 
 To use `git` on a remote server over SSH, set up an SSH key on the server and add it to your GitHub account. Complete these steps before cloning this repo on the remote server.
