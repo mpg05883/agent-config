@@ -100,16 +100,16 @@ To use `git` on a remote server over SSH, set up an SSH key on the server and ad
    alias slurm-watch="python3 ~/.agents/scripts/slurm_watch.py"
    ```
 
-2. Run it automatically every 15 minutes via `crontab` (preferred if enabled on the cluster). Pass `--auto` to auto-discover every new batch job you or an agent submits — including `devel` and `gpu_devel` runs (skips only `interactive` allocations by default; add `--autofix` to allow bounded retries):
+2. Run it automatically every 15 minutes via `crontab` (preferred if enabled on the cluster). All flags are written out below — remove `--autofix` if you want summary emails only without auto-debugging/resubmitting (`--email` is omitted because it defaults to `git config --global user.email`):
 
    ```bash
-   (crontab -l 2>/dev/null | grep -v 'slurm_watch.py'; echo '*/15 * * * * python3 ~/.agents/scripts/slurm_watch.py poll --auto >> ~/.slurm_watch/cron.log 2>&1') | crontab -
+   (crontab -l 2>/dev/null | grep -v 'slurm_watch.py'; echo '*/15 * * * * python3 ~/.agents/scripts/slurm_watch.py poll --auto --autofix --max-retries 2 --max-time 24:00:00 --ignore-partitions interactive >> ~/.slurm_watch/cron.log 2>&1') | crontab -
    ```
 
    Or, if `crontab` is disabled on a cluster's login node, run it inside `tmux`:
 
    ```bash
-   tmux new -s slurm-watch "python3 ~/.agents/scripts/slurm_watch.py daemon --auto --interval 900"
+   tmux new -s slurm-watch "python3 ~/.agents/scripts/slurm_watch.py daemon --auto --autofix --max-retries 2 --max-time 24:00:00 --ignore-partitions interactive --interval 900"
    ```
 
 3. Optional manual overrides — including **smoke-run → auto-submit real job** promotion (the agent verifies the `gpu_devel` logs are clean with zero NaNs/errors before running `--promote-cmd`, then automatically watches the promoted real job):
