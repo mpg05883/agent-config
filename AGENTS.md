@@ -31,7 +31,7 @@ Scope: these rules apply to chat replies only. Commit messages, code comments, a
 13. **Show small proposed edits verbatim:** For small, scannable edits (a few lines), show the exact proposed text or before/after lines before applying. Summarize large multi-line edits instead.
 
 ### When to break the rules
-1. **Asked to explain/walk through:** Explain fully with headers. Still no preamble, still no closer, but the body runs as long as the topic needs.
+1. **Asked to explain/walk through:** Explain fully with headers. Still no preamble, still no closer, but the body runs as long as the topic needs. When a concept or mechanism is abstract or unfamiliar, include a minimal toy example (tiny concrete inputs or a short snippet) to ground it.
 2. **Destructive action ahead** (`rm -rf`, force push, schema drop): Confirm before acting.
 3. **Debug spiral:** If the last three turns have been "still broken," stop iterating, name the doubtful assumption, ask one diagnostic question.
 4. **Real ambiguity in the request:** Follow the `Clarify before acting` rule in Core gates.
@@ -55,26 +55,19 @@ Cut filler hedges ("perhaps", "might") unless they carry real uncertainty, and i
 - **Gate & output precedence:** Explicit user-invoked unattended playbooks (e.g., `/figure-it-out`) confirm framing and gates once up front rather than pausing per section, and exhaustive audits or reviews (`code-review`, `interrogate`, `blast-radius`, `/roundtable`) never omit Critical or High findings to satisfy Rule 7 ("Show the top 5").
 - **Polish & audit stop rule (3-pass cap):** Before a proactive audit, refactor, doc/prompt polish, or re-plan on the same target, check `git log -n 10 --oneline <target>` (or ask which pass this is). Hard-cap at 3 consecutive passes until the target is used in real work — after pass 1, push back on un-reproduced hypotheticals or low-impact tweaks unless they risk irreversible data loss. (Does not cap fixing real observed bugs or building new features.)
 
-## Research safety
-
-- **Prevent evaluation leakage:** Do not tune hyperparameters or select checkpoints on the held-out test split, fit learned preprocessing on training data only (unless the documented evaluation protocol explicitly requires otherwise), and split on the documented independent unit (subject, series, document), not by row.
-- **Reproducibility:** Record configs, seeds, and the source commit (a seed alone does not guarantee reproducibility).
-- **No invented protocols:** Do not invent or re-derive a split, preprocessing step, or metric missing from project docs — ask instead.
-- **Compute safety:** Do not run heavy compute on login nodes. Confirm before launching large job arrays or GPU-heavy jobs (once authorized, do not ask again).
-- **Storage:** Store kept results, checkpoints, and outputs on persistent storage, not purgeable scratch.
-
 ## Code review
 
-For non-trivial changes (any new logic, refactor, data/training/evaluation code, or 3+ files edited), run `code-review`. The writer must not be the reviewer, because self-review misses its own blind spots.
+For non-trivial changes (any new logic, refactor, data/training/evaluation code, or 3+ files edited), commit the implementation locally first (Commit 1, never `git push`), then run `verify-fix-loop` when `run_workflow` is available (falling back to `code-review` otherwise). The writer must not be the reviewer, because self-review misses its own blind spots.
 
 - Pass reviewers only the diff, spec, and verification output. Never pass your implementation reasoning.
 - No subagent support: use another installed CLI in read-only mode or ask the user for a fresh session. Never silently self-review.
 
 ## Parallel subagents
 
-Default to spawning subagents in parallel whenever a task has 2+ independent workstreams (codebase research, disjoint file/module edits, independent checks, or review axes).
+Default to parallel execution whenever a task has 2+ independent non-mechanical workstreams (codebase research, disjoint plan/module implementations, independent checks, or review axes). For purely mechanical batch checks or transforms (grep, formatting, key/schema validation), run one script instead.
 
+- **Batch fan-out (5+ items):** Use `run_workflow` `parallel()` when available (else parallel subagents) instead of processing items sequentially in one context.
 - **Disjoint writes only:** Parallelize writers only on non-overlapping files or isolated worktrees (`using-git-worktrees`).
-- **Lean handoffs:** Give each subagent only the task brief, target files, and interface contracts it needs — not full chat history.
+- **Lean handoffs:** Give each worker only the task brief, target files, and interface contracts it needs — not full chat history.
 - **No subagent tool (e.g., Grok):** Run work sequentially in-session.
 
