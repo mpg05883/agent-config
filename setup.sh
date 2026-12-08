@@ -20,12 +20,17 @@ mkdir -p "${HOME}/.gemini/config/skills" \
 # Git Bash's plain `ln -s` copies instead of linking, so ask for a real symlink there.
 for rules in .gemini/GEMINI.md .claude/CLAUDE.md .codex/AGENTS.md .grok/AGENTS.md; do
   [[ "${HOME}/${rules}" -ef "${AGENTS_DIR}/AGENTS.md" ]] && continue
-  MSYS=winsymlinks:nativestrict ln -sfn "${AGENTS_DIR}/AGENTS.md" "${HOME}/${rules}"     || echo "  [warn] Could not link ~/${rules} (on Windows, enable Developer Mode)"
+  if ! MSYS=winsymlinks:nativestrict ln -sfn "${AGENTS_DIR}/AGENTS.md" "${HOME}/${rules}"; then
+    echo "  [warn] Could not link ~/${rules} (on Windows, enable Developer Mode)"
+  fi
 done
 
 # Skill folders are linked by link_skills.py: junctions on Windows, symlinks elsewhere,
-# and anything already at the destination is left alone.
-PYTHON="$(command -v python3 || command -v python)"
+# and anything already at the destination (except a dangling link) is left alone.
+if ! PYTHON="$(command -v python3 || command -v python)"; then
+  echo "  [error] Python is required to link skills" >&2
+  exit 1
+fi
 link_skills() {
   if [[ -d "${AGENTS_DIR}/$1" ]]; then
     "${PYTHON}" "${AGENTS_DIR}/scripts/link_skills.py" "${AGENTS_DIR}/$1" "${HOME}/$2"
@@ -52,7 +57,7 @@ ls -l "${HOME}/.gemini/GEMINI.md" \
       "${HOME}/.claude/CLAUDE.md" \
       "${HOME}/.codex/AGENTS.md" \
       "${HOME}/.grok/AGENTS.md" \
-      "${HOME}/.claude/skills"
+      "${HOME}/.claude/skills" || true  # a failed rules link was already reported
 
 if [[ "${LINKS_ONLY}" == true ]]; then
   echo "==> Done (--links-only)."
