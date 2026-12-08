@@ -21,6 +21,7 @@
 | `handoff` | `https://github.com/mattpocock/skills` (`skills/productivity/handoff`) | `b2fb44151ea2afdfc7a15b5928eff495285e2dc4` | Preserved upstream user-only settings (`disable-model-invocation: true` + `agents/openai.yaml` with `allow_implicit_invocation: false`); replaced Claude-specific `call the Skill tool for` wording with platform-agnostic `load or read`. |
 | `literature-review` (in `non-coding-skills/`) | `https://github.com/bytedance/deer-flow` (`skills/public/systematic-literature-review`) | `1c3b816bbb79b18e32a6262dedc662066e947d46` | Local wrapper around Anthropic's `deep-research`; only the report layout and BibTeX template are adapted from upstream (MIT, notice in `LICENSE-deer-flow`). |
 | `property-based-testing` | `https://github.com/trailofbits/skills` (`plugins/property-based-testing/skills/property-based-testing`) | `123037ec8aed26f0d86327cc39137ee5043e5deb` | None (installed via `npx --yes skills@1.10.1 add trailofbits/skills@property-based-testing -g`; verified all 7 Markdown/YAML files match upstream). |
+| `in-your-own-words` | `https://github.com/michael-denyer/pstack-claude` (`plugins/pstack/skills/in-your-own-words`) | `1dba27e50e8f18f146bb80f137f0690f8d773c2e` | None (installed verbatim; 1 file, `SKILL.md` only). |
 
 ## Local / Custom Skills
 

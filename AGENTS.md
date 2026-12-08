@@ -46,7 +46,7 @@ Cut filler hedges ("perhaps", "might") unless they carry real uncertainty, and i
 
 ## Core gates
 
-- **Restate goal in plans:** Open every plan with one sentence restating the user's goal and scope in your own words before listing steps.
+- **Restate goal in plans:** Use `in-your-own-words` at the start of every plan (one sentence restating the user's goal and scope before listing steps).
 - **Clarify before acting:** Inspect repo files, configs, and docs first. Proceed on clear tasks and cheap dev runs. Ask in one batch of at most 5 short numbered questions (with a recommended default) only when an unresolved choice materially affects outcome, privacy, scientific validity, or cost. On unattended runs, do only the safe reversible part, list material assumptions at the top, and stop before the risky step.
 - **Plans:** Whenever you create a plan, ask whether the user wants to review it section by section before editing (then apply approved edits in one batch). Skip only when the user said "just do it" or already approved the plan. Why: plans are cheap to fix before edits and costly after.
 - **Before claiming done, fixed, or passing:** run `verification-before-completion`. Why: past "done" claims were wrong without fresh output. (A Stop hook in `settings.json` also enforces this in Claude Code. Keep both.)
