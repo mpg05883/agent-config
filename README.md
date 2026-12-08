@@ -101,7 +101,7 @@ To use `git` on a remote server over SSH, set up an SSH key on the server and ad
    alias slurm-watch="python3 ~/.agents/scripts/slurm_watch.py"
    ```
 
-2. Run it automatically every 15 minutes via `crontab` (preferred if enabled on the cluster). Pass `--auto` to auto-discover every new batch job you or an agent submits (skips `devel`, `gpu_devel`, and `interactive` by default; add `--autofix` to allow bounded retries):
+2. Run it automatically every 15 minutes via `crontab` (preferred if enabled on the cluster). Pass `--auto` to auto-discover every new batch job you or an agent submits — including `devel` and `gpu_devel` runs (skips only `interactive` allocations by default; add `--autofix` to allow bounded retries):
 
    ```bash
    (crontab -l 2>/dev/null | grep -v 'slurm_watch.py'; echo '*/15 * * * * python3 ~/.agents/scripts/slurm_watch.py poll --auto >> ~/.slurm_watch/cron.log 2>&1') | crontab -
@@ -113,9 +113,10 @@ To use `git` on a remote server over SSH, set up an SSH key on the server and ad
    tmux new -s slurm-watch "python3 ~/.agents/scripts/slurm_watch.py daemon --auto --interval 900"
    ```
 
-3. Optional manual overrides from any project repo (for example, to watch a `gpu_devel` job or enable `--autofix` on a single job):
+3. Optional manual overrides — including **smoke-run → auto-submit real job** promotion (the agent verifies the `gpu_devel` logs are clean with zero NaNs/errors before running `--promote-cmd`, then automatically watches the promoted real job):
 
    ```bash
+   slurm-watch add <DEV_JOB_ID> --autofix --promote-cmd "sbatch cli/<exp>/run_real.sh"
    slurm-watch add <JOB_ID>               # summarize + email when done or failed
    slurm-watch add <JOB_ID> --autofix     # also debug / bump time or mem & resubmit (max 2 retries)
    slurm-watch list                       # check watched jobs

@@ -31,7 +31,7 @@ SEEN_FILE = STATE_DIR / "seen.json"
 REPORTS_DIR = STATE_DIR / "reports"
 LOCK_FILE = STATE_DIR / "poll.lock"
 
-DEFAULT_IGNORE_PARTITIONS = {"devel", "gpu_devel", "interactive"}
+DEFAULT_IGNORE_PARTITIONS = {"interactive"}
 INTERACTIVE_JOB_NAMES = {"bash", "sh", "zsh", "interactive", "sys/dashboard/sys/bc_desktop"}
 
 ACTIVE_STATES = {
@@ -253,6 +253,23 @@ def build_agent_prompt(job_id: str, job: dict, state: str, exit_code: str) -> st
     )
 
     if state in TERMINAL_OK:
+        promote_cmd = (job.get("promote_cmd") or "").strip()
+        if promote_cmd:
+            return (
+                header
+                + "Task (smoke-run verification + authorized promotion):\n"
+                "1. Inspect the smoke-run logs and outputs to confirm it actually "
+                "succeeded cleanly (zero NaNs, no silent exceptions, expected "
+                "checkpoint/output written).\n"
+                "2. If the smoke run is healthy, execute this user-authorized "
+                f"command in WorkDir to launch the real job:\n   {promote_cmd}\n"
+                "   Then include a standalone line at the very end of your response:\n"
+                "   NEW_JOB_ID: <numeric_job_id>\n"
+                "3. If the smoke run shows NaNs, errors, or suspicious outputs, DO NOT "
+                "submit the real job — explain what went wrong instead.\n"
+                "4. Provide a concise summary of smoke-run metrics and the promoted "
+                "job ID (or why promotion was withheld).\n"
+            )
         return (
             header
             + "Task:\n"
@@ -348,12 +365,14 @@ def cmd_add(args: argparse.Namespace) -> None:
         "retries": 0,
         "max_retries": max_retries,
         "max_time": args.max_time,
+        "promote_cmd": (args.promote_cmd or "").strip(),
         "email": email,
         "added_at": datetime.now(timezone.utc).isoformat(),
     }
     save_jobs(jobs)
     mode = f"autofix (max {max_retries} retries, ceiling {args.max_time})" if args.autofix else "notify-only"
-    print(f"Watching [{cluster}] job {job_id} ({job_name}, state={state}, {mode}) in {workdir}")
+    promo = f", promote='{args.promote_cmd.strip()}'" if args.promote_cmd else ""
+    print(f"Watching [{cluster}] job {job_id} ({job_name}, state={state}, {mode}{promo}) in {workdir}")
 
 
 def cmd_list(_args: argparse.Namespace) -> None:
@@ -437,7 +456,9 @@ def poll_once(
             send_email(info.get("email") or os.environ.get("SLURM_WATCH_EMAIL", ""), subject, report_body)
 
             match = re.search(r"^\s*NEW_JOB_ID:\s*(\d+)\s*$", summary, re.MULTILINE)
-            if match and info.get("autofix"):
+            promoted = bool(match and state in TERMINAL_OK and info.get("promote_cmd"))
+            resubmitted = bool(match and state not in TERMINAL_OK and info.get("autofix"))
+            if promoted or resubmitted:
                 new_jid = match.group(1)
                 new_meta = query_scontrol(new_jid)
                 new_jobs[new_jid] = {
@@ -445,11 +466,15 @@ def poll_once(
                     "job_name": new_meta.get("JobName") or info.get("job_name", new_jid),
                     "stdout": new_meta.get("StdOut") or info.get("stdout", ""),
                     "stderr": new_meta.get("StdErr") or new_meta.get("StdOut") or info.get("stderr", ""),
-                    "retries": int(info.get("retries", 0)) + 1,
+                    "retries": 0 if promoted else int(info.get("retries", 0)) + 1,
+                    "promote_cmd": "" if promoted else info.get("promote_cmd", ""),
                     "parent_job_id": jid,
                     "added_at": datetime.now(timezone.utc).isoformat(),
                 }
-                print(f"[slurm_watch] Job {jid} -> resubmitted as {new_jid} (retry {new_jobs[new_jid]['retries']})")
+                if promoted:
+                    print(f"[slurm_watch] Smoke job {jid} PASSED -> promoted to real job {new_jid}")
+                else:
+                    print(f"[slurm_watch] Job {jid} -> resubmitted as {new_jid} (retry {new_jobs[new_jid]['retries']})")
             else:
                 print(f"[slurm_watch] Job {jid} finished ({state}); report saved to {report_path}")
 
@@ -507,6 +532,11 @@ def build_parser() -> argparse.ArgumentParser:
     p_add.add_argument("--autofix", action="store_true", help="Allow agent to debug/resubmit (capped)")
     p_add.add_argument("--max-retries", type=int, default=2, help="Max autofix retries (cap: 2)")
     p_add.add_argument("--max-time", default="24:00:00", help="Max walltime ceiling for TIMEOUT bumps")
+    p_add.add_argument(
+        "--promote-cmd",
+        default="",
+        help="Command to run (e.g. 'sbatch cli/exp/run_real.sh') once a devel/gpu_devel smoke job completes cleanly",
+    )
     p_add.add_argument("--email", default="", help="Override SLURM_WATCH_EMAIL for notifications")
     p_add.add_argument("--workdir", default="", help="Override auto-detected WorkDir")
     p_add.add_argument("--stdout", default="", help="Override auto-detected StdOut log path")
@@ -524,8 +554,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_poll.add_argument("--max-time", default="24:00:00", help="Max walltime ceiling for TIMEOUT bumps")
     p_poll.add_argument(
         "--ignore-partitions",
-        default="devel,gpu_devel,interactive",
-        help="Comma-separated partitions to skip in --auto mode",
+        default="interactive",
+        help="Comma-separated partitions to skip in --auto mode (default: interactive; watches devel/gpu_devel)",
     )
     p_poll.add_argument("--email", default="", help="Override SLURM_WATCH_EMAIL for auto-discovered jobs")
 
@@ -537,8 +567,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_daemon.add_argument("--max-time", default="24:00:00", help="Max walltime ceiling for TIMEOUT bumps")
     p_daemon.add_argument(
         "--ignore-partitions",
-        default="devel,gpu_devel,interactive",
-        help="Comma-separated partitions to skip in --auto mode",
+        default="interactive",
+        help="Comma-separated partitions to skip in --auto mode (default: interactive; watches devel/gpu_devel)",
     )
     p_daemon.add_argument("--email", default="", help="Override SLURM_WATCH_EMAIL for auto-discovered jobs")
 
