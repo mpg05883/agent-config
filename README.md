@@ -107,7 +107,7 @@ Notifications automatically use your `git config --global user.email` (override 
 1. Run it automatically every 15 minutes via `crontab` (preferred if enabled on the cluster). All flags are written out below — remove `--autofix` if you want summary emails only without auto-debugging/resubmitting:
 
    ```bash
-   (crontab -l 2>/dev/null | grep -v 'slurm_watch.py'; echo '*/15 * * * * python3 ~/.agents/scripts/slurm_watch.py poll --auto --autofix --max-retries 2 --max-time 24:00:00 --ignore-partitions interactive >> ~/.slurm_watch/cron.log 2>&1') | crontab -
+   mkdir -p ~/.slurm_watch && (crontab -l 2>/dev/null | grep -v 'slurm_watch.py'; echo '*/15 * * * * mkdir -p ~/.slurm_watch && python3 ~/.agents/scripts/slurm_watch.py poll --auto --autofix --max-retries 2 --max-time 24:00:00 --ignore-partitions interactive >> ~/.slurm_watch/cron.log 2>&1') | crontab -
    ```
 
    Or, if `crontab` is disabled on a cluster's login node, run it inside `tmux`:

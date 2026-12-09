@@ -30,6 +30,9 @@ JOBS_FILE = STATE_DIR / "jobs.json"
 SEEN_FILE = STATE_DIR / "seen.json"
 REPORTS_DIR = STATE_DIR / "reports"
 LOCK_FILE = STATE_DIR / "poll.lock"
+CRON_LOG_FILE = STATE_DIR / "cron.log"
+DEFAULT_REPORT_MAX_AGE_DAYS = 90
+DEFAULT_CRON_LOG_MAX_BYTES = 1_048_576  # 1 MiB
 
 DEFAULT_IGNORE_PARTITIONS = {"interactive"}
 INTERACTIVE_JOB_NAMES = {"bash", "sh", "zsh", "interactive", "sys/dashboard/sys/bc_desktop"}
@@ -410,6 +413,54 @@ def cmd_remove(args: argparse.Namespace) -> None:
         print(f"Job {jid} is not in watch list.")
 
 
+def prune_old_files(
+    report_max_age_days: int = DEFAULT_REPORT_MAX_AGE_DAYS,
+    max_log_bytes: int = DEFAULT_CRON_LOG_MAX_BYTES,
+    now: float | None = None,
+) -> int:
+    """Delete old markdown reports and cap cron.log size without touching state
+    files.
+
+    Returns the number of pruned report files.
+    """
+    pruned = 0
+    current_time = time.time() if now is None else now
+
+    if report_max_age_days > 0 and REPORTS_DIR.is_dir():
+        cutoff = current_time - (report_max_age_days * 86400)
+        for path in list(REPORTS_DIR.iterdir()):
+            try:
+                if path.suffix != ".md" or path.is_symlink() or not path.is_file():
+                    continue
+                if path.stat().st_mtime < cutoff:
+                    path.unlink()
+                    pruned += 1
+            except OSError:
+                continue
+
+    if max_log_bytes > 0:
+        try:
+            if not CRON_LOG_FILE.is_symlink() and CRON_LOG_FILE.is_file():
+                if CRON_LOG_FILE.stat().st_size > max_log_bytes:
+                    with CRON_LOG_FILE.open("r+b") as fh:
+                        fh.seek(0, os.SEEK_END)
+                        size = fh.tell()
+                        if size > max_log_bytes:
+                            keep_bytes = max(1, max_log_bytes // 2)
+                            fh.seek(max(0, size - keep_bytes))
+                            tail = fh.read()
+                            nl = tail.find(b"\n")
+                            if 0 <= nl < len(tail) - 1:
+                                tail = tail[nl + 1 :]
+                            fh.seek(0)
+                            fh.write(tail)
+                            fh.truncate()
+        except OSError:
+            pass
+
+    return pruned
+
+
 def poll_once(
     auto: bool = False,
     ignore_partitions: set[str] | None = None,
@@ -417,6 +468,8 @@ def poll_once(
     max_retries: int = 2,
     max_time: str = "24:00:00",
     email: str = "",
+    report_max_age_days: int = DEFAULT_REPORT_MAX_AGE_DAYS,
+    max_log_bytes: int = DEFAULT_CRON_LOG_MAX_BYTES,
 ) -> None:
     STATE_DIR.mkdir(parents=True, exist_ok=True)
     if LOCK_FILE.exists():
@@ -426,6 +479,10 @@ def poll_once(
             return
     LOCK_FILE.write_text(str(os.getpid()), encoding="utf-8")
     try:
+        prune_old_files(
+            report_max_age_days=report_max_age_days,
+            max_log_bytes=max_log_bytes,
+        )
         jobs = load_jobs()
         seen = load_seen()
         changed = False
@@ -514,6 +571,7 @@ def cmd_poll(args: argparse.Namespace) -> None:
         max_retries=args.max_retries,
         max_time=args.max_time,
         email=args.email,
+        report_max_age_days=args.report_max_age_days,
     )
 
 
@@ -529,6 +587,7 @@ def cmd_daemon(args: argparse.Namespace) -> None:
             max_retries=args.max_retries,
             max_time=args.max_time,
             email=args.email,
+            report_max_age_days=args.report_max_age_days,
         )
         time.sleep(args.interval)
 
@@ -568,6 +627,12 @@ def build_parser() -> argparse.ArgumentParser:
         help="Comma-separated partitions to skip in --auto mode (default: interactive; watches devel/gpu_devel)",
     )
     p_poll.add_argument("--email", default="", help="Override SLURM_WATCH_EMAIL for auto-discovered jobs")
+    p_poll.add_argument(
+        "--report-max-age-days",
+        type=int,
+        default=DEFAULT_REPORT_MAX_AGE_DAYS,
+        help="Delete reports older than N days (default: 90; 0 disables)",
+    )
 
     p_daemon = sub.add_parser("daemon", help="Poll continuously inside tmux")
     p_daemon.add_argument("--interval", type=int, default=900, help="Seconds between polls (default: 900)")
@@ -581,6 +646,12 @@ def build_parser() -> argparse.ArgumentParser:
         help="Comma-separated partitions to skip in --auto mode (default: interactive; watches devel/gpu_devel)",
     )
     p_daemon.add_argument("--email", default="", help="Override SLURM_WATCH_EMAIL for auto-discovered jobs")
+    p_daemon.add_argument(
+        "--report-max-age-days",
+        type=int,
+        default=DEFAULT_REPORT_MAX_AGE_DAYS,
+        help="Delete reports older than N days (default: 90; 0 disables)",
+    )
 
     return parser
 
