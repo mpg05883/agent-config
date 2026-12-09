@@ -12,7 +12,7 @@ Auditable execution playbook for large migrations, ambitious refactors, or unatt
 State up front:
 - **Definition of done:** a falsifiable predicate.
 - **Quantified scope & external gates:** rough units, blockers, and external sign-offs (a local stand-in never satisfies an external sign-off).
-- **Unattended check:** Before a multi-hour or unattended run, present framing/tradeoffs once and confirm permission/sandbox mode so it won't stall on prompts.
+- **Unattended check:** Before a multi-hour or unattended run, present framing/tradeoffs once and confirm permission/sandbox mode so it won't stall on prompts (no per-section pauses after that up-front confirmation).
 
 ## 2. Harness Before Edits
 - Decompose into atomic, independently landable units ordered riskiest-unknown-first.
