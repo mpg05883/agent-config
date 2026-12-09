@@ -1,6 +1,6 @@
 ---
 name: backlog
-description: Manage a lightweight Markdown task backlog. Use when the user asks to add, list, triage, or complete backlog items, or capture deferred follow-ups.
+description: Manage a lightweight Markdown task backlog. Use when the user asks to add, list, triage, reprioritize, or complete backlog items, or capture deferred follow-ups.
 ---
 
 # Backlog
@@ -20,21 +20,51 @@ Resolve the backlog path in this order:
 ```markdown
 # Backlog
 
-## Open
+Tags: `[data]` ... · `[model]` ... · `[eval]` ... · `[docs]` ...
 
-- [ ] **Short imperative title** — One-line goal or concrete context.
+## Now
+
+- [ ] `[area]` **Short imperative title** — One-line goal or concrete context.
+
+## Next
+
+- [ ] `[area]` **Queued item** — One-line goal. (blocked by: short prerequisite)
+
+## Later
+
+- [ ] `[area]` **Future idea or polish** — One-line goal.
 
 ## Done
 
-- [x] **Completed title** — Brief outcome or commit/PR link.
+- [x] `[area]` **Completed title** — Brief outcome or commit/PR link.
 ```
+
+### Tier rules
+
+- **`## Now` (target ≤ 5 items):** Active focus or immediate blockers. Flag when adding a 6th item so something can move to `## Next`.
+- **`## Next`:** Queued after `## Now`, or blocked on a `## Now` item.
+- **`## Later`:** Good ideas, explorations, and low-urgency cleanup.
+- **`## Done`:** Completed items with a brief outcome or commit/PR reference.
+
+### Item rules
+
+- Keep every item to one line: ``- [ ] `[area]` **Title** — One-line goal.``
+- Pick 3–6 short lowercase `[area]` tags per repo (e.g., `[data]`, `[eda]`, `[model]`, `[training]`, `[eval]`, `[docs]`, `[infra]`).
+- Append `(blocked by: <short item>)` only when a real prerequisite exists.
 
 ## Steps
 
-1. **Read first:** Open the resolved backlog file (or create it with the template above if missing).
+1. **Read first:** Open the resolved backlog file (or create it with the template above if missing). If an existing file still uses a flat `## Open` section, keep adding to `## Open` for quick captures and offer to migrate to `Now / Next / Later` during triage.
 2. **Apply the operation:**
-   - **Add:** Append each new item under `## Open` with a bold title and one-line goal. If an item overlaps an existing open item, merge or sharpen the existing line instead of duplicating it.
-   - **List / triage:** Show open items (grouped by priority only when asked).
+   - **Add:** Place in `## Next` by default (`## Later` for speculative ideas; `## Now` only when urgent or requested). Merge or sharpen an existing open item instead of duplicating it.
+   - **List / triage:** Show `## Now` in full first, then `## Next` and `## Later` (filter by `[area]` when asked).
+   - **Reprioritize:** Move items between `## Now`, `## Next`, and `## Later`.
    - **Complete:** Move finished items to `## Done` as `- [x]` with a brief outcome.
    - **Remove:** Delete the requested item only; leave all other items intact.
 3. **Confirm concisely:** Reply in 1–2 lines naming what changed and linking to the backlog file.
+
+## Parallel branches and worktrees
+
+- Do not edit `backlog.md` inside parallel worker branches or worktrees (moving items to `## Done` causes merge conflicts).
+- Have each worker report its completed item outcome and any new follow-ups in its final summary.
+- Update `backlog.md` once from the coordinator on the target branch after merging worker branches.
