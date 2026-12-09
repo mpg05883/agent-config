@@ -43,6 +43,7 @@ class SlurmWatchPruningTest(unittest.TestCase):
         non_md.write_text("keep", encoding="utf-8")
         self.mod.JOBS_FILE.write_text("{}", encoding="utf-8")
         self.mod.SEEN_FILE.write_text('["100"]', encoding="utf-8")
+        self.mod.LOCK_FILE.write_text("12345", encoding="utf-8")
 
         old_mtime = now - (91 * 86400)
         recent_mtime = now - (10 * 86400)
@@ -51,6 +52,7 @@ class SlurmWatchPruningTest(unittest.TestCase):
         os.utime(recent_report, (recent_mtime, recent_mtime))
         os.utime(self.mod.JOBS_FILE, (old_mtime, old_mtime))
         os.utime(self.mod.SEEN_FILE, (old_mtime, old_mtime))
+        os.utime(self.mod.LOCK_FILE, (old_mtime, old_mtime))
 
         pruned = self.mod.prune_old_files(report_max_age_days=90, now=now)
 
@@ -61,6 +63,7 @@ class SlurmWatchPruningTest(unittest.TestCase):
         self.assertTrue(subdir.is_dir())
         self.assertTrue(self.mod.JOBS_FILE.exists())
         self.assertTrue(self.mod.SEEN_FILE.exists())
+        self.assertTrue(self.mod.LOCK_FILE.exists())
 
     def test_zero_max_age_disables_report_pruning(self):
         now = 1_800_000_000.0
@@ -112,6 +115,8 @@ class SlurmWatchPruningTest(unittest.TestCase):
         self.assertEqual(poll_default.report_max_age_days, 90)
         poll_custom = parser.parse_args(["poll", "--report-max-age-days", "30"])
         self.assertEqual(poll_custom.report_max_age_days, 30)
+        daemon_default = parser.parse_args(["daemon"])
+        self.assertEqual(daemon_default.report_max_age_days, 90)
         daemon_custom = parser.parse_args(["daemon", "--report-max-age-days", "0"])
         self.assertEqual(daemon_custom.report_max_age_days, 0)
 

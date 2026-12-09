@@ -428,7 +428,11 @@ def prune_old_files(
 
     if report_max_age_days > 0 and REPORTS_DIR.is_dir():
         cutoff = current_time - (report_max_age_days * 86400)
-        for path in list(REPORTS_DIR.iterdir()):
+        try:
+            entries = list(REPORTS_DIR.iterdir())
+        except OSError:
+            entries = []
+        for path in entries:
             try:
                 if path.suffix != ".md" or path.is_symlink() or not path.is_file():
                     continue
