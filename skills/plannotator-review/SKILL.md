@@ -20,8 +20,8 @@ To review another repository or worktree, pass its directory (relative to the cu
 
 Behavior:
 
-1. Launch the command with Bash in the background (so you can reply while the session stays open).
-2. Read the session URL (e.g. `http://localhost:<port>`) from command stderr or `plannotator sessions --json`, include a clickable link to it in your response, and end your turn to wait for it to finish.
+1. Launch the command with Bash.
+2. Wait for it to finish.
 3. If it returns feedback or annotations, address them in the same conversation.
 4. If it returns an approval/LGTM-style message, acknowledge that review passed and continue.
 5. If the session closes without feedback (the output is "Review session closed without feedback." or empty), acknowledge it in one sentence and stop. Do not begin any work: closing the session is not approval.

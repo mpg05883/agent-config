@@ -24,8 +24,8 @@ Plain `annotate` has no **Approve** button; it only supports feedback or closing
 
 Behavior:
 
-1. Launch the command with Bash in the background (so you can reply while the session stays open).
-2. Read the session URL (e.g. `http://localhost:<port>`) from command stderr or `plannotator sessions --json`, include a clickable link to it in your response, and end your turn to wait for the browser review to finish.
+1. Launch the command with Bash.
+2. Wait for the browser review to finish.
 3. If annotations are returned, address them directly.
 4. If the session closes without feedback (the output is empty, or a JSON object with `"decision": "dismissed"`), acknowledge it in one sentence and stop. Do not begin any work: closing the session is not approval. If `closedBy` is `"tab"`, the review tab closed before the user decided: nothing was decided and their comments are saved. Ask whether to reopen it (the same command restores them); do not continue.
 5. In a `--gate` session, an approval may still carry notes — a `"decision": "approved"` result with a

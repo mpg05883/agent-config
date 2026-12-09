@@ -13,7 +13,7 @@ This skill is the knowledge layer. The `plannotator-review`, `plannotator-annota
 
 Check your tools before you run any command below. If you have a tool named `plannotator` (it can be listed with a prefix, for example `mcp__plannotator__plannotator` in Claude Code, and can need to be loaded through tool search before you call it), always call it instead of running `plannotator annotate`, `plannotator review`, or `plannotator last`. This includes approvals: call it with `{ "action": "annotate", "target": "<file>", "gate": true }`, not `--gate --json`.
 
-The tool returns at once. Include a clickable link to the session URL (e.g. `http://localhost:<port>`, from the tool result or `plannotator sessions --json`) in your response, then end your turn and wait: the reviewer's decision arrives later as a message. Do not also run the CLI, poll, or reopen the session.
+The tool returns at once. End your turn after you call it and wait: the reviewer's decision arrives later as a message. Do not also run the CLI, poll, or reopen the session.
 
 Use the CLI only when you have no such tool, or for what the tool does not do: `archive`, `guide`, `sessions`, review flags other than `--base` and `--gate`, annotate flags other than `--gate` and `--markdown`, and strict gates that a script checks by exit code (`--require-approval`, `--result-file`). If your tool offers `tailscale`, pass `tailscale: true` instead of `--tailscale`.
 
@@ -39,7 +39,7 @@ Use the CLI only when you have no such tool, or for what the tool does not do: `
 
 ## Session model
 
-Every review or annotate command starts a local web server, opens the browser, and blocks until the human decides. That can take minutes, or more than an hour for a large pull request. Launch it in the background so you can include a clickable link to the session URL (e.g. `http://localhost:<port>`, from command stderr or `plannotator sessions --json`) in your response and end your turn while it stays open, then read stdout when the process exits (only fall back to a blocking foreground run with a long/no timeout if background execution is unavailable). In Claude Code, a background command is stopped after 30 minutes unless you pass `run_in_background` with a longer `timeout` (up to `7200000` ms). Do not kill the process to "finish" a review; a session that ends without a decision reads as no feedback. If a session was stopped by a time limit, run the same command again: annotation drafts are restored.
+Every review or annotate command starts a local web server, opens the browser, and blocks until the human decides. That can take minutes, or more than an hour for a large pull request. Launch it with a long (or no) command timeout, or in the background, then read stdout when the process exits. In Claude Code, a background command is stopped after 30 minutes unless you pass `run_in_background` with a longer `timeout` (up to `7200000` ms). Do not kill the process to "finish" a review; a session that ends without a decision reads as no feedback. If a session was stopped by a time limit, run the same command again: annotation drafts are restored.
 
 Stdout is the interface, but its contract is command-specific. For `annotate` and its last-message variants:
 
