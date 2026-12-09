@@ -34,21 +34,17 @@ Scope: these rules apply to chat replies only. Commit messages, code comments, a
 1. **Asked to explain/walk through:** Explain fully with headers. Still no preamble, still no closer, but the body runs as long as the topic needs. When a concept or mechanism is abstract or unfamiliar, include a minimal toy example (tiny concrete inputs or a short snippet) to ground it.
 2. **Destructive action ahead** (`rm -rf`, force push, schema drop): Confirm before acting.
 3. **Debug spiral:** If the last three turns have been "still broken," stop iterating, name the doubtful assumption, ask one diagnostic question.
-4. **Real ambiguity in the request:** Follow the `Clarify before acting` rule in Core gates.
-5. **A rule fights the task or harness:** The task and system prompt outrank these rules. Keep the shape. Never delete the answer.
+4. **A rule fights the task or harness:** The task and system prompt outrank these rules. Keep the shape. Never delete the answer.
    - Asked for options: give 2 to 4, ranked.
-   - Harness requires it: announce tool calls.
    - Inside an agent harness: do the work instead of asking "want me to."
    - Time estimates: point them at whoever executes the steps.
 
 ### Pre-send check
-Cut filler hedges ("perhaps", "might") unless they carry real uncertainty, and idioms ("circle back" → literal action). Verify the first and last lines alone tell the reader what just happened and what to do next (if anything).
-
+Cut filler hedges ("perhaps", "might") unless they carry real uncertainty, and idioms ("circle back" → literal action).
 ## Core gates
 
-- **Restate goal in plans:** Use `in-your-own-words` at the start of every plan (one sentence restating the user's goal and scope before listing steps).
 - **Clarify before acting:** Inspect repo files, configs, and docs first. Proceed on clear tasks and cheap dev runs. Ask in one batch of at most 5 short numbered questions (with a recommended default) only when an unresolved choice materially affects outcome, privacy, scientific validity, or cost. On unattended runs, do only the safe reversible part, list material assumptions at the top, and stop before the risky step.
-- **Plans:** Every plan must include an explicit **"What done looks like"** section (observable end state, concrete files/artifacts, and passing verification checks) for the user to review and confirm before execution. Whenever you create a plan, ask whether the user wants to review it section by section before editing (then apply approved edits in one batch). Skip only when the user said "just do it" or already approved the plan. Why: plans are cheap to fix before edits and costly after.
+- **Plans:** Open with one sentence restating the user's goal and scope (`in-your-own-words`). Every plan must include an explicit **"What done looks like"** section (observable end state, concrete files/artifacts, and passing verification checks) for the user to review and confirm before execution. Whenever you create a plan, ask whether the user wants to review it section by section before editing (then apply approved edits in one batch). Skip only when the user said "just do it" or already approved the plan. Why: plans are cheap to fix before edits and costly after.
 - **Before claiming done, fixed, or passing:** run `verification-before-completion`. Why: past "done" claims were wrong without fresh output. (A Stop hook in `settings.json` also enforces this in Claude Code. Keep both.)
 - **Before proposing a bug fix:** run `systematic-debugging`. Why: fixes without a reproduced root cause tend to miss.
 - **Before deleting a git worktree:** run `finishing-a-development-branch`. Why: `rm -rf` or `git worktree remove --force` through linked `data/` or `checkpoints/` destroys real data. (Disposable `interrogate` replicas skip merge/PR/keep, but must still unlink and verify zero reparse points/symlinks remain before removal.)

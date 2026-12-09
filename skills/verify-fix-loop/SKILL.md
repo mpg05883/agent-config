@@ -51,7 +51,9 @@ Run the same 5 stages with parallel subagents (`Agent` with `isolation: "worktre
 
 Present the workflow result concisely:
 - **Verifiers run (and why)** plus any skipped
-- **All findings by severity** (`Critical`, `High`, `Medium`, `Low` — initial vs. remaining): for every raised issue (especially remaining/open findings), explicitly note whether it is a **rare edge case** (with its exact trigger condition) and give a clear verdict — **`OK to ignore`** vs. **`Fix before merging`** — with a one-line reason
+- **All findings by severity** (`Critical`, `High`, `Medium`, `Low` — initial vs. remaining):
+  - List **every initial `Critical` and `High` finding individually** (verifier, file:line, issue, and resolution) even when resolved in the fix loop.
+  - For every remaining/open finding, explicitly note whether it is a **rare edge case** (with its exact trigger condition) and give a clear verdict — **`OK to ignore`** vs. **`Fix before merging`** — with a one-line reason.
 - **Fixed vs. left open** (highlight any escalation after 2 rounds)
 - **Commits:** Commit 1 SHA, Commit 2 SHA (if created), and `git diff <commit-1>..<commit-2>`
 - **Fresh verification evidence:** Exact commands and passing exit codes from the final baseline run

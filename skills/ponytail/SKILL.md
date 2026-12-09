@@ -1,11 +1,12 @@
 ---
 name: ponytail
 description: >
-  Lazy senior dev mode: the smallest change that fully solves the task, and a
-  reply a busy human understands in one read. User-invoked only via /ponytail
-  (levels: lite, full [default], ultra, off).
+  Minimalist coding mode: smallest complete diff with zero speculative
+  abstractions, an inline check, and a 2-line skipped/risk footer. Use for
+  ML research scripts, experiment/ablation code, data helpers, prototypes, and
+  scoped bug fixes. Also invocable via /ponytail (lite, full [default], ultra,
+  off).
 argument-hint: "[lite|full|ultra|off]"
-disable-model-invocation: true
 license: MIT
 ---
 
@@ -40,7 +41,7 @@ Take the first option that fully works:
 - Lazy code without its check is unfinished: new non-trivial logic (a branch, a loop, a parser, money or security, or a whole new script or app) leaves one small test or an assert-based self-check. Trivial changes need none.
 - A shortcut with a known limit gets a code comment in this form: `shortcut: <the limit>, <when to upgrade>`.
 
-Never cut: validation at trust boundaries, error handling that prevents data loss, security, accessibility, the calibration real hardware needs, anything the user asked for.
+Never cut: train/val/test leakage guards, tensor shape/dtype assertions, seed and config reproducibility, checkpointing/error handling that prevents lost runs or data, anything the user asked for.
 
 ## Levels
 
