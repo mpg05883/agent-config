@@ -58,7 +58,7 @@ Cut filler hedges ("perhaps", "might") unless they carry real uncertainty, and i
 
 ## Code review
 
-For non-trivial changes (any new logic, refactor, data/training/evaluation code, or 3+ files edited), automatically commit the implementation locally first (Commit 1, never `git push`) and run `verify-fix-loop` when `run_workflow` is available (falling back to `code-review` otherwise) — without asking first and before reporting done. The writer must not be the reviewer, because self-review misses its own blind spots.
+For non-trivial changes (any new logic, refactor, data/training/evaluation code, or 3+ code/config files edited — skip for docs-only, backlog, comment-only, or template-cleanup edits), automatically commit the implementation locally first (Commit 1, never `git push`) and run `verify-fix-loop` when `run_workflow` is available (falling back to `code-review` otherwise) — without asking first and before reporting done. The writer must not be the reviewer, because self-review misses its own blind spots.
 
 - Pass reviewers only the diff, spec, and verification output. Never pass your implementation reasoning.
 - No subagent support: use another installed CLI in read-only mode or ask the user for a fresh session. Never silently self-review.
