@@ -3,10 +3,38 @@ set -euo pipefail
 
 AGENTS_DIR="${HOME}/.agents"
 LINKS_ONLY=false
+INSTALL_CRON=false
 
-if [[ "${1:-}" == "--links-only" ]]; then
-  LINKS_ONLY=true
-fi
+for arg in "$@"; do
+  case "${arg}" in
+    --links-only) LINKS_ONLY=true ;;
+    --install-cron) INSTALL_CRON=true ;;
+    *)
+      echo "Usage: bash setup.sh [--links-only] [--install-cron]" >&2
+      exit 1
+      ;;
+  esac
+done
+
+install_sync_cron() {
+  if ! command -v crontab >/dev/null 2>&1; then
+    echo "  [warn] crontab not found — skipping auto-sync cron setup" >&2
+    return 1
+  fi
+  local sync_script="${AGENTS_DIR}/scripts/sync.sh"
+  local log_file="${AGENTS_DIR}/.sync.log"
+  local cron_line="0 * * * * bash \"${sync_script}\" >> \"${log_file}\" 2>&1"
+  local existing
+  existing="$(crontab -l 2>/dev/null || true)"
+  {
+    if [[ -n "${existing}" ]]; then
+      printf '%s\n' "${existing}" | grep -Ev 'scripts/sync\.sh|git -C ~/\.agents pull' || true
+    fi
+    printf '%s\n' "${cron_line}"
+  } | crontab -
+  echo "==> Installed hourly auto-sync cron job:"
+  echo "  ${cron_line}"
+}
 
 echo "==> Setting up global agent rules and skills from ${AGENTS_DIR}"
 
@@ -60,6 +88,9 @@ ls -l "${HOME}/.gemini/GEMINI.md" \
       "${HOME}/.claude/skills" || true  # a failed rules link was already reported
 
 if [[ "${LINKS_ONLY}" == true ]]; then
+  if [[ "${INSTALL_CRON}" == true ]]; then
+    install_sync_cron
+  fi
   echo "==> Done (--links-only)."
   exit 0
 fi
@@ -407,6 +438,11 @@ if ! command -v gh >/dev/null 2>&1; then
   fi
 else
   echo "  [ok] gh already installed ($(command -v gh))"
+fi
+
+if [[ "${INSTALL_CRON}" == true ]]; then
+  echo ""
+  install_sync_cron
 fi
 
 echo ""

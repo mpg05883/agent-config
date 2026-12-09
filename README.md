@@ -12,7 +12,7 @@ Shared `AGENTS.md`, skills, and Linux setup script for Antigravity, Claude Code,
 | `AGENTS.md` | Global rules meant for all coding agents. |
 | `skills/` | Skills meant for all coding agents. Read natively by Antigravity, Codex, and Grok Build CLIs. Linked into Claude Code CLI by `setup.sh`. |
 | `hooks/` | Shared hook scripts for Antigravity and Claude Code. Registered automatically into `~/.gemini/config/hooks.json` and `~/.claude/settings.json` by `setup.sh` (includes the Claude Code Stop hook reinforcing `verification-before-completion`; keep both the hook and the global `AGENTS.md` gate). |
-| `scripts/` | Cluster-agnostic utility scripts (including `slurm_watch.py` for watching and optionally auto-debugging Slurm jobs on any Yale or Slurm HPC cluster). |
+| `scripts/` | Cluster-agnostic utility scripts (including `sync.sh` for safe hourly auto-sync and `slurm_watch.py` for watching and optionally auto-debugging Slurm jobs on any Yale or Slurm HPC cluster). |
 | `non-claude-skills/` | Skills  meant only for coding agents that are not Claude Code CLI. Linked into Antigravity, Codex, and Grok Build CLIs by `setup.sh` (never Claude Code CLI). |
 | `non-coding-skills/` | Skills not meant for coding tasks (e.g., literature review via web search or summarizing research papers). Version-controlled here, but not linked to coding agents by `setup.sh`. Download the skill files here and upload them to their corresponding platform (Gemini, Claude, ChatGPT, Grok, or Perplexity Web) to use them with the non-coding version of an agent. Archived platform-specific backups are in `non-coding-skills/archive/`. |
 | `non-coding-instructions/` | Platform-specific custom instructions for non-coding agents. Version-controlled here, not linked by `setup.sh`. Copy and paste into each platform's settings. |
@@ -78,19 +78,21 @@ To use `git` on a remote server over SSH, set up an SSH key on the server and ad
 
 ## Keeping Machines in Sync
 
-1. Pull the latest `AGENTS.md` and shared skills on the remote server so all linked agents update immediately:
+1. Pull the latest `AGENTS.md` and shared skills manually at any time (also re-symlinks any newly added skills):
 
    ```bash
-   git -C ~/.agents pull
+   bash ~/.agents/scripts/sync.sh
    ```
 
-2. To pull automatically every day at 9:00 AM (server time), install a cron job once on the remote server. Re-running it is safe because it removes any earlier copy first:
+2. To check `origin/main` and pull automatically every hour on the remote server, install the cron job once. Re-running it is safe because it replaces any earlier sync entry first:
 
    ```bash
-   (crontab -l 2>/dev/null | grep -v 'git -C ~/.agents pull'; echo '0 9 * * * git -C ~/.agents pull --ff-only >> ~/.agents-pull.log 2>&1') | crontab -
+   bash ~/.agents/setup.sh --links-only --install-cron
    ```
 
-3. Check it with `crontab -l`. Pull output goes to `~/.agents-pull.log`.
+   `scripts/sync.sh` uses `git pull --ff-only`, skips pulling if there are uncommitted local edits, and re-runs `setup.sh --links-only` only when a new commit lands.
+
+3. Check it with `crontab -l`. Update and error logs go to `~/.agents/.sync.log`.
 
 ## Slurm Job Watcher (Grace, Bouchet, McCleary, Milgram, Misha, or Any Slurm Cluster)
 
@@ -104,16 +106,10 @@ To use `git` on a remote server over SSH, set up an SSH key on the server and ad
 
 Notifications automatically use your `git config --global user.email` (override with `SLURM_WATCH_EMAIL` or `--email` if needed), and reports always save to `~/.slurm_watch/reports/`.
 
-1. Run it automatically every 15 minutes via `crontab` (preferred if enabled on the cluster). All flags are written out below — remove `--autofix` if you want summary emails only without auto-debugging/resubmitting:
+1. Run it automatically every 15 minutes via `crontab`. All flags are written out below — remove `--autofix` if you want summary emails only without auto-debugging/resubmitting:
 
    ```bash
    mkdir -p ~/.slurm_watch && (crontab -l 2>/dev/null | grep -v 'slurm_watch.py'; echo '*/15 * * * * mkdir -p ~/.slurm_watch && python3 ~/.agents/scripts/slurm_watch.py poll --auto --autofix --max-retries 2 --max-time 24:00:00 --ignore-partitions interactive >> ~/.slurm_watch/cron.log 2>&1') | crontab -
-   ```
-
-   Or, if `crontab` is disabled on a cluster's login node, run it inside `tmux`:
-
-   ```bash
-   tmux new -s slurm-watch "python3 ~/.agents/scripts/slurm_watch.py daemon --auto --autofix --max-retries 2 --max-time 24:00:00 --ignore-partitions interactive --interval 900"
    ```
 
 2. Optional manual overrides — including **smoke-run → auto-submit real job** promotion (the agent verifies the `gpu_devel` logs are clean with zero NaNs/errors before running `--promote-cmd`, then automatically watches the promoted real job):
