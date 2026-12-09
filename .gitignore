@@ -6,3 +6,5 @@ __pycache__/
 skills/synced/
 skills/.trash/
 skill-cheat-sheet.html*
+*.log
+.slurm_watch/
