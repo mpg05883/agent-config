@@ -42,17 +42,17 @@ and ask. Do not guess.
 4. `gh pr merge --auto --squash`. Never merge by hand or bypass required checks.
    If the repo's workflow already enabled auto-merge, this is a harmless no-op.
 
-## 5. Clean up your own branch
+## 5. Watch CI and clean up your own branch
 
-Do not wait or poll for CI.
-
-1. `git switch <base>` and `git pull --ff-only`.
-2. Check `gh pr view <number> --json state --jq .state`.
-   - `MERGED`: delete your branch.
-     - Local: `git branch -D chore/<slug>` (`-d` fails after a squash merge. This is safe only
+1. Watch CI checks until they finish (`gh pr checks <number> --watch`, or the platform's PR helper such as `gh-pr`).
+   - If CI fails: keep the branch (never delete it) and report the failure with the failing check name.
+2. Once CI passes, switch back to `<base>` and fast-forward: `git switch <base>` and `git pull --ff-only`.
+3. Check the PR state (`gh pr view <number> --json state --jq .state`, or verify the squash commit landed on `origin/<base>`).
+   - `MERGED`: delete your branch (no confirmation needed when `git status --porcelain` is empty and the local branch tip matches the merged PR's head SHA).
+     - Local: `git branch -D <branch>` (`-d` fails after a squash merge. This is safe only
        because the PR is merged).
-     - Remote: if `git ls-remote --heads origin chore/<slug>` still lists it, run
-       `git push origin --delete chore/<slug>`. GitHub does not always delete it, for example when
+     - Remote: if `git ls-remote --heads origin <branch>` still lists it, run
+       `git push origin --delete <branch>`. GitHub does not always delete it, for example when
        the merge is done by the Actions bot.
    - Otherwise: leave both branches in place.
 

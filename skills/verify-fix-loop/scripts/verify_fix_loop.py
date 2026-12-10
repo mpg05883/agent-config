@@ -9,8 +9,12 @@ Stages:
 """
 
 import json
+import os
 from pathlib import Path
+import shutil
+import stat
 import subprocess
+import sys
 
 KNOWN_VERIFIERS = (
     "code-review",
@@ -21,6 +25,12 @@ KNOWN_VERIFIERS = (
 MAX_FIX_ROUNDS = 2
 EMPTY_TREE_SHA = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
 SKILLS_DIR = (Path.home() / ".agents" / "skills").resolve()
+WORKTREE_LINKS_SCRIPT = (
+    SKILLS_DIR
+    / "finishing-a-development-branch"
+    / "scripts"
+    / "worktree_links.py"
+)
 
 
 def skill_path(name):
@@ -40,7 +50,9 @@ def run_git(*git_args):
 
 def resolve_base_ref(explicit_ref, head_sha):
     if explicit_ref:
-        rc, out, err = run_git("rev-parse", "--verify", "--end-of-options", explicit_ref)
+        rc, out, err = run_git(
+            "rev-parse", "--verify", "--end-of-options", explicit_ref
+        )
         if rc != 0 or not out:
             raise ValueError(f"Invalid base_ref {explicit_ref!r}: {err}")
         return out
@@ -58,9 +70,13 @@ def get_diff_summary(base_ref):
     rc1, diff_stat, err1 = run_git("diff", "--stat", f"{base_ref}..HEAD")
     if rc1 != 0:
         raise RuntimeError(f"git diff --stat {base_ref}..HEAD failed: {err1}")
-    rc2, changed_raw, err2 = run_git("diff", "--name-only", f"{base_ref}..HEAD")
+    rc2, changed_raw, err2 = run_git(
+        "diff", "--name-only", f"{base_ref}..HEAD"
+    )
     if rc2 != 0:
-        raise RuntimeError(f"git diff --name-only {base_ref}..HEAD failed: {err2}")
+        raise RuntimeError(
+            f"git diff --name-only {base_ref}..HEAD failed: {err2}"
+        )
     changed_files = [line for line in changed_raw.splitlines() if line.strip()]
     return diff_stat, changed_files
 
@@ -68,11 +84,17 @@ def get_diff_summary(base_ref):
 def parse_verifier_list(value, field_name):
     if value is None:
         return []
-    if not isinstance(value, list) or not all(isinstance(v, str) for v in value):
-        raise ValueError(f"{field_name} must be a list of verifier names, got {type(value).__name__}")
+    if not isinstance(value, list) or not all(
+        isinstance(v, str) for v in value
+    ):
+        raise ValueError(
+            f"{field_name} must be a list of verifier names, got {type(value).__name__}"
+        )
     unknown = [v for v in value if v not in KNOWN_VERIFIERS]
     if unknown:
-        raise ValueError(f"Unknown verifier(s) in {field_name}: {unknown}. Valid: {list(KNOWN_VERIFIERS)}")
+        raise ValueError(
+            f"Unknown verifier(s) in {field_name}: {unknown}. Valid: {list(KNOWN_VERIFIERS)}"
+        )
     return list(dict.fromkeys(value))
 
 
@@ -92,6 +114,128 @@ def validate_repo_relative_path(raw_path, repo_root):
 
 def compact_json(obj):
     return json.dumps(obj, indent=2, ensure_ascii=False)
+
+
+def _norm_worktree_path(path):
+    return os.path.normcase(os.path.realpath(os.fspath(path)))
+
+
+def list_linked_worktrees():
+    """Return {norm_path: (raw_path, branch_or_none)} for all linked
+    worktrees."""
+    proc = subprocess.run(
+        ["git", "worktree", "list", "--porcelain", "-z"],
+        capture_output=True,
+        check=False,
+    )
+    if proc.returncode != 0:
+        return {}
+    entries = []
+    current_path = None
+    current_branch = None
+    for token in proc.stdout.split(b"\x00"):
+        if not token:
+            if current_path is not None:
+                entries.append((current_path, current_branch))
+                current_path = None
+                current_branch = None
+            continue
+        text = os.fsdecode(token)
+        if text.startswith("worktree "):
+            if current_path is not None:
+                entries.append((current_path, current_branch))
+            current_path = text[len("worktree ") :]
+            current_branch = None
+        elif text.startswith("branch refs/heads/"):
+            current_branch = text[len("branch refs/heads/") :]
+    if current_path is not None:
+        entries.append((current_path, current_branch))
+
+    # Index 0 is always the main worktree; never include it.
+    return {
+        _norm_worktree_path(raw_path): (raw_path, branch)
+        for raw_path, branch in entries[1:]
+    }
+
+
+def _remove_dir_long_path(path):
+    """Remove a verified symlink-free directory, handling Windows MAX_PATH."""
+    target = os.path.abspath(path)
+    if sys.platform == "win32":
+        target = target.replace("/", "\\")
+        if not target.startswith("\\\\?\\"):
+            target = "\\\\?\\" + target
+
+    def _on_error(func, failed_path, _exc_info):
+        os.chmod(failed_path, stat.S_IWRITE)
+        func(failed_path)
+
+    if os.path.exists(target):
+        shutil.rmtree(target, onerror=_on_error)
+
+
+def cleanup_workflow_worktrees(initial_worktrees, conversation_id):
+    """Safely unlink and remove workflow worktrees created during this run."""
+    if not conversation_id:
+        return
+    if not WORKTREE_LINKS_SCRIPT.is_file():
+        log(f"Worktree cleanup skipped: missing {WORKTREE_LINKS_SCRIPT}")
+        return
+
+    conv_root = _norm_worktree_path(
+        Path.home() / ".gemini" / "antigravity" / "worktrees" / conversation_id
+    )
+    current = list_linked_worktrees()
+    candidates = []
+    for norm_path, (raw_path, branch) in current.items():
+        if norm_path in initial_worktrees:
+            continue
+        try:
+            in_conv = os.path.commonpath([conv_root, norm_path]) == conv_root
+        except ValueError:
+            in_conv = False
+        if not in_conv or norm_path == conv_root:
+            continue
+        if not Path(raw_path).name.startswith("workflow-"):
+            continue
+        candidates.append((raw_path, branch))
+
+    if not candidates:
+        return
+
+    removed_branches = []
+    for raw_path, branch in candidates:
+        unlink_proc = subprocess.run(
+            [sys.executable, str(WORKTREE_LINKS_SCRIPT), "unlink", raw_path],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            check=False,
+        )
+        if unlink_proc.returncode != 0:
+            log(
+                f"Worktree cleanup aborted for {raw_path}: "
+                f"worktree_links.py exited {unlink_proc.returncode}: "
+                f"{unlink_proc.stderr.strip()}"
+            )
+            continue
+
+        rc, _, err = run_git("worktree", "remove", "--force", raw_path)
+        if rc != 0 and Path(raw_path).exists():
+            try:
+                _remove_dir_long_path(raw_path)
+            except OSError as exc:
+                log(f"Worktree cleanup failed for {raw_path}: {err} / {exc}")
+                continue
+
+        if branch and branch.startswith("workflow-"):
+            removed_branches.append(branch)
+
+    run_git("worktree", "prune")
+    for branch in dict.fromkeys(removed_branches):
+        run_git("branch", "-D", branch)
+    log(f"Cleaned up {len(removed_branches)} temporary workflow worktree(s).")
 
 
 BASELINE_SCHEMA = {
@@ -123,7 +267,10 @@ ROUTER_SCHEMA = {
             "items": {
                 "type": "object",
                 "properties": {
-                    "verifier": {"type": "string", "enum": list(KNOWN_VERIFIERS)},
+                    "verifier": {
+                        "type": "string",
+                        "enum": list(KNOWN_VERIFIERS),
+                    },
                     "reason": {"type": "string"},
                 },
                 "required": ["verifier", "reason"],
@@ -134,7 +281,10 @@ ROUTER_SCHEMA = {
             "items": {
                 "type": "object",
                 "properties": {
-                    "verifier": {"type": "string", "enum": list(KNOWN_VERIFIERS)},
+                    "verifier": {
+                        "type": "string",
+                        "enum": list(KNOWN_VERIFIERS),
+                    },
                     "reason": {"type": "string"},
                 },
                 "required": ["verifier", "reason"],
@@ -147,7 +297,10 @@ ROUTER_SCHEMA = {
 FINDING_SCHEMA = {
     "type": "object",
     "properties": {
-        "severity": {"type": "string", "enum": ["Critical", "High", "Medium", "Low"]},
+        "severity": {
+            "type": "string",
+            "enum": ["Critical", "High", "Medium", "Low"],
+        },
         "title": {"type": "string"},
         "location": {"type": "string"},
         "details": {"type": "string"},
@@ -202,7 +355,13 @@ FIXER_SCHEMA = {
         "tests_integrated": {"type": "array", "items": {"type": "string"}},
         "notes": {"type": "string"},
     },
-    "required": ["fixed", "not_fixed", "files_modified", "tests_integrated", "notes"],
+    "required": [
+        "fixed",
+        "not_fixed",
+        "files_modified",
+        "tests_integrated",
+        "notes",
+    ],
 }
 
 
@@ -332,7 +491,13 @@ def collect_proposed_tests(results_by_verifier, repo_root):
             if not safe_path or not t.get("content"):
                 log(f"Dropped invalid proposed_test path: {t.get('path')!r}")
                 continue
-            tests.append({"path": safe_path, "content": t["content"], "summary": t.get("summary", "")})
+            tests.append(
+                {
+                    "path": safe_path,
+                    "content": t["content"],
+                    "summary": t.get("summary", ""),
+                }
+            )
     return tests
 
 
@@ -374,6 +539,18 @@ def commit_fix_changes(commit_1, repo_root, fixer_result, message):
 
 
 async def main():
+    initial_worktrees = set(list_linked_worktrees().keys())
+    conversation_id = globals().get("CONVERSATION_ID") or ""
+    try:
+        await _run_workflow()
+    finally:
+        try:
+            cleanup_workflow_worktrees(initial_worktrees, conversation_id)
+        except Exception as exc:
+            log(f"Worktree cleanup warning: {exc}")
+
+
+async def _run_workflow():
     # ── Preflight ───────────────────────────────────────────────────────────
     phase("Preflight")
     rc_root, root_str, root_err = run_git("rev-parse", "--show-toplevel")
@@ -383,7 +560,9 @@ async def main():
 
     rc, commit_1, err = run_git("rev-parse", "HEAD")
     if rc != 0 or not commit_1:
-        raise RuntimeError(f"Could not resolve HEAD commit (commit Commit 1 first): {err}")
+        raise RuntimeError(
+            f"Could not resolve HEAD commit (commit Commit 1 first): {err}"
+        )
 
     _, dirty_initial, _ = run_git("status", "--porcelain")
     if dirty_initial:
@@ -399,14 +578,22 @@ async def main():
 
     base_ref = resolve_base_ref(args.get("base_ref"), commit_1)
     plan_summary = (args.get("plan_summary") or "").strip()
-    force_verifiers = parse_verifier_list(args.get("force_verifiers"), "force_verifiers")
-    skip_verifiers = set(parse_verifier_list(args.get("skip_verifiers"), "skip_verifiers"))
+    force_verifiers = parse_verifier_list(
+        args.get("force_verifiers"), "force_verifiers"
+    )
+    skip_verifiers = set(
+        parse_verifier_list(args.get("skip_verifiers"), "skip_verifiers")
+    )
     overlap = set(force_verifiers) & skip_verifiers
     if overlap:
-        raise ValueError(f"Verifier(s) cannot be in both force_verifiers and skip_verifiers: {sorted(overlap)}")
+        raise ValueError(
+            f"Verifier(s) cannot be in both force_verifiers and skip_verifiers: {sorted(overlap)}"
+        )
 
     diff_stat, changed_files = get_diff_summary(base_ref)
-    log(f"Commit 1: {commit_1[:10]} | base_ref: {base_ref} | changed files: {len(changed_files)}")
+    log(
+        f"Commit 1: {commit_1[:10]} | base_ref: {base_ref} | changed files: {len(changed_files)}"
+    )
 
     commit_2 = None
     commit_error = None
@@ -419,7 +606,9 @@ async def main():
         role="Baseline Gate",
         workspace="inherit",
     )
-    log(f"Initial baseline passed={baseline['passed']} ({len(baseline['commands'])} command(s))")
+    log(
+        f"Initial baseline passed={baseline['passed']} ({len(baseline['commands'])} command(s))"
+    )
 
     baseline_fixed_before_review = False
     if not baseline["passed"]:
@@ -440,7 +629,9 @@ async def main():
             commit_error = c_err
         elif new_c2:
             commit_2 = new_c2
-            log(f"Committed Stage 1 baseline fix locally as Commit 2: {commit_2[:10]}")
+            log(
+                f"Committed Stage 1 baseline fix locally as Commit 2: {commit_2[:10]}"
+            )
 
         baseline = await agent(
             build_baseline_prompt("post-fix"),
@@ -451,13 +642,20 @@ async def main():
         log(f"Post-fix baseline passed={baseline['passed']}")
         if not baseline["passed"]:
             if commit_2:
-                run_git("commit", "--amend", "-m", "wip: partial baseline fix (escalated)")
+                run_git(
+                    "commit",
+                    "--amend",
+                    "-m",
+                    "wip: partial baseline fix (escalated)",
+                )
                 _, commit_2, _ = run_git("rev-parse", "HEAD")
             report = {
                 "status": "ESCALATED_BASELINE_FAILED",
                 "commit_1": commit_1,
                 "commit_2": commit_2,
-                "diff_command": f"git diff {commit_1[:10]}..{commit_2[:10]}" if commit_2 else None,
+                "diff_command": f"git diff {commit_1[:10]}..{commit_2[:10]}"
+                if commit_2
+                else None,
                 "commit_error": commit_error,
                 "base_ref": base_ref,
                 "baseline": baseline,
@@ -484,7 +682,9 @@ async def main():
         f"Base ref: {base_ref}\n"
         f"Changed file count: {len(changed_files)}\n"
         f"Diff stat:\n{diff_stat or '(empty diff)'}\n\n"
-        f"Changed files:\n" + "\n".join(changed_files[:100]) + "\n"
+        f"Changed files:\n"
+        + "\n".join(changed_files[:100])
+        + "\n"
         + (f"\nSpec / plan summary:\n{plan_summary}\n" if plan_summary else "")
     )
 
@@ -496,11 +696,20 @@ async def main():
         workspace="inherit",
     )
 
-    selected_map = {item["verifier"]: item["reason"] for item in routing["selected"]}
-    skipped_map = {item["verifier"]: item["reason"] for item in routing["skipped"]}
+    selected_map = {
+        item["verifier"]: item["reason"] for item in routing["selected"]
+    }
+    skipped_map = {
+        item["verifier"]: item["reason"] for item in routing["skipped"]
+    }
 
-    if "code-review" not in selected_map and "code-review" not in skip_verifiers:
-        selected_map["code-review"] = "Always required for non-trivial changes."
+    if (
+        "code-review" not in selected_map
+        and "code-review" not in skip_verifiers
+    ):
+        selected_map["code-review"] = (
+            "Always required for non-trivial changes."
+        )
         skipped_map.pop("code-review", None)
 
     for v in force_verifiers:
@@ -524,7 +733,11 @@ async def main():
     phase("Stage 3: Parallel Verification")
 
     def make_verifier_agent(name, round_tag=""):
-        ws = "branch" if name in ("property-based-testing", "interrogate") else "inherit"
+        ws = (
+            "branch"
+            if name in ("property-based-testing", "interrogate")
+            else "inherit"
+        )
         role_suffix = f" ({round_tag})" if round_tag else ""
         return agent(
             build_verifier_prompt(name, base_ref, plan_summary, baseline),
@@ -562,12 +775,16 @@ async def main():
     for round_num in range(1, MAX_FIX_ROUNDS + 1):
         blocking = collect_blocking_findings(results_by_verifier)
         proposed_tests = (
-            [] if tests_already_integrated else collect_proposed_tests(results_by_verifier, repo_root)
+            []
+            if tests_already_integrated
+            else collect_proposed_tests(results_by_verifier, repo_root)
         )
         baseline_red = not baseline["passed"]
 
         if not blocking and not proposed_tests and not baseline_red:
-            log(f"No Critical/High findings, unintegrated tests, or baseline failures before round {round_num}.")
+            log(
+                f"No Critical/High findings, unintegrated tests, or baseline failures before round {round_num}."
+            )
             break
 
         failing_verifiers = sorted({f["verifier"] for f in blocking})
@@ -622,7 +839,9 @@ async def main():
         if verifiers_to_rerun:
             rerun_results = await parallel(
                 verifiers_to_rerun,
-                lambda name: make_verifier_agent(name, round_tag=f"R{round_num}"),
+                lambda name: make_verifier_agent(
+                    name, round_tag=f"R{round_num}"
+                ),
             )
             for name, res in zip(verifiers_to_rerun, rerun_results):
                 res["verifier"] = name
@@ -630,7 +849,9 @@ async def main():
 
         remaining = collect_blocking_findings(results_by_verifier)
         if not remaining and baseline["passed"]:
-            log(f"All Critical/High findings and baseline checks resolved in round {round_num}.")
+            log(
+                f"All Critical/High findings and baseline checks resolved in round {round_num}."
+            )
             break
         if round_num == MAX_FIX_ROUNDS:
             escalated = True
@@ -643,7 +864,10 @@ async def main():
     phase("Stage 5: Commit & Report")
     if commit_2 and escalated:
         c_rc, _, c_err = run_git(
-            "commit", "--amend", "-m", "wip: partial verification fixes (escalated after 2 rounds)"
+            "commit",
+            "--amend",
+            "-m",
+            "wip: partial verification fixes (escalated after 2 rounds)",
         )
         if c_rc == 0:
             _, commit_2, _ = run_git("rev-parse", "HEAD")
@@ -653,10 +877,14 @@ async def main():
     remaining_findings_by_severity = bucket_findings(results_by_verifier)
 
     summary = {
-        "status": "ESCALATED" if escalated else ("PASSED" if baseline["passed"] else "BASELINE_FAILED"),
+        "status": "ESCALATED"
+        if escalated
+        else ("PASSED" if baseline["passed"] else "BASELINE_FAILED"),
         "commit_1": commit_1,
         "commit_2": commit_2,
-        "diff_command": f"git diff {commit_1[:10]}..{commit_2[:10]}" if commit_2 else None,
+        "diff_command": f"git diff {commit_1[:10]}..{commit_2[:10]}"
+        if commit_2
+        else None,
         "commit_error": commit_error,
         "base_ref": base_ref,
         "baseline_fixed_before_review": baseline_fixed_before_review,
