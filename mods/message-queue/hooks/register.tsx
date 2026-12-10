@@ -32,15 +32,48 @@ function moveBy(list: QueueItem[], id: string, delta: number): QueueItem[] {
   return next
 }
 
-/** Take the top item off the queue; undefined when it is empty. */
+/**
+ * Take the top item off the queue in one versioned write; undefined when it
+ * is empty. `update` re-runs the function on a version miss, so `taken` is
+ * the head of the list that was actually written: two overlapping calls
+ * never take the same item.
+ */
 async function takeTop(
   $: EngineInterface,
 ): Promise<QueueItem | undefined> {
-  const [top] = await read($, items)
-  if (top !== undefined) {
-    await update($, items, list => list.filter(item => item.id !== top.id))
+  let taken: QueueItem | undefined
+  await update($, items, list => {
+    taken = list[0]
+    return list.slice(1)
+  })
+  return taken
+}
+
+/**
+ * Submit `item` as the person's words. If the submit is dropped or throws,
+ * put the item back on top and pause the queue, so nothing is lost.
+ */
+async function sendItem(
+  $: EngineInterface,
+  item: QueueItem,
+  consent?: string,
+): Promise<void> {
+  let failure: string | undefined
+  try {
+    const sent = await $.prompt.submit(
+      consent === undefined
+        ? { text: item.text, asUser: true }
+        : { text: item.text, asUser: true, consent },
+    )
+    failure = sent.drop
+  } catch (err) {
+    failure = err instanceof Error ? err.message : String(err)
   }
-  return top
+  if (failure !== undefined) {
+    await update($, items, list => [item, ...list])
+    await update($, isPaused, () => true)
+    $.ui.toast(`Queue paused: could not send #1 (${failure}). It's back on top.`)
+  }
 }
 
 let seq = 0
@@ -140,7 +173,7 @@ export const register: Register = on => {
         const top = await takeTop($)
         if (top !== undefined) {
           // Not awaited: the submit waits for idle, which this hook precedes.
-          void $.prompt.submit({ text: top.text, asUser: true })
+          void sendItem($, top)
         }
       }
     }
@@ -185,11 +218,11 @@ export const register: Register = on => {
               onPress={async () => {
                 const top = await takeTop($)
                 if (top !== undefined) {
-                  await $.prompt.submit({
-                    text: top.text,
-                    asUser: true,
-                    consent: 'Pressed Send next now in the queue pane',
-                  })
+                  await sendItem(
+                    $,
+                    top,
+                    'Pressed Send next now in the queue pane',
+                  )
                 }
               }}
             />
