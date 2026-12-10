@@ -76,6 +76,34 @@ async function sendItem(
   }
 }
 
+/**
+ * The `/queue` reply for a message now at `position`: when it will go out,
+ * given whether the queue is paused and whether the agent is mid-turn.
+ * Each turn end sends one message, so #N goes after N turn ends.
+ */
+function queuedLine(
+  position: number,
+  paused: boolean,
+  busy: boolean,
+): string {
+  const head = `Queued as #${position}.`
+  const turns =
+    position === 1 ? '1 agent turn ends' : `${position} agent turns end`
+  if (paused) {
+    return (
+      `${head} The queue is paused: press Resume, then it goes out ` +
+      `after ${turns}.`
+    )
+  }
+  if (position > 1) {
+    return `${head} It goes out after ${turns}.`
+  }
+  return busy
+    ? `${head} It goes out when the current turn ends.`
+    : `${head} It goes out after the agent's next turn ends, ` +
+        'or press Send next now.'
+}
+
 let seq = 0
 
 /** Append a message; resolves the queue length, or 0 for blank text. */
@@ -114,7 +142,11 @@ export const register: Register = on => {
     const count = await add($, e.args)
     const text =
       count > 0
-        ? `Queued as #${count}. It goes out after the agent's next turn ends.`
+        ? queuedLine(
+            count,
+            await read($, isPaused),
+            await read($, isBusy),
+          )
         : await openPane($)
 
     return { text }

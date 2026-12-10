@@ -214,3 +214,48 @@ test('a refused send puts the message back on top and pauses', async (
   expect((await ui.find({ key: 'pause' }))?.text).toBe('Resume')
   await ui.unmount()
 })
+
+test('the /queue reply says when the message will go out', async (
+  $,
+  on,
+) => {
+  let now = 0
+  on('clock.now', () => ({ value: ++now }))
+  on('turn.start', () => ({ turnId: 't1' }))
+  const queue = async (args: string) =>
+    (
+      await $.command.run({
+        command: 'queue',
+        args,
+        origin: { kind: 'composer' },
+        presentation: { isFullscreen: false, columns: 80 },
+      })
+    )?.text
+
+  // Idle, first in line.
+  expect(await queue('one')).toBe(
+    "Queued as #1. It goes out after the agent's next turn ends, " +
+      'or press Send next now.',
+  )
+  // Further back in line.
+  expect(await queue('two')).toBe(
+    'Queued as #2. It goes out after 2 agent turns end.',
+  )
+
+  // Paused.
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  await ui.press({ key: 'pause' })
+  expect(await queue('three')).toBe(
+    'Queued as #3. The queue is paused: press Resume, then it goes out ' +
+      'after 3 agent turns end.',
+  )
+  await ui.press({ key: 'pause' })
+  await ui.press({ key: 'clear' })
+  await ui.unmount()
+
+  // First in line while the agent is mid-turn.
+  await $.turn.start({ text: 'work', turnId: 't2' })
+  expect(await queue('four')).toBe(
+    'Queued as #1. It goes out when the current turn ends.',
+  )
+})
