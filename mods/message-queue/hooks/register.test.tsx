@@ -278,3 +278,35 @@ test('the pane opens once per session, not on every reload', async ($, on) => {
   await new Promise(resolve => setTimeout(resolve, 0))
   expect(opens).toBe(1)
 })
+
+test('the id counter survives a reload, so same-millisecond ids differ', async (
+  $,
+  on,
+) => {
+  on('clock.now', () => ({ value: 7 }))
+  // A reload resets the module, not the session state: the counter stands.
+  // The counter already stands at 41, as in a session that has run a while.
+  // A stand-in holds it; every other key goes to the real session state.
+  let seq = { value: 41, version: 1 }
+  on('state.get', (_, e, next) =>
+    e.key === 'seq' ? { value: seq } : next(e),
+  )
+  on('state.set', (_, e, next) => {
+    if (e.key !== 'seq') {
+      return next(e)
+    }
+    seq = { value: e.value as number, version: seq.version + 1 }
+    return { value: { isSet: true, version: seq.version } }
+  })
+
+  await $.command.run({
+    command: 'queue',
+    args: 'after reload',
+    origin: { kind: 'composer' },
+    presentation: { isFullscreen: false, columns: 80 },
+  })
+
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  expect(await ui.find({ key: '7-41:top' })).toBeDefined()
+  await ui.unmount()
+})

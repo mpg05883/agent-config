@@ -7,6 +7,7 @@ declare module 'claude-code' {
       isPaused: boolean
       isBusy: boolean
       isPaneOpened: boolean
+      seq: number
     }
   }
 }

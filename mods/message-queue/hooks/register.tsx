@@ -16,6 +16,9 @@ const isPaused = atom(
   false,
 )
 const isBusy = atom({ plugin: 'message-queue', key: 'isBusy' } as const, false)
+// Next id suffix. Session state, so a reload doesn't reset it and ids made in
+// one millisecond stay distinct.
+const seq = atom({ plugin: 'message-queue', key: 'seq' } as const, 0)
 // Set once the pane has been opened at session start, so a reload doesn't
 // reopen it.
 const isPaneOpened = atom(
@@ -110,15 +113,18 @@ function queuedLine(
         'or press Send next now.'
 }
 
-let seq = 0
-
 /** Append a message; resolves the queue length, or 0 for blank text. */
 async function add($: EngineInterface, value: string): Promise<number> {
   const text = value.trim()
   if (text.length === 0) {
     return 0
   }
-  const id = `${await $.clock.now()}-${seq++}`
+  let n = 0
+  await update($, seq, v => {
+    n = v
+    return v + 1
+  })
+  const id = `${await $.clock.now()}-${n}`
   await update($, items, all => [...all, { id, text }])
   return (await read($, items)).length
 }
