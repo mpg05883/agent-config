@@ -10,6 +10,9 @@ Tags: `[skills]` shared skills · `[mods]` Claude Code mods · `[docs]` instruct
 - [ ] `[docs]` **Add ML research domain context to AGENTS.md** — Add a 1-sentence `## Domain context` noting all code/skills target ML research only (after trimming `AGENTS.md`).
 - [ ] `[mods]` **message-queue: send #1 when Resume is pressed while idle** — Resume only clears the pause flag, so nothing sends until a turn ends or Send next now is pressed (`mods/message-queue/hooks/register.tsx`).
 - [ ] `[docs]` **Add "prefer pathlib" rule to code-style doc** — In `docs/code-style.md`, prefer `pathlib.Path` methods over `os` / `os.path`; keep `os` only where pathlib has no equivalent (e.g. `os.name`). All machines run Python 3.12+. Example: `scripts/link_skills.py`.
+- [ ] `[docs]` **Add "header comment on shell scripts" rule to code-style doc** — In `docs/code-style.md`, require a comment block under the shebang of every bash script: one-line purpose, usage and flags, env overrides. Example: `setup.sh`, `scripts/sync.sh`.
+- [ ] `[infra]` **Respond to repo audit feedback on running tests** — The repo audits flagged that tests are not run after every change and commit; decide what to enforce (for example a hook or a pre-commit step) and act on it.
+- [ ] `[infra]` **Respond to rebuild audit feedback on hooks** — The rebuild audit flagged that the hooks do not check for incorrect code; decide which checks to add to `hooks/` and act on it.
 
 ## Later
 

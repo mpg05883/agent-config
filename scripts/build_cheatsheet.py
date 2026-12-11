@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build skill-cheat-sheet.html from the skills in ~/.agents/skills.
+"""Build misc/skill-cheat-sheet.html from the skills in ~/.agents/skills.
 
 Run by a Claude Code SessionStart hook that setup.sh registers. Takes optional
 `SKILLS_DIR OUTPUT` arguments. Prints nothing, because SessionStart output
@@ -196,6 +196,7 @@ def build(skills_dir):
 
 
 def write_if_changed(path, text):
+    path.parent.mkdir(parents=True, exist_ok=True)
     if path.is_file() and path.read_text(encoding="utf-8") == text:
         return
     # Replace in one step so two sessions starting together cannot leave half a
@@ -210,5 +211,5 @@ def write_if_changed(path, text):
 
 if __name__ == "__main__":
     root = Path.home() / ".agents"
-    source, output = map(Path, sys.argv[1:] or (root / "skills", root / "skill-cheat-sheet.html"))
+    source, output = map(Path, sys.argv[1:] or (root / "skills", root / "misc" / "skill-cheat-sheet.html"))
     write_if_changed(output, build(source))
