@@ -22,6 +22,3 @@ Flag: `[auto]` = a subagent can finish this unattended (concrete spec, one or tw
 ## Low
 
 - [ ] `[infra]` **Add ruff `I` (import sorting) to mtbench, fwp4tsf and ggl-project** — None of the three repos selects `I` (all use `E4,E7,E9,F,E501,W505`) and nothing in their history or docs explains why, so import grouping is by habit. In each repo's `pyproject.toml`, add `"I"` to `[tool.ruff.lint] select`, then run `uv run ruff check --fix` once and review the diff. Not tried yet, so the number of files it touches is unknown. Lower priority, and it does not depend on any doc.
-
-- [ ] `[docs]` **Add `docs/workflow.md` for cross-repo workflow conventions** — Only helps new repos, since existing repos already state these in their own `AGENTS.md`. Consolidate what mtbench, fwp4tsf and ggl-project all state: experiment folders `YYYY-MM-DD_<short-name>` (never rewrite an old one), branches `<type>/<kebab-desc>`, commits `type: lowercase imperative` with `(#N)` on squash merges, W&B `key:value` tags with no `:` in run or artifact names, never push to main. List it under "Global docs" in `AGENTS.md` with the same "repo overrides this" line. Keep repo-specific items (W&B run-name templates, data-editing rules) in each repo. Consider fixing the shared repo template instead. (blocked by: fill out `docs/code-style.md` and `docs/testing.md`)
-
