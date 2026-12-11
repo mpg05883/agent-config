@@ -16,6 +16,12 @@ const isPaused = atom(
   false,
 )
 const isBusy = atom({ plugin: 'message-queue', key: 'isBusy' } as const, false)
+// Set once the pane has been opened at session start, so a reload doesn't
+// reopen it.
+const isPaneOpened = atom(
+  { plugin: 'message-queue', key: 'isPaneOpened' } as const,
+  false,
+)
 
 /** Move the item with `id` by `delta` places, clamped to the list. */
 function moveBy(list: QueueItem[], id: string, delta: number): QueueItem[] {
@@ -133,7 +139,14 @@ export const register: Register = on => {
       description:
         'Queue a message: /queue <message>. Bare /queue opens the pane.',
     })
-    void openPane($)
+    let isFirst = false
+    await update($, isPaneOpened, opened => {
+      isFirst = !opened
+      return true
+    })
+    if (isFirst) {
+      void openPane($)
+    }
 
     return next(e)
   })

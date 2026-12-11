@@ -259,3 +259,22 @@ test('the /queue reply says when the message will go out', async (
     'Queued as #1. It goes out when the current turn ends.',
   )
 })
+
+/** The `$.session.start` input every start test uses. */
+const START = { cwd: '/', surface: 'desktop', isInteractive: true } as const
+
+test('the pane opens once per session, not on every reload', async ($, on) => {
+  let opens = 0
+  on('command.register', () => ({ value: { command: 'queue' } }))
+  on('ui.open', () => {
+    opens++
+    return { value: { isPlaced: true } }
+  })
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+
+  // A reload runs `session.start` again; the session state stays.
+  await $.session.start(START)
+  await $.session.start(START)
+  await new Promise(resolve => setTimeout(resolve, 0))
+  expect(opens).toBe(1)
+})
