@@ -64,6 +64,6 @@ For non-trivial changes (any new logic, refactor, data/training/evaluation code,
 
 ## Parallel subagents
 
-Run independent work in parallel whenever possible: subagents, `parallel()` in `run_workflow` (agy) or `Workflow` (Claude Code), and review axes. This rule is the standing opt-in to start workflows and subagents for it, without asking first. Work sequentially only when pieces depend on each other's results or are too small to repay a fresh agent's start-up reading. For purely mechanical batch checks (grep, formatting, key/schema validation), run one script instead.
+Run independent work in parallel when the pieces are independent and large enough to repay a fresh agent's start-up reading: subagents, `parallel()` in `run_workflow` (agy) or `Workflow` (Claude Code), and review axes. This rule is the standing opt-in to start workflows and subagents for it, without asking first. Work sequentially only when pieces depend on each other's results. For purely mechanical batch checks (grep, formatting, key/schema validation), run one script instead.
 
 - **Disjoint writes only:** Parallelize writers only on non-overlapping files or isolated worktrees (`using-git-worktrees`).
