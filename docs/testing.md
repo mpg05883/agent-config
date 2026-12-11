@@ -12,7 +12,9 @@ Global defaults for all repos. A repo's own AGENTS.md or `docs/agents/testing.md
 
 ## What to test
 
-<!-- what needs a test, what can skip one -->
+- Run the tests for the code you changed, plus any test that imports it. Run the full suite only before opening a PR or when you touched shared code such as `src/`, configs, or fixtures.
+- A change confined to one experiment folder needs that folder's tests and its baseline comparison, not the whole suite.
+- When you report results, say which scope you ran.
 
 ## Fixtures and test data
 

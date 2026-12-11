@@ -35,6 +35,7 @@
 | `harness-prune` | **Currently disabled** (`SKILL.md.disabled`). Local custom (user-only read-only audit of the agent's own setup — rules, skills, subagents, hooks, MCP — bucketed Default now / Retune / Measure / Protected, with ablation before any removal; idea from a MindStudio blog post, 2026-12-08). |
 | `interrogate` | Local custom (adversarial stress-testing with isolated worktree cleanup). |
 | `pr-ci-loop` | Local custom (`run_workflow` PR create/reuse + CI watch + 2-round fresh fixer loop; never auto-merges). |
+| `mistake` | Local custom (user-only; appends a row to `notes/agent-mistakes.md` when the user flags an agent mistake, then commits only that file). |
 | `recall` | Local custom (reconstruct recent context from local transcripts + git). |
 | `roundtable` | Local custom (user-only 2-round multi-model CLI roundtable + `scripts/roundtable.py`). |
 | `teach` | Local custom (user-only plain-language walkthrough). |

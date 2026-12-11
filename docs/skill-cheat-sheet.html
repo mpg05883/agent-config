@@ -661,7 +661,7 @@ Review changes since a fixed point on two independent axes so one never masks th
 - **Standards:** Does the code conform to repo coding standards and clean design?
 - **Spec:** Does the code faithfully implement the originating spec, plan, or request?
 
-**Independence rule (single source of truth):** The agent that wrote the code MUST NOT review it. Run each axis in a **fresh, read-only reviewer context** and pass only diff commands, commit list, spec/standards paths, and verification output — never your implementation reasoning.
+**Independence rule (single source of truth):** The agent that wrote the code does not review it, because it shares the author&#x27;s blind spots. Run each axis in a **fresh, read-only reviewer context** and pass only diff commands, commit list, spec/standards paths, and verification output — never your implementation reasoning.
 
 ## Process
 
@@ -679,10 +679,10 @@ Use the user&#x27;s fixed point (SHA, branch, tag, `HEAD~5`) or default to the m
 - **Platforms without subagents (e.g., Grok Build, Gemini CLI):** Invoke another installed read-only CLI (`codex exec -s read-only`, `agy -p --mode plan`, or `claude -p --permission-mode plan --settings &lt;temp_no_hooks.json&gt; --allowedTools &quot;Read,Grep,Glob&quot;` where `&lt;temp_no_hooks.json&gt;` contains `{&quot;disableAllHooks&quot;: true}` so Stop hooks do not corrupt or block reviewer stdout, passing coordinator-generated diff text + untracked contents directly — omit `Bash(git diff:*)` since `git diff --output=&lt;file&gt;` can write files even in plan mode) or ask the user to run the review in a fresh session. Never silently self-review.
 
 **Standards reviewer brief:**
-&gt; Diff commands (or pre-generated diff text), commit list, standards-source files, and the **absolute path** to `smell-baseline.md` (since fresh subagents run in the repo `cwd`). Report per file/hunk: (a) documented standard breaches (cite file + rule as hard violations); (b) judgement-call smells (quote hunk; repo standards override; skip tool-enforced rules). Under 400 words.
+&gt; Diff commands (or pre-generated diff text), commit list, standards-source files, and the **absolute path** to `smell-baseline.md` (since fresh subagents run in the repo `cwd`). Report per file/hunk: (a) documented standard breaches (cite file + rule as hard violations); (b) judgement-call smells (quote hunk; repo standards override; skip tool-enforced rules). Report only findings the coordinator can act on.
 
 **Spec reviewer brief:**
-&gt; Diff commands, commit list, fresh verification output, and spec/contract path or text. Report: (a) missing or partial requirements; (b) unrequested behavior (scope creep); (c) implemented requirements that look wrong or unverified. Quote the spec line for each finding. Under 400 words.
+&gt; Diff commands, commit list, fresh verification output, and spec/contract path or text. Report: (a) missing or partial requirements; (b) unrequested behavior (scope creep); (c) implemented requirements that look wrong or unverified. Quote the spec line for each finding. Report only findings the coordinator can act on.
 
 ### 4. Aggregate
 Present both reports under `## Standards` and `## Spec` without merging or reranking across axes. End with a one-line summary: finding counts per axis and the worst issue *within each axis* (if any).</pre></td></tr>
@@ -791,9 +791,9 @@ Orchestrates fresh, independent verification agents against a committed implemen
 
 ## Execution
 
-### Primary path (`run_workflow` available)
+### Primary path (`run_workflow` in agy, or `Workflow` in Claude Code)
 
-Invoke `run_workflow` with `ScriptPath` set to the absolute path of `scripts/verify_fix_loop.py` next to this `SKILL.md`:
+Invoke `run_workflow` (agy) or `Workflow` (Claude Code; pass the same path as `scriptPath` and the `Args` object as `args`, keys in lowercase) with `ScriptPath` set to the absolute path of `scripts/verify_fix_loop.py` next to this `SKILL.md`:
 
 ```json
 {
@@ -810,7 +810,7 @@ Invoke `run_workflow` with `ScriptPath` set to the absolute path of `scripts/ver
 
 Valid verifier names for `force_verifiers` / `skip_verifiers`: `code-review`, `property-based-testing`, `blast-radius`, `interrogate`. All `Args` keys are optional — pass `{}` for defaults.
 
-### Manual fallback (when explicitly invoked without `run_workflow`)
+### Manual fallback (when explicitly invoked without `run_workflow` or `Workflow`)
 
 Run the same 5 stages with parallel subagents (`Agent` with `isolation: &quot;worktree&quot;` for writers):
 
@@ -936,7 +936,7 @@ Remove AI-generated code slop introduced in the current branch diff while strict
 <tr class="d" id="d-verification-before-completion" hidden><td colspan="4"><h2>Front matter</h2><pre>name: verification-before-completion
 description: Use when about to claim work is complete, fixed, or passing, before committing or creating PRs - requires running fresh verification commands against the current code state and confirming output first.</pre><h2>Content</h2><pre># Verification Before Completion
 
-**Iron Law:** NO COMPLETION CLAIMS WITHOUT FRESH VERIFICATION EVIDENCE.
+**Rule:** Claim a task is complete, fixed, or passing only with fresh verification output from the current code state, because earlier &quot;done&quot; claims were wrong without it.
 
 Never use &quot;should pass&quot;, &quot;probably fixed&quot;, or &quot;looks good&quot; in place of running the verification command against the **current code state**.
 
@@ -1069,9 +1069,9 @@ Automates the post-commit PR lifecycle on a feature branch: pushes the branch, o
 
 ## Execution
 
-### Primary path (`run_workflow` available)
+### Primary path (`run_workflow` in agy, or `Workflow` in Claude Code)
 
-Invoke `run_workflow` with `ScriptPath` set to the absolute path of `scripts/pr_ci_loop.py` next to this `SKILL.md`:
+Invoke `run_workflow` (agy) or `Workflow` (Claude Code; pass the same path as `scriptPath` and the `Args` object as `args`, keys in lowercase) with `ScriptPath` set to the absolute path of `scripts/pr_ci_loop.py` next to this `SKILL.md`:
 
 ```json
 {
@@ -1094,7 +1094,7 @@ All `Args` keys are optional — pass `{}` for defaults:
 - **`max_fix_rounds`:** Hard-capped at `2`.
 - **Never merges:** Stops once CI is green (or escalates after 2 failed rounds or on infra/runner flakes).
 
-### Manual fallback (without `run_workflow`)
+### Manual fallback (without `run_workflow` or `Workflow`)
 
 1. Push the feature branch (`git push -u origin &lt;branch&gt;`).
 2. Create or locate the PR via `gh-pr` (`gh_pr.py create` — draft by default).
@@ -1328,7 +1328,7 @@ disable-model-invocation: true</pre><h2>Content</h2><pre>Dispatch the backlog&#x
    - Stop without committing and report `NEEDS HUMAN: &lt;reason&gt;` when the item needs a decision, the spec no longer matches the code, or the check fails twice.
 4. **Verify.** For each report, read the branch diff (`git diff main...&lt;branch&gt; --stat`) and rerun the check yourself. A report without passing fresh output counts as failed.
 5. **Report.** One table row per item: title, branch, files changed, check result (`passed`, `failed`, or `NEEDS HUMAN` with the reason). End with one next action: the first branch to review.
-6. **After the user merges a branch**, delete that item from the backlog on `main` (one edit, from this coordinator). For `NEEDS HUMAN` or failed items, offer to drop the `[auto]` flag and append the reason to the item.
+6. **After the user merges a branch**, clean up without asking: delete that item from the backlog on `main` (one edit, from this coordinator), remove its worktree (plain `git worktree remove`, after checking it is clean), and delete the merged branch with `git branch -d`. For `NEEDS HUMAN` or failed items, offer to drop the `[auto]` flag and append the reason to the item.
 
 Edge cases:
 

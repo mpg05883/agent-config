@@ -20,6 +20,8 @@ Flag: `[auto]` = a subagent can finish this unattended (concrete spec, one or tw
 - [ ] `[mods]` **message-queue: send #1 when Resume is pressed while idle** — Resume only clears the pause flag, so nothing sends until a turn ends or Send next now is pressed (`mods/message-queue/hooks/register.tsx`).
 - [ ] `[skills]` **Decide whether to schedule `backlog-runner` weekly** — The first manual run worked on five `[auto]` items (2 branches, tests passed). Use it by hand a few more times as new `[auto]` items appear, then decide. An unattended run piles up unreviewed branches.
 
+- [ ] `[docs]` **Watch whether the new test-scope rule stops full-suite runs on small changes** — `docs/testing.md` "What to test" now says to run scoped tests unless shared code changed. Log each time an agent still runs the full suite (about 100 s in mtbench) for a contained change with `/mistake` (rows go to `notes/agent-mistakes.md`). Three such cases means the rule or `skills/verification-before-completion/SKILL.md` ("Execute the full command fresh") needs a change.
+
 ## Low
 
 - [ ] `[docs]` **Make agents clean up after every merge** — Decided: no new skill and no hook. Add one line to the Core gates in `AGENTS.md`: after merging a branch that has a worktree, run Step 5 of `finishing-a-development-branch` (it already checks nothing is missing from the base, the worktree is clean, and links are unlinked, then runs `git worktree remove` and `git branch -d`). Point `skills/backlog-runner/SKILL.md` step 6 at that Step 5 instead of its inline commands. A hook is out because `post-merge` does not say which branch was merged, so it could delete a new branch sitting at the tip of `main`.
