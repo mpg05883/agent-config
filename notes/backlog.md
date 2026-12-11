@@ -8,7 +8,7 @@ Flag: `[auto]` = a subagent can finish this unattended (concrete spec, one or tw
 
 ## High
 
-- [ ] `[infra]` **Respond to rebuild audit feedback on hooks** — The rebuild audit (from chats in the mtbench-resubmission project) flagged that the hooks do not check for incorrect code. Decide which checks to add to `hooks/` and act on it.
+- [ ] `[infra]` **Add a git-level pre-commit check to mtbench, fwp4tsf and ggl-project** — The global `hooks/pre_commit_check.py` is an agent-only `PreToolUse` hook, so it runs only when an agent's Bash call matches `git commit`. A plain `git commit` in a terminal or VS Code, a cloud agent, a collaborator or a fresh machine skips it, and problems only surface in CI. Run the same ruff check (`ruff check` and `ruff format --check`) as a real git `pre-commit` hook in each repo, for example through `.pre-commit-config.yaml`. Keep it fast: no tests, since the mtbench suite takes about 112 s. Smaller related gaps from the same research: `hooks/post_edit.py` checks only `E501,W505` (add `F,E9` so undefined names surface right after an edit), `FORMAT_DIRS` in `hooks/pre_commit_check.py` omits `scripts/`, and the hook fails open if ruff errors. Replaces "Respond to rebuild audit feedback on hooks": the audits did not say hooks fail to check incorrect code, and the source chats are the mtbench Repository readiness audit and its side chat "Global hooks preventing bad commits".
 
 ## Medium
 
