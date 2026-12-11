@@ -1,2 +1,2 @@
 *.sh text eol=lf
-misc/*.html text eol=lf
+docs/*.html text eol=lf
