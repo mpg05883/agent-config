@@ -6,7 +6,7 @@ Sources (both already recorded by the tools, so no tracking hook is needed):
   - Codex: sessions in ~/.codex/sessions that invoke a skill or open its
     installed SKILL.md. Non-interactive `codex exec` runs are skipped.
 Only this machine is counted. Gemini, Grok, web chat and remote hosts are not,
-so skills-extra/gemini/ is left out. Requires Python 3.9+.
+so skills-extra/gemini/ and web/skills/ are left out. Requires Python 3.12+.
 
 Verdicts:
   KEEP    used within the window
@@ -26,7 +26,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 HOME = Path.home()
-SKILL_ROOTS = ("skills", "web/skills", "skills-extra/non-claude")
+SKILL_ROOTS = ("skills", "skills-extra/non-claude")
 VERDICTS = ("REMOVE?", "CHECK", "NEW", "KEEP")
 
 
