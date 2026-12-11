@@ -10,13 +10,17 @@ Shared `AGENTS.md`, skills, and Linux setup script for Antigravity, Claude Code,
 | Path | Description |
 | :--- | :--- |
 | `AGENTS.md` | Global rules meant for all coding agents. |
-| `skills/` | Skills meant for all coding agents. Read natively by Antigravity, Codex, and Grok Build CLIs. Linked into Claude Code CLI by `setup.sh`. |
+| `skills/` | Skills meant for all coding agents. Read natively by Antigravity, Codex, and Grok Build CLIs. Linked into Claude Code CLI by `setup.sh`. `skills/archify/` is a vendored third-party bundle (about 500 files, pinned in `.skill-lock.json`), so do not edit it by hand. |
 | `hooks/` | Shared hook scripts for Antigravity and Claude Code. Registered automatically into `~/.gemini/config/hooks.json` and `~/.claude/settings.json` by `setup.sh` (includes the Claude Code Stop hook reinforcing `verification-before-completion`; keep both the hook and the global `AGENTS.md` gate). |
 | `mods/` | Claude Code mods (plugins with a hooks module), one folder each, e.g. `mods/message-queue/` (queue messages that send when the agent finishes a turn). Not linked by `setup.sh`: load one with `claude --plugin-dir <folder>` or list it in `CLAUDE_CODE_PLUGIN_DIRS`. |
 | `scripts/` | Cluster-agnostic utility scripts (including `sync.sh` for safe hourly auto-sync and `slurm_watch.py` for watching and optionally auto-debugging Slurm jobs on any Yale or Slurm HPC cluster). |
-| `non-claude-skills/` | Skills  meant only for coding agents that are not Claude Code CLI. Linked into Antigravity, Codex, and Grok Build CLIs by `setup.sh` (never Claude Code CLI). |
-| `non-coding-skills/` | Skills not meant for coding tasks (e.g., literature review via web search or summarizing research papers). Version-controlled here, but not linked to coding agents by `setup.sh`. Download the skill files here and upload them to their corresponding platform (Gemini, Claude, ChatGPT, Grok, or Perplexity Web) to use them with the non-coding version of an agent. Archived platform-specific backups are in `non-coding-skills/archive/`. |
-| `non-coding-instructions/` | Platform-specific custom instructions for non-coding agents. Version-controlled here, not linked by `setup.sh`. Copy and paste into each platform's settings. |
+| `skills-extra/non-claude/` | Skills meant only for coding agents that are not Claude Code CLI (e.g., `declaude`). Linked into Antigravity, Codex, and Grok Build CLIs by `setup.sh` (never Claude Code CLI). |
+| `skills-extra/gemini/` | Skills meant only for Antigravity (e.g., `gh-pr`). Linked into `~/.gemini/config/skills` only by `setup.sh`. |
+| `web/skills/` | Skills not meant for coding tasks (e.g., literature review via web search or summarizing research papers). Version-controlled here, but not linked to coding agents by `setup.sh`. Download the skill files here and upload them to their corresponding platform (Gemini, Claude, ChatGPT, Grok, or Perplexity Web) to use them with the non-coding version of an agent. Archived platform-specific backups are in `web/skills/archive/`. |
+| `web/instructions/` | Platform-specific custom instructions for non-coding agents. Version-controlled here, not linked by `setup.sh`. Copy and paste into each platform's settings. |
+| `docs/` | Global reference docs that `AGENTS.md` points to (`code-style.md`, `testing.md`). |
+| `notes/` | This repo's `backlog.md` (managed by the `backlog` skill). |
+| `tests/` | Pytest tests for `scripts/`. Run with `python -m pytest tests`. |
 | `setup.sh` | Creates all symlinks (per-skill symlinks into `~/.claude/skills/` so Claude Code CLI-only dirs like `synced/` stay isolated), installs missing agent CLIs, and configures default `agy` git permissions. Run this when setting up your coding agents on a new cluster. |
 
 ## Adding a New Skill
@@ -63,7 +67,7 @@ To use `git` on a remote server over SSH, set up an SSH key on the server and ad
    git clone git@github.com:mpg05883/agent-config.git ~/.agents
    ```
 
-2. Run `setup.sh` to symlink `AGENTS.md`, `skills/` (per-skill symlinks into `~/.claude/skills/`), and `non-claude-skills/`, install missing `agy`, `claude`, `codex`, `grok`, and `gh` (GitHub) CLIs, configure `agy` CLI git permissions in `~/.gemini/antigravity-cli/settings.json`, and register shared hooks in `~/.gemini/config/hooks.json` and `~/.claude/settings.json`:
+2. Run `setup.sh` to symlink `AGENTS.md`, `skills/` (per-skill symlinks into `~/.claude/skills/`), and `skills-extra/`, install missing `agy`, `claude`, `codex`, `grok`, and `gh` (GitHub) CLIs, configure `agy` CLI git permissions in `~/.gemini/antigravity-cli/settings.json`, and register shared hooks in `~/.gemini/config/hooks.json` and `~/.claude/settings.json`:
 
    ```bash
    bash ~/.agents/setup.sh

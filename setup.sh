@@ -75,11 +75,11 @@ link_skills skills .claude/skills
 
 # Link non-Claude skills (e.g. declaude) ONLY into non-Claude agents
 for dest in .gemini/config/skills .gemini/skills .codex/skills .grok/skills; do
-  link_skills non-claude-skills "${dest}"
+  link_skills skills-extra/non-claude "${dest}"
 done
 
 # Link Gemini/Antigravity-only skills (e.g. gh-pr) ONLY into ~/.gemini/config/skills
-link_skills gemini-skills .gemini/config/skills
+link_skills skills-extra/gemini .gemini/config/skills
 
 echo "==> Symlinks created:"
 ls -l "${HOME}/.gemini/GEMINI.md" \
