@@ -122,7 +122,7 @@ If the project uses SwiftUI iOS 26+ APIs (Liquid Glass, etc.), pin Xcode 26+:
 
 ## Swift-specific gotchas to flag
 
-- **AGENTS.md says "no build commands yet" but project DOES build** — the most common Swift harness failure. The original brief was scaffolded before Xcode project existed and never updated.
+- **AGENTS.md says "no build commands yet" but project DOES build** — the most common Swift readiness failure. The original brief was scaffolded before Xcode project existed and never updated.
 - **`.xcodeproj/project.pbxproj` is a binary coordination surface** — two parallel agent worktrees calling project-mutation scripts simultaneously will corrupt it. If the project uses agent worktrees, document a "one agent owns project file mutations at a time" rule.
 - **Swift files created but not registered** — agents create `.swift` files but they're not in any target. Solve with `scripts/add-swift-file.rb` (xcodeproj gem) or use folder references / file system synchronized groups (Xcode 16+).
 - **Strict concurrency surfacing** — `SWIFT_STRICT_CONCURRENCY = complete` in xcconfig is the right call but means agents must compile under it. Document this in rules.

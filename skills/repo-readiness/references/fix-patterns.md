@@ -479,7 +479,7 @@ Prefer:
 - browser console capture instructions for UI apps
 - metrics/traces query commands if the repo already has them
 
-Do not invent a full observability stack during a harness fix. Add the thinnest stable wrapper around existing signals.
+Do not invent a full observability stack during a readiness fix. Add the thinnest stable wrapper around existing signals.
 
 Verify: run the wrapper against existing logs or show a clear empty-state output.
 ```

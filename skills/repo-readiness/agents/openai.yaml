@@ -1,6 +1,6 @@
 interface:
-  display_name: "Harness Audit"
-  short_description: "Audit autonomous-agent harness readiness"
-  default_prompt: "Use $repo-readiness to assess this repository's agent harness readiness and report the highest-leverage gaps."
+  display_name: "Repository Readiness Audit"
+  short_description: "Audit autonomous-agent repository readiness"
+  default_prompt: "Use $repo-readiness to assess this repository's agent readiness and report the highest-leverage gaps."
 policy:
   allow_implicit_invocation: false

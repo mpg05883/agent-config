@@ -2,7 +2,7 @@
 
 Use this overlay when the user asks for Symphony readiness, ticket-level agent automation, unattended agent execution, or preparing a repo for an orchestrator like Symphony.
 
-Baseline harness readiness asks: **can agents understand and edit this repo?**
+Baseline repository readiness asks: **can agents understand and edit this repo?**
 
 Symphony readiness asks: **can an unattended agent pick up a ticket, work in isolation, validate the change, produce reviewable evidence, and hand off through the tracker/PR workflow without babysitting?**
 
@@ -135,7 +135,7 @@ If no external tracker is available, a local fixture issue file is acceptable fo
 
 ## Output addendum
 
-After the 8 baseline harness artifacts, add:
+After the 8 baseline readiness artifacts, add:
 
 ```markdown
 ## Symphony readiness overlay

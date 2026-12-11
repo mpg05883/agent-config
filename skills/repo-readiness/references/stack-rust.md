@@ -115,7 +115,7 @@ The `[workspace.lints]` section (Rust 1.74+) propagates to all workspace members
 
 ## Rust-specific gotchas to flag
 
-- **Long compile times burn agent attention** — every iteration that waits 30s+ for `cargo build` is harness debt. Recommend `sccache`, `mold` linker, `cargo nextest`.
+- **Long compile times burn agent attention** — every iteration that waits 30s+ for `cargo build` is readiness debt. Recommend `sccache`, `mold` linker, `cargo nextest`.
 - **`unwrap()` proliferation** — clippy can catch this, but only if the lint is enabled. Flag projects with lots of `.unwrap()` in non-test code.
 - **`unsafe` blocks without `// SAFETY:` comments** — house rule worth encoding via clippy `undocumented_unsafe_blocks`.
 - **Macro-heavy code** — agents struggle with derive-macros and proc-macros if the expanded output isn't documented. Recommend `cargo expand` skill for inspection.

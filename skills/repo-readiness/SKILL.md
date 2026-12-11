@@ -4,7 +4,7 @@ description: Score a code repo's readiness for autonomous coding agents (docs, r
 disable-model-invocation: true
 ---
 
-# Harness Audit
+# Repository Readiness Audit
 
 Audit a codebase against a baseline 8-artifact framework for how well-equipped it is for autonomous AI agents to do end-to-end implementation work. When asked for Symphony readiness, add the unattended ticket-execution overlay: workflow contract, disposable workspace bootstrap, validation/evidence, ticket lifecycle, observability, safety, and smoke-ticket eval. Optionally apply surgical fixes for the highest-leverage gaps.
 
@@ -23,7 +23,7 @@ Default mode is `audit` and is read-only.
 
 Natural-language mapping:
 
-- "harness audit", "agent-ready repo", "harness readiness", "make this repo agent-friendly" → `audit`
+- "repository readiness audit", "harness audit", "agent-ready repo", "harness readiness", "make this repo agent-friendly" → `audit`
 - "audit and fix", "fix harness gaps" → `audit+fix`
 - "Symphony readiness", "prepare this repo for Symphony", "ticket-level agent automation", "unattended ticket execution" → `symphony-readiness`
 - "fix Symphony readiness", "prepare and fix for Symphony" → `audit+fix:symphony`
@@ -72,7 +72,7 @@ For each artifact, score `✅ Present / ⚠️ Partial / ❌ Missing` with concr
 
 ## Cross-cutting API documentation check
 
-When a repo exposes package, library, service, or app APIs that agents edit across package boundaries, inspect API documentation as a first-class harness surface:
+When a repo exposes package, library, service, or app APIs that agents edit across package boundaries, inspect API documentation as a first-class readiness surface:
 
 - policy: `docs/api-documentation-policy.md`, `rules/api-documentation.md`, or equivalent
 - decision record: `docs/adr/*api*documentation*`, `docs/decisions/*api*documentation*`, or equivalent
@@ -228,7 +228,7 @@ Focus/fix-template map:
 ## Output format
 
 ```markdown
-# Harness Audit — {repo name}
+# Repository Readiness Audit — {repo name}
 
 ## Scorecard
 X/8 ✅, Y/8 ⚠️, Z/8 ❌

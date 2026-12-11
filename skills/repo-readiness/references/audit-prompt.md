@@ -9,13 +9,13 @@ Placeholder sources:
 
 ---
 
-You are auditing a `{{STACK}}` repo for "harness engineering" readiness — meaning: how well-equipped is this codebase for autonomous AI agents (Claude Code, Codex, Pi, or similar) to do end-to-end work without a human babysitting them?
+You are auditing a `{{STACK}}` repo for repository readiness — meaning: how well-equipped is this codebase for autonomous AI agents (Claude Code, Codex, Pi, or similar) to do end-to-end work without a human babysitting them?
 
 **Repo:** `{{REPO_PATH}}`
 **Stack:** `{{STACK}}` (`{{PACKAGE_MANAGER}}`)
 **Context:** `{{REPO_CONTEXT}}` (one-liner — what this repo is and lifecycle stage)
 
-# The 8-Artifact Harness Stack — score each one
+# The 8-Artifact Readiness Stack — score each one
 
 For EACH artifact below, return:
 - **Status:** ✅ Present / ⚠️ Partial / ❌ Missing
