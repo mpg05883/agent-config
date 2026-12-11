@@ -222,6 +222,8 @@ test('the /queue reply says when the message will go out', async (
   let now = 0
   on('clock.now', () => ({ value: ++now }))
   on('turn.start', () => ({ turnId: 't1' }))
+  // Resume while idle sends #1, so the submit needs an answer.
+  on('prompt.submit', (_, e) => ({ text: e.text }))
   const queue = async (args: string) =>
     (
       await $.command.run({
@@ -333,5 +335,72 @@ test('a reload mid-turn does not leave the agent marked busy', async (
   await ui.input({ key: 'new', text: 'next' })
   expect(await ui.find({ type: 'Text', text: /Agent is idle/ })).toBeDefined()
   expect(await ui.find({ key: 'send-now' })).toBeDefined()
+  await ui.unmount()
+})
+
+type TestArgs = Parameters<
+  Extract<Parameters<typeof test>[1], (...args: any) => any>
+>
+
+/** Mount the pane with `texts` queued, then Pause; submits are recorded. */
+async function pausedQueue(
+  $: TestArgs[0],
+  on: TestArgs[1],
+  texts: string[],
+) {
+  let now = 0
+  on('clock.now', () => ({ value: ++now }))
+  on('turn.start', () => ({ turnId: 't1' }))
+  const sent: string[] = []
+  on('prompt.submit', (_, e) => {
+    sent.push(e.text)
+    return { text: e.text }
+  })
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  await queueAll(ui, texts)
+  await ui.press({ key: 'pause' })
+  return { ui, sent }
+}
+
+test('Resume while idle sends #1', async ($, on) => {
+  const { ui, sent } = await pausedQueue($, on, ['a', 'b'])
+  expect(sent).toEqual([])
+  await ui.press({ key: 'pause' })
+  expect(sent).toEqual(['a'])
+  expect(await ui.find({ type: 'Text', text: /1\. b/ })).toBeDefined()
+  await ui.unmount()
+})
+
+test('Resume while busy only clears the pause', async ($, on) => {
+  const { ui, sent } = await pausedQueue($, on, ['a'])
+  await $.turn.start({ text: 'work', turnId: 't2' })
+  await ui.press({ key: 'pause' })
+  expect(sent).toEqual([])
+  expect((await ui.find({ key: 'pause' }))?.text).toBe('Pause')
+  expect(await ui.find({ type: 'Text', text: /1\. a/ })).toBeDefined()
+  await ui.unmount()
+})
+
+test('Pause never sends', async ($, on) => {
+  let now = 0
+  on('clock.now', () => ({ value: ++now }))
+  const sent: string[] = []
+  on('prompt.submit', (_, e) => {
+    sent.push(e.text)
+    return { text: e.text }
+  })
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  await queueAll(ui, ['a'])
+  await ui.press({ key: 'pause' })
+  expect(sent).toEqual([])
+  expect((await ui.find({ key: 'pause' }))?.text).toBe('Resume')
+  await ui.unmount()
+})
+
+test('Resume with an empty queue sends nothing', async ($, on) => {
+  const { ui, sent } = await pausedQueue($, on, [])
+  await ui.press({ key: 'pause' })
+  expect(sent).toEqual([])
+  expect((await ui.find({ key: 'pause' }))?.text).toBe('Pause')
   await ui.unmount()
 })
