@@ -17,10 +17,6 @@ for arg in "$@"; do
 done
 
 install_sync_cron() {
-  if ! command -v crontab >/dev/null 2>&1; then
-    echo "  [warn] crontab not found — skipping auto-sync cron setup" >&2
-    return 1
-  fi
   local sync_script="${AGENTS_DIR}/scripts/sync.sh"
   local log_file="${AGENTS_DIR}/.sync.log"
   local cron_line="0 * * * * bash \"${sync_script}\" >> \"${log_file}\" 2>&1"
