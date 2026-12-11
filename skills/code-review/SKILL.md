@@ -22,7 +22,7 @@ Use the user's fixed point (SHA, branch, tag, `HEAD~5`) or default to the merge-
 
 ### 3. Dispatch two parallel read-only reviewers (Platform-Agnostic)
 - **Antigravity:** Spawn 2 parallel `research` subagents (read-only).
-- **Claude Code:** Spawn 2 parallel `Explore` or `Plan` subagents (no Edit/Write).
+- **Claude Code:** Spawn 2 parallel `Plan` subagents (read-only, no Edit/Write).
 - **Codex:** Spawn 2 parallel read-only subagents (`spawn_agent`).
 - **Platforms without subagents (e.g., Grok Build, Gemini CLI):** Invoke another installed read-only CLI (`codex exec -s read-only`, `agy -p --mode plan`, or `claude -p --permission-mode plan --settings <temp_no_hooks.json> --allowedTools "Read,Grep,Glob"` where `<temp_no_hooks.json>` contains `{"disableAllHooks": true}` so Stop hooks do not corrupt or block reviewer stdout, passing coordinator-generated diff text + untracked contents directly — omit `Bash(git diff:*)` since `git diff --output=<file>` can write files even in plan mode) or ask the user to run the review in a fresh session. Never silently self-review.
 
