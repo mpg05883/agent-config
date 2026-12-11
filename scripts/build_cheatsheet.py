@@ -70,7 +70,7 @@ SUMMARIES = {
         "archify-pr": ("You want a branch, diff or PR explained visually", "Draws the change as diagrams"),
         "answer-me-with-html": ("A visual page would beat plain text", "Builds a one-page HTML explainer"),
     },
-    "Improve your agent setup": {
+    "Agent setup": {
         "retro": ("A session just ended", "Runs a retrospective"),
         "correct": ("Agents keep repeating a mistake", "Adds checks that prevent it"),
         "claude-md-improver": ("Instruction files are stale", "Audits CLAUDE.md and AGENTS.md"),
