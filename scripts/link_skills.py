@@ -23,16 +23,16 @@ ERROR_PRIVILEGE_NOT_HELD = 1314  # Windows refused the symlink: no Developer Mod
 
 
 def _is_junction(path):
-    isjunction = getattr(os.path, "isjunction", None)  # Python 3.12+; else no upgrade
-    return bool(isjunction and isjunction(path))
+    is_junction = getattr(path, "is_junction", None)  # Python 3.12+; else no upgrade
+    return bool(is_junction and is_junction())
 
 
 def _remove_link(path):
     """Remove a symlink or junction itself, never the folder it points at."""
     if _is_junction(path):
-        os.rmdir(path)
+        path.rmdir()
     else:
-        os.unlink(path)
+        path.unlink()
 
 
 def _symlink_refused(error):
@@ -42,7 +42,7 @@ def _symlink_refused(error):
 def _make_link(skill, link):
     """Create a directory symlink, or a junction if Windows refuses it."""
     try:
-        os.symlink(skill, link, target_is_directory=True)
+        link.symlink_to(skill, target_is_directory=True)
     except OSError as error:
         if os.name != "nt" or not _symlink_refused(error):
             raise
@@ -56,29 +56,29 @@ def _upgrade_junction(skill, link):
     tmp = link.with_name(link.name + TMP_SUFFIX)
     old = link.with_name(link.name + OLD_SUFFIX)
     try:
-        os.symlink(skill, tmp, target_is_directory=True)
+        tmp.symlink_to(skill, target_is_directory=True)
     except OSError:
         return  # no symlink rights: keep the working junction
-    os.replace(link, old)  # renames the junction itself
+    link.replace(old)  # renames the junction itself
     try:
-        os.replace(tmp, link)
+        tmp.replace(link)
     except OSError:
-        os.replace(old, link)  # put the junction back
+        old.replace(link)  # put the junction back
         _remove_link(tmp)
         raise
-    os.rmdir(old)  # removes only the junction, never the skill's files
+    old.rmdir()  # removes only the junction, never the skill's files
 
 
 def _clean_leftovers(dest):
     """Remove temp links a killed run left behind, restoring a set-aside
     junction."""
     for entry in dest.iterdir():
-        if not (os.path.islink(entry) or _is_junction(entry)):
+        if not (entry.is_symlink() or _is_junction(entry)):
             continue
         if entry.name.endswith(OLD_SUFFIX):
             link = entry.with_name(entry.name[: -len(OLD_SUFFIX)])
             if not os.path.lexists(link):
-                os.replace(entry, link)
+                entry.replace(link)
                 continue
             _remove_link(entry)
         elif entry.name.endswith(TMP_SUFFIX):
@@ -86,10 +86,11 @@ def _clean_leftovers(dest):
 
 
 def _link_one(skill, link):
+    # os.path.lexists: pathlib only gains exists(follow_symlinks=False) in 3.12
     if os.path.lexists(link):
-        if not os.path.exists(link):
+        if not link.exists():
             _remove_link(link)  # dangling link: its target is gone
-        elif _is_junction(link) and os.path.samefile(link, skill):
+        elif _is_junction(link) and link.samefile(skill):
             _upgrade_junction(skill, link)
             return
         else:
