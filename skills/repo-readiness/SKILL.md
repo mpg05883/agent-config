@@ -100,6 +100,16 @@ Score the overlay separately using `references/symphony-readiness.md`:
 
 Verdict definitions are canonical in `references/symphony-readiness.md`.
 
+## ML research repo checks
+
+Run these in every mode when the repo is an ML research project: an `experiments/` folder, ML packages (torch, jax, transformers, sklearn), or Slurm/W&B scripts. Do not run the full Symphony overlay unless asked. Unattended agents should take only small code tickets in a research repo, such as tests, data checks and doc fixes. Experiment design, real GPU/Slurm runs, reading results and edits to raw data stay with a human, and their absence is not a gap.
+
+Score each check `✅ / ⚠️ / ❌` in its own table below the baseline scorecard:
+
+1. **Smoke-ticket eval:** a tiny, documented ticket that proves the unattended path end to end: fresh clone, change, validate, evidence, PR. Look for a smoke ticket, a sample `[quick]` backlog item, or a scheduled-task prompt that names one.
+2. **Evidence protocol:** written rules for what an unattended PR must attach, such as the validate command and its output, the scoped test results, and for data or eval code the shape or row counts before and after. Look in `AGENTS.md`, PR templates (`.github/pull_request_template.md`), or the scheduled-task prompt.
+3. **Unattended safety policy:** written limits for agents running without a human. Unattended agents never edit `data/` or other raw datasets, never launch real GPU/Slurm jobs or W&B-logged runs, never tune on or read the test split, and never delete results or checkpoints. Ideally a hook or CI check enforces one or more of these limits. Prose rules alone score ⚠️.
+
 ## Workflow
 
 ### Phase 1 — Capture inputs
@@ -132,8 +142,7 @@ Use `references/audit-prompt.md` as the checklist. Execute the audit directly wi
 
 Return:
 
-- 8 baseline artifact scorecards with evidence.
-- Summary scorecard (`X/8 ✅, Y/8 ⚠️, Z/8 ❌`).
+- First, one scorecard table with four columns: Status (emoji plus label, e.g. `✅ Present`), Artifact, Evidence, Gap. One row per artifact, all 8. Put the `X/8 ✅, Y/8 ⚠️, Z/8 ❌` count above the table and the status legend from the output format below it, so the reader does not have to ask what each emoji means. Do not repeat the artifacts as separate sections.
 - Top 3 highest-leverage gaps with effort estimate and what each unlocks.
 - Notable strengths.
 - Stack-specific observations.
@@ -221,15 +230,29 @@ Focus/fix-template map:
 ```markdown
 # Harness Audit — {repo name}
 
-## 1. Cold-start brief
-**Status:** ✅ / ⚠️ / ❌
-**Evidence:** {file paths or "not found"}
-**Gap:** {1-2 lines}
-
-[... artifacts 2-8, same format ...]
-
-## Summary scorecard
+## Scorecard
 X/8 ✅, Y/8 ⚠️, Z/8 ❌
+
+| Status | Artifact | Evidence | Gap |
+| --- | --- | --- | --- |
+| ✅ Present | 1. Cold-start brief | {file paths or "not found"} | {1 line, or "None"} |
+| ⚠️ Partial | 2. Rules directory | ... | ... |
+| ❌ Missing | 3. ... | ... | ... |
+
+[... one row per artifact, all 8, in framework order ...]
+
+- **✅ Present:** the artifact exists and works for every agent on a fresh clone.
+- **⚠️ Partial:** it exists but covers only some agents or some failures.
+- **❌ Missing:** a fresh clone does not get it.
+
+## ML research repo checks
+Include only for ML research repos (see "ML research repo checks").
+
+| Status | Check | Evidence | Gap |
+| --- | --- | --- | --- |
+| ✅ Present | Smoke-ticket eval | ... | ... |
+| ⚠️ Partial | Evidence protocol | ... | ... |
+| ❌ Missing | Unattended safety policy | ... | ... |
 
 ## Top 3 highest-leverage gaps
 1. **{name}** — what to add, est. effort, what unlocks
