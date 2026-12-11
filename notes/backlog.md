@@ -21,4 +21,6 @@ Flag: `[auto]` = a subagent can finish this unattended (concrete spec, one or tw
 
 ## Low
 
+- [ ] `[docs]` **Consolidate shared ML-repo workflow conventions (low priority)** — Experiment folder names (`YYYY-MM-DD_<short-name>`), branch names (`<type>/<kebab-desc>`), commit format (`type: lowercase imperative`, `(#N)` on squash merges) and W&B tags (`key:value`) hold in mtbench, fwp4tsf and ggl-project, and each repo's `AGENTS.md` repeats them, likely from a shared template. Decide later whether one place should own them so the copies stop drifting, for example by fixing the shared repo template. No separate `docs/workflow.md`: that was decided against on 2026-12-11. Not code style.
+
 - [ ] `[infra]` **Add ruff `I` (import sorting) to mtbench, fwp4tsf and ggl-project** — None of the three repos selects `I` (all use `E4,E7,E9,F,E501,W505`) and nothing in their history or docs explains why, so import grouping is by habit. In each repo's `pyproject.toml`, add `"I"` to `[tool.ruff.lint] select`, then run `uv run ruff check --fix` once and review the diff. Not tried yet, so the number of files it touches is unknown. Lower priority, and it does not depend on any doc.
