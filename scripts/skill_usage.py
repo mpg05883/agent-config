@@ -14,6 +14,15 @@ Verdicts:
   CHECK   unused, but referenced elsewhere or not linked into Claude Code
   REMOVE? unused and nothing points to it
 
+Suggestions (printed after the table, never applied; this script is read-only):
+  DELETE   verdict REMOVE?: unused and nothing points to it
+  DISABLE  verdict CHECK on an agent-invocable skill: add
+           `disable-model-invocation: true` to stop its permanent context load
+  PROMOTE  user-only skill used at least PROMOTE_PER_WEEK times a week (README
+           threshold): remove `disable-model-invocation` so agents can invoke
+           it. Claude Code keeps only a lifetime count, so for a skill used in
+           the window that count is used as an upper bound.
+
 Usage: python scripts/skill_usage.py [--days 30]
 """
 
@@ -28,6 +37,7 @@ REPO = Path(__file__).resolve().parent.parent
 HOME = Path.home()
 SKILL_ROOTS = ("skills", "skills-extra/non-claude")
 VERDICTS = ("REMOVE?", "CHECK", "NEW", "KEEP")
+PROMOTE_PER_WEEK = 5
 
 
 def find_skills(repo):
@@ -131,6 +141,33 @@ def verdict(used_recently, is_new, is_referenced):
     return "CHECK" if is_referenced else "REMOVE?"
 
 
+def is_user_only(path):
+    """True if the skill's frontmatter sets disable-model-invocation: true."""
+    text = (path / "SKILL.md").read_text(encoding="utf-8")
+    match = re.match(r"---\r?\n(.*?)\r?\n---", text, re.DOTALL)
+    return bool(
+        match
+        and re.search(
+            r"^disable-model-invocation:\s*true\s*$", match.group(1), re.MULTILINE
+        )
+    )
+
+
+def suggest(result, user_only, window_uses, days):
+    """Return a (action, reason) suggestion for a skill, or None."""
+    if result == "REMOVE?":
+        return "DELETE", "unused and nothing points to it"
+    if result == "CHECK" and not user_only:
+        return "DISABLE", "unused but referenced; make it user-only"
+    per_week = window_uses * 7 / days
+    if user_only and per_week >= PROMOTE_PER_WEEK:
+        return "PROMOTE", (
+            f"~{per_week:.1f} uses/week (>= {PROMOTE_PER_WEEK}); "
+            "remove disable-model-invocation"
+        )
+    return None
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--days", type=int, default=30)
@@ -145,6 +182,7 @@ def main():
     codex = codex_usage(skills, HOME / ".codex" / "sessions", since)
 
     rows = []
+    suggestions = []
     for name, path in skills.items():
         count, last = claude_usage(name, usage)
         refs = referrers(name, skills, REPO)
@@ -153,6 +191,12 @@ def main():
         result = verdict(
             last >= since or codex[name] > 0, added_at(path, REPO) >= since, refs
         )
+        recent_claude = count if last >= since else 0
+        advice = suggest(
+            result, is_user_only(path), recent_claude + codex[name], days
+        )
+        if advice:
+            suggestions.append((name, *advice))
         last_text = time.strftime("%Y-%m-%d", time.localtime(last)) if last else "never"
         more = f" +{len(refs) - 2}" if len(refs) > 2 else ""
         rows.append((VERDICTS.index(result), name, result, count, last_text,
@@ -167,6 +211,11 @@ def main():
     print("|---|---|---|---|---|---|")
     for row in sorted(rows):
         print("| " + " | ".join(map(str, row[1:])) + " |")
+
+    if suggestions:
+        print("\n## Suggestions (not applied)\n")
+        for name, action, reason in sorted(suggestions, key=lambda x: (x[1], x[0])):
+            print(f"- {action} `{name}`: {reason}")
 
 
 if __name__ == "__main__":
