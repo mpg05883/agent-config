@@ -23,8 +23,7 @@ ERROR_PRIVILEGE_NOT_HELD = 1314  # Windows refused the symlink: no Developer Mod
 
 
 def _is_junction(path):
-    is_junction = getattr(path, "is_junction", None)  # Python 3.12+; else no upgrade
-    return bool(is_junction and is_junction())
+    return path.is_junction()
 
 
 def _remove_link(path):
@@ -77,7 +76,7 @@ def _clean_leftovers(dest):
             continue
         if entry.name.endswith(OLD_SUFFIX):
             link = entry.with_name(entry.name[: -len(OLD_SUFFIX)])
-            if not os.path.lexists(link):
+            if not link.exists(follow_symlinks=False):
                 entry.replace(link)
                 continue
             _remove_link(entry)
@@ -86,8 +85,7 @@ def _clean_leftovers(dest):
 
 
 def _link_one(skill, link):
-    # os.path.lexists: pathlib only gains exists(follow_symlinks=False) in 3.12
-    if os.path.lexists(link):
+    if link.exists(follow_symlinks=False):
         if not link.exists():
             _remove_link(link)  # dangling link: its target is gone
         elif _is_junction(link) and link.samefile(skill):

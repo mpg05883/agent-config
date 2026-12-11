@@ -9,7 +9,7 @@ Tags: `[skills]` shared skills · `[mods]` Claude Code mods · `[docs]` instruct
 - [ ] `[skills]` **Audit skills on 2027-01-08** — Run `python scripts/skill_usage.py` and remove unused skills (scheduled task `audit-skills-2027-01`).
 - [ ] `[docs]` **Add ML research domain context to AGENTS.md** — Add a 1-sentence `## Domain context` noting all code/skills target ML research only (after trimming `AGENTS.md`).
 - [ ] `[mods]` **message-queue: send #1 when Resume is pressed while idle** — Resume only clears the pause flag, so nothing sends until a turn ends or Send next now is pressed (`mods/message-queue/hooks/register.tsx`).
-- [ ] `[docs]` **Add "prefer pathlib" rule to code-style doc** — In `docs/code-style.md`, prefer `pathlib.Path` methods over `os` / `os.path`; keep `os` only where pathlib lacks an equivalent for the supported Python (e.g. `os.path.lexists` before 3.12). Example: `scripts/link_skills.py`.
+- [ ] `[docs]` **Add "prefer pathlib" rule to code-style doc** — In `docs/code-style.md`, prefer `pathlib.Path` methods over `os` / `os.path`; keep `os` only where pathlib has no equivalent (e.g. `os.name`). All machines run Python 3.12+. Example: `scripts/link_skills.py`.
 
 ## Later
 

@@ -17,9 +17,6 @@ link_skills = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(link_skills)
 
 windows_only = pytest.mark.skipif(os.name != "nt", reason="junctions are Windows-only")
-needs_isjunction = pytest.mark.skipif(
-    not hasattr(os.path, "isjunction"), reason="junction upgrade needs Python 3.12+"
-)
 
 
 def _symlinks_allowed(tmp_path: Path) -> bool:
@@ -77,7 +74,6 @@ def test_new_skill_gets_symlink(dirs, symlinks):
 
 
 @windows_only
-@needs_isjunction
 def test_refused_symlink_falls_back_to_junction(dirs, monkeypatch):
     source, dest = dirs
     _make_skill(source, "alpha")
@@ -90,7 +86,6 @@ def test_refused_symlink_falls_back_to_junction(dirs, monkeypatch):
 
 
 @windows_only
-@needs_isjunction
 def test_junction_to_same_skill_is_upgraded(dirs, symlinks):
     source, dest = dirs
     skill = _make_skill(source, "alpha")
@@ -106,7 +101,6 @@ def test_junction_to_same_skill_is_upgraded(dirs, symlinks):
 
 
 @windows_only
-@needs_isjunction
 def test_failed_swap_restores_junction(dirs, symlinks, monkeypatch):
     source, dest = dirs
     skill = _make_skill(source, "alpha")
@@ -129,7 +123,6 @@ def test_failed_swap_restores_junction(dirs, symlinks, monkeypatch):
 
 
 @windows_only
-@needs_isjunction
 def test_killed_swap_leftovers_are_recovered(dirs, symlinks):
     source, dest = dirs
     skill = _make_skill(source, "alpha")
@@ -147,7 +140,6 @@ def test_killed_swap_leftovers_are_recovered(dirs, symlinks):
 
 
 @windows_only
-@needs_isjunction
 def test_junction_to_other_folder_is_left_alone(dirs, tmp_path):
     source, dest = dirs
     _make_skill(source, "alpha")
