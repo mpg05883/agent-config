@@ -74,6 +74,7 @@ SUMMARIES = {
     "Agent setup": {
         "retro": ("A session just ended", "Runs a retrospective"),
         "correct": ("Agents keep repeating a mistake", "Adds checks that prevent it"),
+        "mistake": ("An agent got something wrong or did something you disliked", "Logs it to the cross-repo mistake log"),
         "claude-md-improver": ("Instruction files are stale", "Audits CLAUDE.md and AGENTS.md"),
         "writing-for-agents": ("Editing a skill or instruction file", "Guides the writing"),
         "find-skills": ("You want a new capability", "Searches for and installs skills"),
