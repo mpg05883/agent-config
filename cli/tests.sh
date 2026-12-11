@@ -19,6 +19,10 @@ else
   for name in "$@"; do
     name="${name#tests/}"
     name="${name%.py}"
+    if [[ -z "${name}" || "${name}" == */* ]]; then
+      echo "[error] give a file name from tests/, not a path: ${name}" >&2
+      exit 1
+    fi
     file="tests/${name}.py"
     if [[ ! -f "${file}" ]]; then
       echo "[error] no such test file: ${file}" >&2
