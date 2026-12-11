@@ -21,7 +21,5 @@ Flag: `[auto]` = a subagent can finish this unattended (concrete spec, one or tw
 
 ## Low
 
-- [ ] `[docs]` **Consolidate shared ML-repo workflow conventions in one place** — Experiment folder names (`YYYY-MM-DD_<short-name>`), branch names (`<type>/<kebab-desc>`), commit format (`feat|fix|refactor|docs|chore|exp:`) and W&B tags (`key:value`) hold in mtbench, fwp4tsf and ggl-project, and each repo's `AGENTS.md` repeats them (likely from a shared template). Decide whether one place should own them (a global `docs/workflow.md`, or the repo template) so the three copies stop drifting. Not code style, so it stays out of `docs/code-style.md`. Source: `/mistake`-style survey of the three repos on 2026-12-11. Low priority.
-
 - [ ] `[docs]` **Add `docs/workflow.md` for cross-repo workflow conventions** — Only helps new repos, since existing repos already state these in their own `AGENTS.md`. Consolidate what mtbench, fwp4tsf and ggl-project all state: experiment folders `YYYY-MM-DD_<short-name>` (never rewrite an old one), branches `<type>/<kebab-desc>`, commits `type: lowercase imperative` with `(#N)` on squash merges, W&B `key:value` tags with no `:` in run or artifact names, never push to main. List it under "Global docs" in `AGENTS.md` with the same "repo overrides this" line. Keep repo-specific items (W&B run-name templates, data-editing rules) in each repo. Consider fixing the shared repo template instead. (blocked by: fill out `docs/code-style.md` and `docs/testing.md`)
 
