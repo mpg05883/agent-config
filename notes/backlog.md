@@ -22,3 +22,4 @@ Flag: `[auto]` = a subagent can finish this unattended (concrete spec, one or tw
 
 ## Low
 
+- [ ] `[docs]` **Make agents clean up after every merge** — Decided: no new skill and no hook. Add one line to the Core gates in `AGENTS.md`: after merging a branch that has a worktree, run Step 5 of `finishing-a-development-branch` (it already checks nothing is missing from the base, the worktree is clean, and links are unlinked, then runs `git worktree remove` and `git branch -d`). Point `skills/backlog-runner/SKILL.md` step 6 at that Step 5 instead of its inline commands. A hook is out because `post-merge` does not say which branch was merged, so it could delete a new branch sitting at the tip of `main`.
