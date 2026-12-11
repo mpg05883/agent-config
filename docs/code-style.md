@@ -18,6 +18,8 @@ Global defaults for all repos. A repo's own AGENTS.md or `docs/agents/code-style
 
 <!-- module layout, function size, imports, typing -->
 
+- Prefer `pathlib.Path` methods over `os` / `os.path`. Keep `os` only where pathlib has no equivalent (e.g. `os.name`). All machines run Python 3.12+. Example: `scripts/link_skills.py`.
+
 ## Comments and docstrings
 
 <!-- when to write them, format -->
