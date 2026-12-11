@@ -1,6 +1,6 @@
 # Testing
 
-Global defaults for all repos. A repo's own AGENTS.md or `docs/agents/testing.md` overrides this file.
+Global defaults for all repos. A repo's own AGENTS.md, or a doc it links, overrides this file.
 
 ## Framework and commands
 

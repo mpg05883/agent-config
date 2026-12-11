@@ -1,6 +1,6 @@
 # Code style
 
-Global defaults for all repos. A repo's own AGENTS.md or `docs/agents/code-style.md` overrides this file.
+Global defaults for all repos. A repo's own AGENTS.md, or a doc it links, overrides this file.
 
 ## Naming
 

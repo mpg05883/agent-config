@@ -57,7 +57,7 @@ Cut filler hedges ("perhaps", "might") unless they carry real uncertainty, and i
 
 ## Global docs
 
-Read these only when the task touches the topic. A repo's own AGENTS.md or `docs/agents/` file overrides them.
+Read these only when the task touches the topic. A repo's own AGENTS.md, or a doc it links, overrides them.
 
 - **Writing or changing code:** `~/.agents/docs/code-style.md`
 - **Writing or changing tests:** `~/.agents/docs/testing.md`
