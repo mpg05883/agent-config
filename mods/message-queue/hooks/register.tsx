@@ -85,6 +85,14 @@ async function sendItem(
   }
 }
 
+/** Take the top item and send it; does nothing when the queue is empty. */
+async function sendTop($: EngineInterface, consent: string): Promise<void> {
+  const top = await takeTop($)
+  if (top !== undefined) {
+    await sendItem($, top, consent)
+  }
+}
+
 /**
  * The `/queue` reply for a message now at `position`: when it will go out,
  * given whether the queue is paused and whether the agent is mid-turn.
@@ -101,7 +109,8 @@ function queuedLine(
   if (paused) {
     return (
       `${head} The queue is paused: press Resume, then it goes out ` +
-      `after ${turns}.`
+      `after ${turns}` +
+      (position === 1 ? ' (at once if the agent is idle).' : '.')
     )
   }
   if (position > 1) {
@@ -242,7 +251,7 @@ export const register: Register = on => {
     const busy = await read($, isBusy)
 
     const status = paused
-      ? 'Paused: nothing is sent until you resume.'
+      ? 'Paused: nothing is sent until you resume. Resume while idle sends the top message.'
       : busy
         ? 'Agent is working: the top message goes when it finishes.'
         : 'Agent is idle: the top message goes after its next turn.'
@@ -262,23 +271,27 @@ export const register: Register = on => {
           <Button
             key="pause"
             label={paused ? 'Resume' : 'Pause'}
-            onPress={() => update($, isPaused, p => !p)}
+            onPress={async () => {
+              let wasPaused = false
+              await update($, isPaused, p => {
+                wasPaused = p
+                return !p
+              })
+              // Resume while idle starts the chain. While busy, the turn end
+              // sends the top item. Pause never sends.
+              if (wasPaused && !(await read($, isBusy))) {
+                await sendTop($, 'Pressed Resume in the queue pane')
+              }
+            }}
           />
           {!busy && list.length > 0 && (
             <Button
               key="send-now"
               variant="primary"
               label="Send next now"
-              onPress={async () => {
-                const top = await takeTop($)
-                if (top !== undefined) {
-                  await sendItem(
-                    $,
-                    top,
-                    'Pressed Send next now in the queue pane',
-                  )
-                }
-              }}
+              onPress={() =>
+                sendTop($, 'Pressed Send next now in the queue pane')
+              }
             />
           )}
           {list.length > 0 && (
