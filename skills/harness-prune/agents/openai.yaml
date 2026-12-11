@@ -1,0 +1,5 @@
+interface:
+  display_name: "Harness Prune"
+  short_description: "Find rules, skills, hooks and subagents newer models no longer need"
+policy:
+  allow_implicit_invocation: false
