@@ -14,3 +14,5 @@ Global defaults for all repos. A repo's own AGENTS.md or `docs/agents/code-style
 ## Comments and docstrings
 
 - Every bash script opens with a comment block under the shebang: one-line purpose, usage and flags, env overrides. Example: `cli/setup.sh`, `cli/sync.sh`.
+- Public functions get a full docstring with `Args:` and `Returns:`. Private functions (leading `_`) need only a 1-2 line docstring.
+- Inline comments explain why, not what.
