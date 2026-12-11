@@ -56,8 +56,8 @@ Cut filler hedges ("perhaps", "might") unless they carry real uncertainty, and i
 
 Read these only when the task touches the topic. A repo's own AGENTS.md or `docs/agents/` file overrides them.
 
-- **Writing or changing code:** `C:/Users/Mike/.agents/docs/code-style.md`
-- **Writing or changing tests:** `C:/Users/Mike/.agents/docs/testing.md`
+- **Writing or changing code:** `~/.agents/docs/code-style.md`
+- **Writing or changing tests:** `~/.agents/docs/testing.md`
 
 ## Code review
 
