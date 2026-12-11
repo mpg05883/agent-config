@@ -263,6 +263,9 @@ test('the /queue reply says when the message will go out', async (
 /** The `$.session.start` input every start test uses. */
 const START = { cwd: '/', surface: 'desktop', isInteractive: true } as const
 
+// The mod's tsconfig has no DOM or Node types; the runtime still has timers.
+declare function setTimeout(fn: () => void, ms: number): unknown
+
 test('the pane opens once per session, not on every reload', async ($, on) => {
   let opens = 0
   on('command.register', () => ({ value: { command: 'queue' } }))
