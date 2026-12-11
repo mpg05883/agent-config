@@ -9,7 +9,7 @@ Review changes since a fixed point on two independent axes so one never masks th
 - **Standards:** Does the code conform to repo coding standards and clean design?
 - **Spec:** Does the code faithfully implement the originating spec, plan, or request?
 
-**Independence rule (single source of truth):** The agent that wrote the code MUST NOT review it. Run each axis in a **fresh, read-only reviewer context** and pass only diff commands, commit list, spec/standards paths, and verification output — never your implementation reasoning.
+**Independence rule (single source of truth):** The agent that wrote the code does not review it, because it shares the author's blind spots. Run each axis in a **fresh, read-only reviewer context** and pass only diff commands, commit list, spec/standards paths, and verification output — never your implementation reasoning.
 
 ## Process
 
@@ -27,10 +27,10 @@ Use the user's fixed point (SHA, branch, tag, `HEAD~5`) or default to the merge-
 - **Platforms without subagents (e.g., Grok Build, Gemini CLI):** Invoke another installed read-only CLI (`codex exec -s read-only`, `agy -p --mode plan`, or `claude -p --permission-mode plan --settings <temp_no_hooks.json> --allowedTools "Read,Grep,Glob"` where `<temp_no_hooks.json>` contains `{"disableAllHooks": true}` so Stop hooks do not corrupt or block reviewer stdout, passing coordinator-generated diff text + untracked contents directly — omit `Bash(git diff:*)` since `git diff --output=<file>` can write files even in plan mode) or ask the user to run the review in a fresh session. Never silently self-review.
 
 **Standards reviewer brief:**
-> Diff commands (or pre-generated diff text), commit list, standards-source files, and the **absolute path** to `smell-baseline.md` (since fresh subagents run in the repo `cwd`). Report per file/hunk: (a) documented standard breaches (cite file + rule as hard violations); (b) judgement-call smells (quote hunk; repo standards override; skip tool-enforced rules). Under 400 words.
+> Diff commands (or pre-generated diff text), commit list, standards-source files, and the **absolute path** to `smell-baseline.md` (since fresh subagents run in the repo `cwd`). Report per file/hunk: (a) documented standard breaches (cite file + rule as hard violations); (b) judgement-call smells (quote hunk; repo standards override; skip tool-enforced rules). Report only findings the coordinator can act on.
 
 **Spec reviewer brief:**
-> Diff commands, commit list, fresh verification output, and spec/contract path or text. Report: (a) missing or partial requirements; (b) unrequested behavior (scope creep); (c) implemented requirements that look wrong or unverified. Quote the spec line for each finding. Under 400 words.
+> Diff commands, commit list, fresh verification output, and spec/contract path or text. Report: (a) missing or partial requirements; (b) unrequested behavior (scope creep); (c) implemented requirements that look wrong or unverified. Quote the spec line for each finding. Report only findings the coordinator can act on.
 
 ### 4. Aggregate
 Present both reports under `## Standards` and `## Spec` without merging or reranking across axes. End with a one-line summary: finding counts per axis and the worst issue *within each axis* (if any).

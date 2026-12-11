@@ -5,7 +5,7 @@ description: Use when about to claim work is complete, fixed, or passing, before
 
 # Verification Before Completion
 
-**Iron Law:** NO COMPLETION CLAIMS WITHOUT FRESH VERIFICATION EVIDENCE.
+**Rule:** Claim a task is complete, fixed, or passing only with fresh verification output from the current code state, because earlier "done" claims were wrong without it.
 
 Never use "should pass", "probably fixed", or "looks good" in place of running the verification command against the **current code state**.
 

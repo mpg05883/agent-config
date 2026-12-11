@@ -61,7 +61,7 @@ Read these only when the task touches the topic. A repo's own AGENTS.md or `docs
 
 ## Code review
 
-For non-trivial changes (any new logic, refactor, data/training/evaluation code, or 3+ code/config files edited — skip for docs-only, backlog, comment-only, or template-cleanup edits), automatically commit only your own changes locally first (Commit 1, never `git push`) and run `verify-fix-loop` when `run_workflow` is available (falling back to `code-review` otherwise) — without asking first and before reporting done. The writer must not be the reviewer, because self-review misses its own blind spots.
+For non-trivial changes (any new logic, refactor, data/training/evaluation code, or 3+ code/config files edited — skip for docs-only, backlog, comment-only, or template-cleanup edits), automatically commit only your own changes locally first (Commit 1, never `git push`) and run `verify-fix-loop` when `run_workflow` (agy) or `Workflow` (Claude Code) is available (falling back to `code-review` otherwise) — without asking first and before reporting done. This rule is the standing opt-in to run workflows for it. The writer must not be the reviewer, because self-review misses its own blind spots.
 
 - Never silently self-review.
 
@@ -69,7 +69,7 @@ For non-trivial changes (any new logic, refactor, data/training/evaluation code,
 
 Use parallel subagents when a task splits into independent pieces you can name up front (separate research paths, disjoint modules with clean interfaces, independent review axes) and each piece is big enough to repay a fresh agent's start-up reading. Work directly when pieces are small, share most of their context, or need each other's results. For purely mechanical batch checks or transforms (grep, formatting, key/schema validation), run one script instead.
 
-- **Batch work:** For many independent, non-trivial items, use `run_workflow` `parallel()` when available (else parallel subagents). Item count alone is not a reason to fan out.
+- **Batch work:** For many independent, non-trivial items, use `run_workflow` (agy) or `Workflow` (Claude Code) `parallel()` when available (else parallel subagents). Item count alone is not a reason to fan out.
 - **Disjoint writes only:** Parallelize writers only on non-overlapping files or isolated worktrees (`using-git-worktrees`).
 - **Lean handoffs:** Give each worker only the task brief, target files, and interface contracts it needs — not full chat history.
 

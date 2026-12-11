@@ -14,9 +14,9 @@ Orchestrates fresh, independent verification agents against a committed implemen
 
 ## Execution
 
-### Primary path (`run_workflow` available)
+### Primary path (`run_workflow` in agy, or `Workflow` in Claude Code)
 
-Invoke `run_workflow` with `ScriptPath` set to the absolute path of `scripts/verify_fix_loop.py` next to this `SKILL.md`:
+Invoke `run_workflow` (agy) or `Workflow` (Claude Code; pass the same path as `scriptPath` and the `Args` object as `args`, keys in lowercase) with `ScriptPath` set to the absolute path of `scripts/verify_fix_loop.py` next to this `SKILL.md`:
 
 ```json
 {
@@ -33,7 +33,7 @@ Invoke `run_workflow` with `ScriptPath` set to the absolute path of `scripts/ver
 
 Valid verifier names for `force_verifiers` / `skip_verifiers`: `code-review`, `property-based-testing`, `blast-radius`, `interrogate`. All `Args` keys are optional — pass `{}` for defaults.
 
-### Manual fallback (when explicitly invoked without `run_workflow`)
+### Manual fallback (when explicitly invoked without `run_workflow` or `Workflow`)
 
 Run the same 5 stages with parallel subagents (`Agent` with `isolation: "worktree"` for writers):
 

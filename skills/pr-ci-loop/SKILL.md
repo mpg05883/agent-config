@@ -15,9 +15,9 @@ Automates the post-commit PR lifecycle on a feature branch: pushes the branch, o
 
 ## Execution
 
-### Primary path (`run_workflow` available)
+### Primary path (`run_workflow` in agy, or `Workflow` in Claude Code)
 
-Invoke `run_workflow` with `ScriptPath` set to the absolute path of `scripts/pr_ci_loop.py` next to this `SKILL.md`:
+Invoke `run_workflow` (agy) or `Workflow` (Claude Code; pass the same path as `scriptPath` and the `Args` object as `args`, keys in lowercase) with `ScriptPath` set to the absolute path of `scripts/pr_ci_loop.py` next to this `SKILL.md`:
 
 ```json
 {
@@ -40,7 +40,7 @@ All `Args` keys are optional — pass `{}` for defaults:
 - **`max_fix_rounds`:** Hard-capped at `2`.
 - **Never merges:** Stops once CI is green (or escalates after 2 failed rounds or on infra/runner flakes).
 
-### Manual fallback (without `run_workflow`)
+### Manual fallback (without `run_workflow` or `Workflow`)
 
 1. Push the feature branch (`git push -u origin <branch>`).
 2. Create or locate the PR via `gh-pr` (`gh_pr.py create` — draft by default).

@@ -32,7 +32,7 @@
 | `deslop` | Local custom (user-only branch diff cleanup). |
 | `figure-it-out` | Local custom (user-only long-running auditable execution playbook). |
 | `find-skills` | Local custom (user-only `npx skills` search wrapper). |
-| `harness-prune` | Local custom (user-only read-only audit of the agent's own setup — rules, skills, subagents, hooks, MCP — bucketed Default now / Retune / Measure / Protected, with ablation before any removal; idea from a MindStudio blog post, 2026-12-08). |
+| `harness-prune` | **Currently disabled** (`SKILL.md.disabled`). Local custom (user-only read-only audit of the agent's own setup — rules, skills, subagents, hooks, MCP — bucketed Default now / Retune / Measure / Protected, with ablation before any removal; idea from a MindStudio blog post, 2026-12-08). |
 | `interrogate` | Local custom (adversarial stress-testing with isolated worktree cleanup). |
 | `pr-ci-loop` | Local custom (`run_workflow` PR create/reuse + CI watch + 2-round fresh fixer loop; never auto-merges). |
 | `recall` | Local custom (reconstruct recent context from local transcripts + git). |
@@ -41,3 +41,12 @@
 | `verify-fix-loop` | Local custom (model-invoked `run_workflow` baseline + risk-routed parallel verification + 2-round fix loop + separate Commit 2, with Claude Code subagent fallback). |
 | `wayfinder` | Local custom (multi-session decision map + `WAYFINDER-TRACKER.md`). |
 | `why` | Local custom (trace design rationale from git history and PRs). |
+| `backlog` | Local custom (Markdown task backlog manager: add, list, triage, complete, capture deferred follow-ups). |
+| `backlog-runner` | Local custom (user-only; runs the backlog's `[auto]` items in isolated worktree subagents, one branch per item, nothing pushed). |
+| `chore` | Local custom (user-only `/chore`: small mechanical change on a branch, PR, squash auto-merge). |
+| `clarify` | Local custom (plain-language meaning of a term, concept, phrase, or snippet). |
+| `give-me-command` | Local custom (copy-paste-ready command(s) instead of executing them). |
+| `give-me-prompt` | Local custom (copy-paste-ready prompt for an agent or LLM instead of running the task). |
+| `design-experiment` | Local custom (ML experiment, ablation, sweep, and EDA design with a dated writeup in `notes/writeups/`). |
+| `hparam-tuning` | Local custom (hyperparameter tuning playbook). |
+| `diagram` | Local custom (structured `.diagram.json` diagrams rendered with `@plannotator/diagrams`; user-only). |
