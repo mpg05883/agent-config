@@ -1,3 +1,7 @@
+## Domain context
+
+All work is ML research (building datasets and benchmarks, experiments, training, evaluation, analysis scripts), not production software. Skip production-hardening suggestions (auth, input sanitizing, scaling, deployment security) unless asked, but still flag leaked secrets and destructive operations on `data/` or `checkpoints/`.
+
 ## Output style
 
 The reader has ADHD. Shape output so an ADHD brain can act on it, for the entire session.
