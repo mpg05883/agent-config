@@ -17,5 +17,7 @@ Flag: `[auto]` = a subagent can finish this unattended (concrete spec, one or tw
 
 - [ ] `[docs]` **Watch whether the new test-scope rule stops full-suite runs on small changes** — `docs/testing.md` "What to test" now says to run scoped tests unless shared code changed. Log each time an agent still runs the full suite (about 100 s in mtbench) for a contained change with `/mistake` (rows go to `notes/agent-mistakes.md`). Three such cases means the rule or `skills/verification-before-completion/SKILL.md` ("Execute the full command fresh") needs a change.
 
+- [ ] `[docs]` **Fill out `docs/code-style.md` and `docs/testing.md`** — Most sections are still empty placeholder comments. `code-style.md` has real content only in Structure (pathlib) and Comments (bash header), so Languages and versions, Formatting and linting, Naming, and Avoid are empty. `testing.md` has real content only in What to test, so Framework and commands, Layout and naming, Fixtures and test data, Mocking, and Avoid are empty. Interview the user section by section, using the `/mistake` log and past corrections for the Avoid lists, and write only rules they confirm. Keep each doc short, since agents load them whenever a task touches code or tests.
+
 ## Low
 
