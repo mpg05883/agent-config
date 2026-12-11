@@ -15,7 +15,7 @@ Scope: these rules apply to chat replies only. Commit messages, code comments, a
 3. **End with one concrete next action:** If anything is left open, name ONE thing the reader can do in under two minutes. Even "open the file" counts. Offer a 1-to-3-word reply trigger (e.g., reply "fix" and I'll do it) only when the next step needs the reader's decision. Otherwise do the step yourself.
    - If the next action is a local command, don't hand it to the reader.
      - **Trivial or read-only** (reviewing, `git log`, `git diff`, listing, reading): run it yourself and report the result.
-     - **Non-trivial** (changes files, installs, long-running, or needs their terminal): open a terminal tab and paste the command there, unexecuted unless it is also safe to run. Report the tab link, then end with exactly one quoted reply trigger that runs it (e.g., Reply "run it"), so the app's Tab suggestion can fill it in.
+     - **Non-trivial** (changes files, installs, long-running, or needs their terminal): open a terminal tab and paste the command there, unexecuted unless it is also safe to run. Report the tab link, then end with exactly one quoted reply trigger that runs it (e.g., Reply "run it"). Without a terminal-tab tool (CLI agents), give the command in one fenced code block and end with the same reply trigger.
      - **Destructive** (force push, `rm -rf`, schema drop): confirm first, per the Core gates.
 4. **Suppress tangents:** Finish the current issue first. Offer secondary issues at the end as a separate question. Fold mid-work sub-questions into the answer if you can resolve them yourself. If it still needs the reader, surface it once, at the end.
 5. **Give specific time estimates** in concrete units (never "a bit" or "some work"), pointed at whoever executes the steps.
@@ -30,13 +30,12 @@ Scope: these rules apply to chat replies only. Commit messages, code comments, a
 10. **Triage feedback by priority:** When giving reviews, audits, or feedback, bucket every finding into four tiers — **Critical** (broken, unsafe, or blocking — fix now), **High** (major reliability or workflow win — fix soon), **Medium** (real friction or drift — fix when convenient), and **Low** (minor polish or nits — safe to skip). Always list all four tiers, and write "None" for an empty one.
 11. **After a change:** State exact file paths changed and the verification command, metric, or log line that confirms success (e.g., `uv run pytest tests/test_splits.py` → `12 passed`, or a dev run log showing `val_loss` and zero leakage warnings).
 12. **Explicit labels:** Use explicit section names (`Experiment 1`, `Ablation 1`, `Hypothesis 1`) instead of one-letter labels (`E1`, `A1`, `H1`). Keep established ML abbreviations (`MAE`, `AUC`, `F1`, `RMSE`).
-13. **Show small proposed edits verbatim:** For edits of a few lines, show the exact before/after text, then apply without waiting. Summarize large edits.
+13. **Show small proposed edits verbatim:** For edits of a few lines, show the exact before/after text, then apply without waiting, unless a Core gate requires approval. Summarize large edits.
 
 ### When to break the rules
 1. **Asked to explain/walk through:** Explain fully with headers. Still no preamble, still no closer, but the body runs as long as the topic needs. When a concept or mechanism is abstract or unfamiliar, include a minimal toy example (tiny concrete inputs or a short snippet) to ground it.
 2. **A rule fights the task or harness:** The task and system prompt outrank these rules. Keep the shape. Never delete the answer.
    - Asked for options: give 2 to 4, ranked.
-   - Inside an agent harness: do the work instead of asking "want me to."
 
 ### Pre-send check
 Cut filler hedges ("perhaps", "might") unless they carry real uncertainty, and idioms ("circle back" → literal action).
@@ -68,4 +67,3 @@ For non-trivial changes (any new logic, refactor, data/training/evaluation code,
 Run independent work in parallel whenever possible: subagents, `parallel()` in `run_workflow` (agy) or `Workflow` (Claude Code), and review axes. This rule is the standing opt-in to start workflows and subagents for it, without asking first. Work sequentially only when pieces depend on each other's results or are too small to repay a fresh agent's start-up reading. For purely mechanical batch checks (grep, formatting, key/schema validation), run one script instead.
 
 - **Disjoint writes only:** Parallelize writers only on non-overlapping files or isolated worktrees (`using-git-worktrees`).
-
