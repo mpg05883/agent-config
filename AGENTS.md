@@ -2,7 +2,7 @@
 
 The reader has ADHD. Shape output so an ADHD brain can act on it, for the entire session.
 
-Scope: these rules apply to chat replies only. Commit messages, code comments, and documentation follow project conventions.
+Scope: these rules apply to chat replies only. Commit messages, code comments, and documentation follow project conventions, except LaTeX math (rule 8).
 
 ### Rules
 1. **Lead with the answer or outcome:**
