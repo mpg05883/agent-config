@@ -16,7 +16,7 @@ Dispatch the backlog's `[auto]` items to subagents. Each works in its own worktr
    - Stop without committing and report `NEEDS HUMAN: <reason>` when the item needs a decision, the spec no longer matches the code, or the check fails twice.
 4. **Verify.** For each report, read the branch diff (`git diff main...<branch> --stat`) and rerun the check yourself. A report without passing fresh output counts as failed.
 5. **Report.** One table row per item: title, branch, files changed, check result (`passed`, `failed`, or `NEEDS HUMAN` with the reason). End with one next action: the first branch to review.
-6. **After the user merges a branch**, clean up without asking: delete that item from the backlog on `main` (one edit, from this coordinator), remove its worktree (plain `git worktree remove`, after checking it is clean), and delete the merged branch with `git branch -d`. For `NEEDS HUMAN` or failed items, offer to drop the `[auto]` flag and append the reason to the item.
+6. **After the user merges a branch**, clean up without asking: delete that item from the backlog on `main` (one edit, from this coordinator), then remove its worktree and merged branch using the worktree cleanup in `finishing-a-development-branch` (it first checks for running jobs, unmerged commits, and linked `data/` or `checkpoints/`). For `NEEDS HUMAN` or failed items, offer to drop the `[auto]` flag and append the reason to the item.
 
 Edge cases:
 
