@@ -22,49 +22,63 @@ Resolve the backlog path in this order:
 
 Tags: `[data]` ... · `[model]` ... · `[eval]` ... · `[docs]` ...
 
-## Now
+## Critical
 
 - [ ] `[area]` **Short imperative title** — One-line goal or concrete context.
 
-## Next
+## High
 
-- [ ] `[area]` **Queued item** — One-line goal. (blocked by: short prerequisite)
+- [ ] `[area]` **Important item** — One-line goal. (blocked by: short prerequisite)
 
-## Later
+## Medium
 
-- [ ] `[area]` **Future idea or polish** — One-line goal.
+- [ ] `[area]` `[auto]` **Self-contained item** — One-line goal.
 
-## Done
+## Low
 
-- [x] `[area]` **Completed title** — Brief outcome or commit/PR link.
+- [ ] `[area]` **Polish or idea** — One-line goal.
 ```
 
-### Tier rules
+There is no Done section. Finished items are deleted, and git history records them.
 
-- **`## Now` (target ≤ 5 items):** Active focus or immediate blockers. Flag when adding a 6th item so something can move to `## Next`.
-- **`## Next`:** Queued after `## Now`, or blocked on a `## Now` item.
-- **`## Later`:** Good ideas, explorations, and low-urgency cleanup.
-- **`## Done`:** Completed items with a brief outcome or commit/PR reference.
+### Priority rules
+
+- **`## Critical`:** Broken, unsafe, or blocking. Fix now. Flag when it holds more than 3 items.
+- **`## High`:** Major reliability or workflow win. Fix soon.
+- **`## Medium`:** Real friction or drift. Fix when convenient. Default for new items.
+- **`## Low`:** Minor polish, nits, speculative ideas. Safe to skip.
+
+### The `[auto]` flag
+
+Add `` `[auto]` `` after the area tag only when ALL hold:
+
+- The spec is concrete: the item names the file(s) and the exact change.
+- It touches one or two files.
+- A command or visible check proves it worked.
+- It needs no decision from the user (no "decide whether", no design choice).
+- It is not blocked.
+
+The user runs `/backlog-runner` to dispatch `[auto]` items to subagents (one branch per item, never a push to `main`). The coordinator deletes an item after its branch merges. When unsure, leave the flag off.
 
 ### Item rules
 
-- Keep every item to one line: ``- [ ] `[area]` **Title** — One-line goal.``
+- Keep every item to one line: ``- [ ] `[area]` `[auto]` **Title** — One-line goal.`` (`[auto]` is optional).
 - Pick 3–6 short lowercase `[area]` tags per repo (e.g., `[data]`, `[eda]`, `[model]`, `[training]`, `[eval]`, `[docs]`, `[infra]`).
 - Append `(blocked by: <short item>)` only when a real prerequisite exists.
 
 ## Steps
 
-1. **Read first:** Open the resolved backlog file (or create it with the template above if missing). If an existing file still uses a flat `## Open` section, keep adding to `## Open` for quick captures and offer to migrate to `Now / Next / Later` during triage.
+1. **Read first:** Open the resolved backlog file (or create it with the template above if missing). If an existing file uses `Now / Next / Later` or a flat `## Open` section, offer to migrate to `Critical / High / Medium / Low` during triage.
 2. **Apply the operation:**
-   - **Add:** Place in `## Next` by default (`## Later` for speculative ideas; `## Now` only when urgent or requested). Merge or sharpen an existing open item instead of duplicating it.
-   - **List / triage:** Show `## Now` in full first, then `## Next` and `## Later` (filter by `[area]` when asked).
-   - **Reprioritize:** Move items between `## Now`, `## Next`, and `## Later`.
-   - **Complete:** Move finished items to `## Done` as `- [x]` with a brief outcome.
+   - **Add:** Place in `## Medium` by default (`## Low` for speculative ideas, `## High` or `## Critical` only when warranted or requested). Add `[auto]` if it meets every condition above. Merge or sharpen an existing open item instead of duplicating it.
+   - **List / triage:** Show `## Critical` and `## High` in full first, then `## Medium` and `## Low` (filter by `[area]` or `[auto]` when asked).
+   - **Reprioritize:** Move items between priority sections.
+   - **Complete:** Delete the finished item and put its outcome in the commit message.
    - **Remove:** Delete the requested item only; leave all other items intact.
 3. **Confirm concisely:** Reply in 1–2 lines naming what changed and linking to the backlog file.
 
 ## Parallel branches and worktrees
 
-- Do not edit `backlog.md` inside parallel worker branches or worktrees (moving items to `## Done` causes merge conflicts).
+- Do not edit `backlog.md` inside parallel worker branches or worktrees (deleting finished items causes merge conflicts).
 - Have each worker report its completed item outcome and any new follow-ups in its final summary.
 - Update `backlog.md` once from the coordinator on the target branch after merging worker branches.

@@ -58,6 +58,7 @@ SUMMARIES = {
         "handoff": ("Another agent or session will continue the work", "Writes a handoff document to your temp folder"),
         "bro": ("The last reply made no sense", "Restates it in plain words"),
         "backlog": ("You want to save or triage follow-ups", "Manages a Markdown task list"),
+        "backlog-runner": ("`[auto]` backlog items are ready to run", "Does each in its own subagent and branch, without merging"),
     },
     "Annotate and visualize": {
         "plannotator": ("A Plannotator task not covered below", "Reference for the tool"),
