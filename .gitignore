@@ -8,3 +8,4 @@ skills/.trash/
 skill-cheat-sheet.html*
 *.log
 .slurm_watch/
+.venv/
