@@ -1,5 +1,5 @@
 ---
-name: harness-audit
+name: repo-readiness
 description: Score a code repo's readiness for autonomous coding agents (docs, rules, lint, hooks, tests, CI, repo skills). Read-only unless you ask for fixes.
 disable-model-invocation: true
 ---

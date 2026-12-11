@@ -162,7 +162,7 @@ Verify: run the linter against a known-bad file, capture output, confirm the new
 Use when: artifact #4 is ❌ Missing.
 
 ```
-Set up a pre-commit gate appropriate for this stack. Read `references/stack-{{STACK}}.md` from the harness-audit skill for the specific tooling pattern.
+Set up a pre-commit gate appropriate for this stack. Read `references/stack-{{STACK}}.md` from the repo-readiness skill for the specific tooling pattern.
 
 Universal requirements:
 - Format/lint runs on staged files only (not the whole repo — too slow)
