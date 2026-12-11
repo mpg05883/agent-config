@@ -259,3 +259,79 @@ test('the /queue reply says when the message will go out', async (
     'Queued as #1. It goes out when the current turn ends.',
   )
 })
+
+/** The `$.session.start` input every start test uses. */
+const START = { cwd: '/', surface: 'desktop', isInteractive: true } as const
+
+// The mod's tsconfig has no DOM or Node types; the runtime still has timers.
+declare function setTimeout(fn: () => void, ms: number): unknown
+
+test('the pane opens once per session, not on every reload', async ($, on) => {
+  let opens = 0
+  on('command.register', () => ({ value: { command: 'queue' } }))
+  on('ui.open', () => {
+    opens++
+    return { value: { isPlaced: true } }
+  })
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+
+  // A reload runs `session.start` again; the session state stays.
+  await $.session.start(START)
+  await $.session.start(START)
+  await new Promise(resolve => setTimeout(resolve, 0))
+  expect(opens).toBe(1)
+})
+
+test('the id counter survives a reload, so same-millisecond ids differ', async (
+  $,
+  on,
+) => {
+  on('clock.now', () => ({ value: 7 }))
+  // A reload resets the module, not the session state: the counter stands.
+  // The counter already stands at 41, as in a session that has run a while.
+  // A stand-in holds it; every other key goes to the real session state.
+  let seq = { value: 41, version: 1 }
+  on('state.get', (_, e, next) =>
+    e.key === 'seq' ? { value: seq } : next(e),
+  )
+  on('state.set', (_, e, next) => {
+    if (e.key !== 'seq') {
+      return next(e)
+    }
+    seq = { value: e.value as number, version: seq.version + 1 }
+    return { value: { isSet: true, version: seq.version } }
+  })
+
+  await $.command.run({
+    command: 'queue',
+    args: 'after reload',
+    origin: { kind: 'composer' },
+    presentation: { isFullscreen: false, columns: 80 },
+  })
+
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  expect(await ui.find({ key: '7-41:top' })).toBeDefined()
+  await ui.unmount()
+})
+
+test('a reload mid-turn does not leave the agent marked busy', async (
+  $,
+  on,
+) => {
+  let now = 0
+  on('clock.now', () => ({ value: ++now }))
+  on('command.register', () => ({ value: { command: 'queue' } }))
+  on('ui.open', () => ({ value: { isPlaced: true } }))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('turn.start', () => ({ turnId: 't1' }))
+
+  // A turn is running when the mod reloads, and its end is never heard.
+  await $.turn.start({ text: 'work', turnId: 't1' })
+  await $.session.start(START)
+
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  await ui.input({ key: 'new', text: 'next' })
+  expect(await ui.find({ type: 'Text', text: /Agent is idle/ })).toBeDefined()
+  expect(await ui.find({ key: 'send-now' })).toBeDefined()
+  await ui.unmount()
+})

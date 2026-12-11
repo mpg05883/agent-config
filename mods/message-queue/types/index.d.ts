@@ -6,6 +6,8 @@ declare module 'claude-code' {
       items: Shaped<QueueItem[]>
       isPaused: boolean
       isBusy: boolean
+      isPaneOpened: boolean
+      seq: number
     }
   }
 }
