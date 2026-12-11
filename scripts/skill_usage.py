@@ -59,7 +59,8 @@ def codex_usage(names, sessions_dir, since):
     # Installed copies only: URLs and plugin caches must not credit a local
     # skill.
     opened = re.compile(
-        r"\.(?:agents|codex|claude)[\\/]+(?:non-(?:coding|claude)-)?skills[\\/]+"
+        r"\.(?:agents|codex|claude)[\\/]+"
+        r"(?:skills-extra[\\/]+non-claude|web[\\/]+skills|(?:non-(?:coding|claude)-)?skills)[\\/]+"
         r"([\w.-]+)[\\/]+SKILL\.md"
     )
     invoked = re.compile(r"\s*<skill>\s*<name>([\w.-]+)</name>")
