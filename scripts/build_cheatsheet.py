@@ -149,9 +149,12 @@ def description(front):
 
 
 def category(front):
-    """Read `category:` (plain or quoted); empty if the skill has none."""
-    match = re.search(r"^category:[ \t]*(.+?)[ \t]*$", front, re.M)
-    return match[1].strip("\"'") if match else ""
+    """Read `category:` (plain or quoted, trailing ` # comment` ignored);
+    empty if the skill has none."""
+    match = re.search(r"^category:(.*)$", front, re.M)
+    if not match:
+        return ""
+    return re.sub(r"\s+#.*$", "", match[1]).strip().strip("\"'").strip()
 
 
 def render_row(name, front, content, when, what):
@@ -179,7 +182,8 @@ def build(skills_dir):
     for name, (front, _) in skills.items():
         if name in known:
             continue
-        target = groups.setdefault(category(front), {}) if category(front) else uncategorized
+        title = category(front)
+        target = groups.setdefault(title, {}) if title and title != "Uncategorized" else uncategorized
         target[name] = ("Not summarized yet", description(front))
     groups["Uncategorized"] = uncategorized
 
@@ -193,7 +197,7 @@ def build(skills_dir):
             rows.append(row)
             locked_count += locked
         if rows:
-            header = f'<tr class="group"><th colspan="4">{title}</th></tr>'
+            header = f'<tr class="group"><th colspan="4">{html.escape(title)}</th></tr>'
             bodies.append("\n".join(["<tbody>", header, *rows, "</tbody>"]))
 
     page = PAGE

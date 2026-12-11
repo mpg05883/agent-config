@@ -62,6 +62,27 @@ class BuildCheatsheetTest(unittest.TestCase):
         page = self.build()
         self.assertLess(page.index("Typo Heading</th>"), page.index("Uncategorized</th>"))
 
+    def test_category_uncategorized_keeps_the_skill_visible(self):
+        self.add("odd", "---\nname: odd\ncategory: Uncategorized\n---\nx\n")
+        page = self.build()
+        self.assertIn("/odd", page)
+        self.assertIn("Uncategorized</th>", page)
+
+    def test_blank_commented_or_indented_category_is_handled(self):
+        self.add("blank", "---\nname: blank\ncategory:   \n---\nx\n")
+        self.add("commented", "---\nname: commented\ncategory: Build # note\n---\nx\n")
+        self.add("nested", "---\nname: nested\nmetadata:\n  category: Finish\n---\nx\n")
+        page = self.build()
+        self.assertIn('<th colspan="4">Build</th>', page)  # comment stripped
+        self.assertNotIn('<th colspan="4">Finish</th>', page)  # indented key ignored
+        self.assertNotIn('<th colspan="4"> </th>', page)  # blank is not a heading
+        self.assertIn("Uncategorized</th>", page)  # blank + nested fall here
+
+    def test_category_heading_is_html_escaped(self):
+        self.add("odd", "---\nname: odd\ncategory: Build & <b>Test\n---\nx\n")
+        page = self.build()
+        self.assertIn("Build &amp; &lt;b&gt;Test</th>", page)
+
     def test_summaries_entry_wins_over_category_field(self):
         self.add("bro", "---\nname: bro\ncategory: Build\n---\nx\n")
         page = self.build()
