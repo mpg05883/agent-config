@@ -14,11 +14,13 @@ Global defaults for all repos. A repo's own AGENTS.md or `docs/agents/code-style
 
 <!-- modules, functions, classes, constants, files -->
 
+- Use descriptive, spelled-out names. Abbreviate only when it is a standard convention of the library or tool, e.g. `df` for a pandas DataFrame or `conf` for a Hydra config directory.
+
 ## Structure
 
 <!-- module layout, function size, imports, typing -->
 
-- Prefer `pathlib.Path` methods over `os` / `os.path`. Keep `os` only where pathlib has no equivalent (e.g. `os.name`). All machines run Python 3.12+. Example: `scripts/link_skills.py`.
+- Prefer `pathlib.Path` methods over `os` / `os.path`. Keep `os` only where pathlib has no equivalent (e.g. `os.name`). Follow `requires-python` in each repo's `pyproject.toml`. Example: `scripts/link_skills.py`.
 
 ## Comments and docstrings
 
