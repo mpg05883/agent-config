@@ -5,7 +5,8 @@ __pycache__/
 *.pyc
 skills/synced/
 skills/.trash/
-skill-cheat-sheet.html*
+/skill-cheat-sheet.html
+misc/*.tmp
 *.log
 .slurm_watch/
 .venv/
