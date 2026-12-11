@@ -8,7 +8,6 @@ Flag: `[auto]` = a subagent can finish this unattended (concrete spec, one or tw
 
 ## High
 
-- [ ] `[infra]` **Respond to repo audit feedback on running tests** — The repo audits (from chats in the mtbench-resubmission project) flagged that tests are not run after every change and commit. Decide what to enforce (for example a hook or a pre-commit step) and act on it.
 - [ ] `[infra]` **Respond to rebuild audit feedback on hooks** — The rebuild audit (from chats in the mtbench-resubmission project) flagged that the hooks do not check for incorrect code. Decide which checks to add to `hooks/` and act on it.
 
 ## Medium
@@ -18,6 +17,8 @@ Flag: `[auto]` = a subagent can finish this unattended (concrete spec, one or tw
 - [ ] `[docs]` **Watch whether the new test-scope rule stops full-suite runs on small changes** — `docs/testing.md` "What to test" now says to run scoped tests unless shared code changed. Log each time an agent still runs the full suite (about 100 s in mtbench) for a contained change with `/mistake` (rows go to `notes/agent-mistakes.md`). Three such cases means the rule or `skills/verification-before-completion/SKILL.md` ("Execute the full command fresh") needs a change.
 
 ## Low
+
+- [ ] `[infra]` **Add `slow` markers and a fast `pytest -m "not slow"` tier to mtbench-resubmission** — The Repository readiness audit said the full suite (1,017 tests, about 112 s) is too slow to run in the edit loop and suggested `slow` markers so feedback drops to seconds. mtbench has no `slow` marker today: none in `pyproject.toml` and no test uses `mark.slow`. Register the marker, tag the slow tests, and document `uv run pytest -m "not slow"` in the repo. Replaces the old "Respond to repo audit feedback on running tests" item, whose claim that the audits flagged tests not being run is not in either chat.
 
 - [ ] `[infra]` **Add `.python-version` to ggl-project and mtbench-resubmission** — Neither repo has one (fwp4tsf does not either), so agents fall back to the `requires-python` range (`>=3.11,<3.14` in all three). Add a `.python-version` file pinning the Python version each repo is developed and tested on (check CI and `uv.lock` for the version in use), so `uv` and agents pick the same interpreter. `docs/code-style.md` now says to follow `.python-version` if present, otherwise `requires-python`.
 
