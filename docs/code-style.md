@@ -8,7 +8,8 @@ Global defaults for all repos. A repo's own AGENTS.md or `docs/agents/code-style
 
 ## Structure
 
-- Prefer `pathlib.Path` methods over `os` / `os.path`. Keep `os` only where pathlib has no equivalent (e.g. `os.name`). Follow `requires-python` in each repo's `pyproject.toml`. Example: `scripts/link_skills.py`.
+- Prefer `pathlib.Path` methods over `os` / `os.path`. Keep `os` only where pathlib has no equivalent (e.g. `os.name`). Example: `scripts/link_skills.py`.
+- Target the Python version in the repo's `.python-version` if it exists, otherwise the range in `requires-python` in `pyproject.toml`. Don't use syntax or features newer than that version.
 
 ## Comments and docstrings
 
