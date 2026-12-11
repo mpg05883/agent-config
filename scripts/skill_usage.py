@@ -153,7 +153,7 @@ def is_user_only(path):
     )
 
 
-def suggest(name, result, user_only, window_uses, days):
+def suggest(result, user_only, window_uses, days):
     """Return a (action, reason) suggestion for a skill, or None."""
     if result == "REMOVE?":
         return "DELETE", "unused and nothing points to it"
@@ -193,7 +193,7 @@ def main():
         )
         recent_claude = count if last >= since else 0
         advice = suggest(
-            name, result, is_user_only(path), recent_claude + codex[name], days
+            result, is_user_only(path), recent_claude + codex[name], days
         )
         if advice:
             suggestions.append((name, *advice))
