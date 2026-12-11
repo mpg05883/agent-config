@@ -12,7 +12,9 @@ agent finishes a turn, it sends the top queued message as your own words.
   Subagent turns don't trigger a send. **Send next now** (shown while the
   agent is idle) starts the chain by hand.
 - **Pause:** **Pause/Resume** in the pane. An interrupted or failed turn
-  pauses the queue automatically instead of sending.
+  pauses the queue automatically instead of sending. Pressing **Resume**
+  while the agent is idle also sends item #1 at once. While the agent is
+  busy, Resume only clears the pause and #1 goes out when the turn ends.
 - **Band:** a row above the prompt shows `Queue: N waiting` and an
   **Open queue** button.
 
