@@ -53,8 +53,9 @@ for rules in .gemini/GEMINI.md .claude/CLAUDE.md .codex/AGENTS.md .grok/AGENTS.m
   fi
 done
 
-# Skill folders are linked by link_skills.py: junctions on Windows, symlinks elsewhere,
-# and anything already at the destination (except a dangling link) is left alone.
+# Skill folders are linked by link_skills.py: symlinks everywhere (a junction on Windows
+# without Developer Mode). It upgrades a junction to the same skill to a symlink and
+# leaves anything else already at the destination (except a dangling link) alone.
 if ! PYTHON="$(command -v python3 || command -v python)"; then
   echo "  [error] Python is required to link skills" >&2
   exit 1
