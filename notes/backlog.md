@@ -18,12 +18,7 @@ Flag: `[auto]` = a subagent can finish this unattended (concrete spec, one or tw
 - [ ] `[docs]` **Audit AGENTS.md** — Review the global `AGENTS.md` for rules that are stale, duplicated elsewhere, or no longer earn their context cost, and trim what doesn't.
 - [ ] `[docs]` **Decide whether to add ML research domain context to AGENTS.md** — Decide if the global `AGENTS.md` should say that all your work revolves around ML research. If yes, add a 1-sentence `## Domain context`. (blocked by: Audit AGENTS.md)
 - [ ] `[mods]` **message-queue: send #1 when Resume is pressed while idle** — Resume only clears the pause flag, so nothing sends until a turn ends or Send next now is pressed (`mods/message-queue/hooks/register.tsx`).
-- [ ] `[skills]` **Try the `backlog-runner` skill on real `[auto]` items** — Run `/backlog-runner` once on the five `[auto]` items, then fix whatever breaks in `skills/backlog-runner/SKILL.md`. Decide afterward whether to schedule it weekly.
-- [ ] `[docs]` `[auto]` **Add "prefer pathlib" rule to code-style doc** — In `docs/code-style.md`, prefer `pathlib.Path` methods over `os` / `os.path`. Keep `os` only where pathlib has no equivalent (e.g. `os.name`). All machines run Python 3.12+. Example: `scripts/link_skills.py`.
-- [ ] `[docs]` `[auto]` **Add "header comment on shell scripts" rule to code-style doc** — In `docs/code-style.md`, require a comment block under the shebang of every bash script: one-line purpose, usage and flags, env overrides. Example: `setup.sh`, `scripts/sync.sh`.
+- [ ] `[skills]` **Decide whether to schedule `backlog-runner` weekly** — The first manual run worked on five `[auto]` items (2 branches, tests passed). Use it by hand a few more times as new `[auto]` items appear, then decide. An unattended run piles up unreviewed branches.
 
 ## Low
 
-- [ ] `[mods]` `[auto]` **message-queue: stop reopening the pane on every reload** — `session.start` calls `openPane($)`, so the pane pops up after each mod edit and in every session. Open it once per session via a `$.state` flag.
-- [ ] `[mods]` `[auto]` **message-queue: keep the id counter across reloads** — `seq` is a module variable reset by hot reload, so ids `<clock>-<seq>` could clash in the same millisecond. Store it in `$.state`.
-- [ ] `[mods]` `[auto]` **message-queue: reset `isBusy` at `session.start`** — A reload mid-turn can miss the turn end, leaving "Agent is working" and Send next now hidden until the next turn ends.
