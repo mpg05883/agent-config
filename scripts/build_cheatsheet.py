@@ -59,7 +59,7 @@ SUMMARIES = {
         "bro": ("The last reply made no sense", "Restates it in plain words"),
         "backlog": ("You want to save or triage follow-ups", "Manages a Markdown task list"),
     },
-    "Plannotator and visuals": {
+    "Annotate and visualize": {
         "plannotator": ("A Plannotator task not covered below", "Reference for the tool"),
         "plannotator-annotate": ("Marking up a file, folder or URL", "Opens the annotation UI"),
         "plannotator-last": ("Marking up the last reply", "Annotates it, then revises"),
