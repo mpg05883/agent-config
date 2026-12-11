@@ -310,3 +310,25 @@ test('the id counter survives a reload, so same-millisecond ids differ', async (
   expect(await ui.find({ key: '7-41:top' })).toBeDefined()
   await ui.unmount()
 })
+
+test('a reload mid-turn does not leave the agent marked busy', async (
+  $,
+  on,
+) => {
+  let now = 0
+  on('clock.now', () => ({ value: ++now }))
+  on('command.register', () => ({ value: { command: 'queue' } }))
+  on('ui.open', () => ({ value: { isPlaced: true } }))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('turn.start', () => ({ turnId: 't1' }))
+
+  // A turn is running when the mod reloads, and its end is never heard.
+  await $.turn.start({ text: 'work', turnId: 't1' })
+  await $.session.start(START)
+
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  await ui.input({ key: 'new', text: 'next' })
+  expect(await ui.find({ type: 'Text', text: /Agent is idle/ })).toBeDefined()
+  expect(await ui.find({ key: 'send-now' })).toBeDefined()
+  await ui.unmount()
+})

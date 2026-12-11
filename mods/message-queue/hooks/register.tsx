@@ -145,6 +145,9 @@ export const register: Register = on => {
       description:
         'Queue a message: /queue <message>. Bare /queue opens the pane.',
     })
+    // A reload mid-turn can miss the turn end; start from idle. The next
+    // turn.start sets it again if a turn really is running.
+    await update($, isBusy, () => false)
     let isFirst = false
     await update($, isPaneOpened, opened => {
       isFirst = !opened
