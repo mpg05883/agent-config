@@ -18,7 +18,6 @@ Flag: `[auto]` = a subagent can finish this unattended (concrete spec, one or tw
 - [ ] `[docs]` **Audit AGENTS.md** — Review the global `AGENTS.md` for rules that are stale, duplicated elsewhere, or no longer earn their context cost, and trim what doesn't.
 - [ ] `[docs]` **Decide whether to add ML research domain context to AGENTS.md** — Decide if the global `AGENTS.md` should say that all your work revolves around ML research. If yes, add a 1-sentence `## Domain context`. (blocked by: Audit AGENTS.md)
 - [ ] `[mods]` **message-queue: send #1 when Resume is pressed while idle** — Resume only clears the pause flag, so nothing sends until a turn ends or Send next now is pressed (`mods/message-queue/hooks/register.tsx`).
-- [ ] `[skills]` **Decide whether to schedule `backlog-runner` weekly** — The first manual run worked on five `[auto]` items (2 branches, tests passed). Use it by hand a few more times as new `[auto]` items appear, then decide. An unattended run piles up unreviewed branches.
 
 - [ ] `[docs]` **Watch whether the new test-scope rule stops full-suite runs on small changes** — `docs/testing.md` "What to test" now says to run scoped tests unless shared code changed. Log each time an agent still runs the full suite (about 100 s in mtbench) for a contained change with `/mistake` (rows go to `notes/agent-mistakes.md`). Three such cases means the rule or `skills/verification-before-completion/SKILL.md` ("Execute the full command fresh") needs a change.
 
