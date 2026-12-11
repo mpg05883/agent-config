@@ -3,8 +3,10 @@
 
 Run by a Claude Code SessionStart hook that setup.sh registers. Takes optional
 `SKILLS_DIR OUTPUT` arguments. Prints nothing, because SessionStart output
-enters the context. A skill missing from SUMMARIES is listed under
-"Uncategorized" with its own description.
+enters the context. A skill missing from SUMMARIES is listed under the
+heading named by its `category:` front matter field, or under "Uncategorized"
+if it has none, with its own description. A SUMMARIES entry wins over
+`category:`.
 """
 
 import html
@@ -64,6 +66,9 @@ SUMMARIES = {
         "plannotator-review": ("Reviewing local changes or a PR yourself", "Opens the code review UI"),
         "plannotator-inbox": ("You want to answer agent questions later", "Opens the inbox"),
         "diagram": ("You need an editable diagram", "Renders .diagram.json to SVG"),
+        "archify": ("You want an architecture or flow diagram", "Creates validated, explorable diagrams"),
+        "archify-pr": ("You want a branch, diff or PR explained visually", "Draws the change as diagrams"),
+        "answer-me-with-html": ("A visual page would beat plain text", "Builds a one-page HTML explainer"),
     },
     "Improve your agent setup": {
         "retro": ("A session just ended", "Runs a retrospective"),
@@ -72,6 +77,7 @@ SUMMARIES = {
         "writing-for-agents": ("Editing a skill or instruction file", "Guides the writing"),
         "find-skills": ("You want a new capability", "Searches for and installs skills"),
         "roundtable": ("You want several models' opinions", "Runs a 2-round debate across CLIs"),
+        "repo-readiness": ("You want to know if a repo is ready for agents", "Scores docs, rules, lint, hooks, tests and CI"),
     },
 }
 
@@ -142,6 +148,12 @@ def description(front):
     return value
 
 
+def category(front):
+    """Read `category:` (plain or quoted); empty if the skill has none."""
+    match = re.search(r"^category:[ \t]*(.+?)[ \t]*$", front, re.M)
+    return match[1].strip("\"'") if match else ""
+
+
 def render_row(name, front, content, when, what):
     locked = re.search(r"^disable-model-invocation:[ \t]*true\b", front, re.M)
     who = '<span class="who you">You only</span>' if locked else '<span class="who">You or agent</span>'
@@ -162,12 +174,14 @@ def build(skills_dir):
             skills[folder.name] = split_skill(path.read_text(encoding="utf-8-sig", errors="replace"))
 
     known = {name for group in SUMMARIES.values() for name in group}
-    groups = dict(SUMMARIES)
-    groups["Uncategorized"] = {
-        name: ("Not summarized yet", description(front))
-        for name, (front, _) in skills.items()
-        if name not in known
-    }
+    groups = {title: dict(entries) for title, entries in SUMMARIES.items()}
+    uncategorized = {}
+    for name, (front, _) in skills.items():
+        if name in known:
+            continue
+        target = groups.setdefault(category(front), {}) if category(front) else uncategorized
+        target[name] = ("Not summarized yet", description(front))
+    groups["Uncategorized"] = uncategorized
 
     bodies, locked_count = [], 0
     for title, entries in groups.items():

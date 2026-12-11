@@ -46,6 +46,28 @@ class BuildCheatsheetTest(unittest.TestCase):
         self.assertIn("<td>First line second line.</td>", page)
         self.assertIn("2 skills: 0 only you can invoke, 2 that agents", page)
 
+    def test_category_field_files_a_new_skill_under_that_heading(self):
+        self.add("sorted-in", '---\nname: sorted-in\ndescription: "Does a thing."\ncategory: Build\n---\nx\n')
+        self.add("quoted", '---\nname: quoted\ndescription: "Other."\ncategory: "Finish"\n---\nx\n')
+        page = self.build()
+        self.assertIn('<th colspan="4">Build</th>', page)
+        self.assertIn('<th colspan="4">Finish</th>', page)
+        self.assertNotIn("Uncategorized", page)
+        self.assertLess(page.index("Build</th>"), page.index("/sorted-in"))
+        self.assertIn("<td>Does a thing.</td>", page)
+
+    def test_unknown_category_gets_its_own_heading_before_uncategorized(self):
+        self.add("odd", "---\nname: odd\ncategory: Typo Heading\n---\nx\n")
+        self.add("plain", "---\nname: plain\n---\nx\n")
+        page = self.build()
+        self.assertLess(page.index("Typo Heading</th>"), page.index("Uncategorized</th>"))
+
+    def test_summaries_entry_wins_over_category_field(self):
+        self.add("bro", "---\nname: bro\ncategory: Build\n---\nx\n")
+        page = self.build()
+        self.assertIn("The last reply made no sense", page)
+        self.assertNotIn('<th colspan="4">Build</th>', page)
+
     def test_rebuild_picks_up_added_skill_and_skips_folder_without_skill_file(self):
         (self.skills / "synced").mkdir()
         self.add("first", "no front matter\n")
