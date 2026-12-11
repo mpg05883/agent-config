@@ -16,7 +16,7 @@ import sys
 from pathlib import Path
 
 COMMIT_RE = re.compile(r"\bgit\s+(?:-\S+\s+(?:\S+\s+)?)*commit\b")
-FORMAT_DIRS = ("src", "tests", "cli", "experiments")
+FORMAT_DIRS = ("src", "scripts", "tests", "cli", "experiments")
 
 
 def ruff_prefix(cwd: Path) -> list[str] | None:
