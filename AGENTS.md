@@ -56,9 +56,9 @@ For non-trivial changes (any new logic, refactor, data/training/evaluation code,
 
 ## Parallel subagents
 
-Default to parallel execution whenever a task has 2+ independent non-mechanical workstreams (codebase research, disjoint plan/module implementations, independent checks, or review axes). For purely mechanical batch checks or transforms (grep, formatting, key/schema validation), run one script instead.
+Use parallel subagents when a task splits into independent pieces you can name up front (separate research paths, disjoint modules with clean interfaces, independent review axes) and each piece is big enough to repay a fresh agent's start-up reading. Work directly when pieces are small, share most of their context, or need each other's results. For purely mechanical batch checks or transforms (grep, formatting, key/schema validation), run one script instead.
 
-- **Batch fan-out (5+ items):** Use `run_workflow` `parallel()` when available (else parallel subagents) instead of processing items sequentially in one context.
+- **Batch work:** For many independent, non-trivial items, use `run_workflow` `parallel()` when available (else parallel subagents). Item count alone is not a reason to fan out.
 - **Disjoint writes only:** Parallelize writers only on non-overlapping files or isolated worktrees (`using-git-worktrees`).
 - **Lean handoffs:** Give each worker only the task brief, target files, and interface contracts it needs — not full chat history.
 

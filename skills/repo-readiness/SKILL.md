@@ -145,7 +145,7 @@ For Symphony modes, additionally return:
 - Minimum blockers before unattended orchestration, including missing live tracker preflight when a tracker integration is in scope.
 - One recommended smoke-ticket eval shape for this repo.
 
-Keep the baseline report under about 1500 words. For Symphony modes, keep the combined report under about 2200 words unless the user asks for depth. Do not pad.
+Keep the report scannable: cover every gap found, skip sections with nothing to report, and go deeper only when the user asks for depth.
 
 ### Phase 4 — Mode-specific follow-up
 

@@ -140,4 +140,4 @@ Ready / Close / Not ready.
 ## Minimum blockers before unattended orchestration
 The smallest set of fixes needed before a scheduler can run agents unattended.
 
-Keep baseline reports under ~1500 words. Keep Symphony reports under ~2200 words unless depth is requested. Be ruthless — gaps not present, but no padding.
+Keep the report scannable: cover every gap found, skip sections with nothing to report, and go deeper only when depth is requested.

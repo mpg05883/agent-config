@@ -25,4 +25,4 @@ Bugs often manifest deep in the call stack (file created in wrong location, inva
 
 When you can't trace manually, add temporary instrumentation right *before* the failing operation (e.g., `traceback.print_stack()` in Python or `console.error(new Error().stack)` in JS/TS) and include inputs, cwd, and relevant env/config state.
 
-**NEVER fix just where the error appears.** Trace back to find the original trigger.
+Fix at the original trigger, not where the error appears: trace back to find it.
