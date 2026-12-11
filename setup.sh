@@ -1,4 +1,14 @@
 #!/usr/bin/env bash
+# Set up global agent config from ~/.agents on this machine.
+#
+# Usage: bash setup.sh [--links-only] [--install-cron]
+#   --links-only    Only link AGENTS.md and skills, skip CLI installs.
+#   --install-cron  Also add the hourly auto-sync job to crontab.
+#
+# Links AGENTS.md into the Gemini, Claude, Codex and Grok config folders, and
+# links skills per agent (skills/ -> Claude, skills-extra/non-claude -> the
+# non-Claude agents, skills-extra/gemini -> Antigravity only). Then installs
+# any missing agent CLIs. Safe to re-run.
 set -euo pipefail
 
 AGENTS_DIR="${HOME}/.agents"

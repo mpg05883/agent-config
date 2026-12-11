@@ -1,4 +1,11 @@
 #!/usr/bin/env bash
+# Pull the latest origin/main into ~/.agents and relink skills. Run hourly by
+# the cron job that `setup.sh --install-cron` adds.
+#
+# Skips quietly when already up to date. Skips with an error when tracked files
+# have local changes, and never merges: the pull is fast-forward only. Set
+# AGENTS_SYNC_SKIP_LINKS=1 to skip the `setup.sh --links-only` run after a pull.
+# Overrides: AGENTS_DIR (default ~/.agents), AGENTS_SYNC_BRANCH (default main).
 set -euo pipefail
 
 AGENTS_DIR="${AGENTS_DIR:-${HOME}/.agents}"
