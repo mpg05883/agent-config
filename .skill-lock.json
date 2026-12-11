@@ -1,6 +1,36 @@
 {
   "dismissed": {},
   "skills": {
+    "answer-me-with-html": {
+      "commit": "735ae1ae60beef1b8d148855d6c655fe75752293",
+      "installedAt": "2026-12-11T03:17:09.421Z",
+      "skillFolderHash": "6a814a42219f2f0a887e60686fef4c8a4f924f1a",
+      "skillPath": "skills/answer-me-with-html/SKILL.md",
+      "source": "QingYunA/answer-me-with-html",
+      "sourceType": "github",
+      "sourceUrl": "https://github.com/QingYunA/answer-me-with-html.git",
+      "updatedAt": "2026-12-11T03:17:09.421Z"
+    },
+    "archify": {
+      "installedAt": "2026-12-11T03:16:37.019Z",
+      "skillFolderHash": "",
+      "source": "archify.si",
+      "sourceBaseUrl": "https://archify.si",
+      "sourceType": "well-known",
+      "sourceUrl": "https://archify.si/.well-known/agent-skills/archify.4a17373c724aec1ee821e07f3516941d7c378639f82d75253091805aee0e1877.zip",
+      "updatedAt": "2026-12-11T03:16:37.019Z",
+      "wellKnownDigest": "sha256:4a17373c724aec1ee821e07f3516941d7c378639f82d75253091805aee0e1877"
+    },
+    "archify-pr": {
+      "installedAt": "2026-12-11T03:16:37.033Z",
+      "skillFolderHash": "",
+      "source": "archify.si",
+      "sourceBaseUrl": "https://archify.si",
+      "sourceType": "well-known",
+      "sourceUrl": "https://archify.si/.well-known/agent-skills/archify-pr.d0e4ef9eabb6d74a5fca4bb50182e5acbc61019b2c5636cd930bf53b127f5422.zip",
+      "updatedAt": "2026-12-11T03:16:37.033Z",
+      "wellKnownDigest": "sha256:d0e4ef9eabb6d74a5fca4bb50182e5acbc61019b2c5636cd930bf53b127f5422"
+    },
     "claude-md-improver": {
       "commit": "0222014ee4c005916dd3662a736fa3d0409b89ab",
       "installedAt": "2026-12-05T06:55:29.309Z",
