@@ -71,3 +71,7 @@ For non-trivial changes (any new logic, refactor, data/training/evaluation code,
 Run independent work in parallel when the pieces are independent and large enough to repay a fresh agent's start-up reading: subagents, `parallel()` in `run_workflow` (agy) or `Workflow` (Claude Code), and review axes. This rule is the standing opt-in to start workflows and subagents for it, without asking first. Work sequentially only when pieces depend on each other's results. For purely mechanical batch checks (grep, formatting, key/schema validation), run one script instead.
 
 - **Disjoint writes only:** Parallelize writers only on non-overlapping files or isolated worktrees (`using-git-worktrees`).
+
+## Side chats
+
+When this session is a side chat forked from another session (the session start says so and names the original session's id), message that original session with `SendMessage` after anything noticeably big or non-trivial: a commit or push, an edit to a skill, hook, config or instruction file, a PR, a deletion, or a decision that changes what the original session assumes. Send one short message: what changed, the files or commit hash, and what it must do next. Skip it for read-only answers and small edits. This rule is the standing opt-in for those messages.
