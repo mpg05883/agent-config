@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Set up global agent config from ~/.agents on this machine.
 #
-# Usage: bash setup.sh [--links-only] [--install-cron]
+# Usage: bash cli/setup.sh [--links-only] [--install-cron]
 #   --links-only    Only link AGENTS.md and skills, skip CLI installs.
 #   --install-cron  Also add the hourly auto-sync job to crontab.
 #
@@ -20,21 +20,21 @@ for arg in "$@"; do
     --links-only) LINKS_ONLY=true ;;
     --install-cron) INSTALL_CRON=true ;;
     *)
-      echo "Usage: bash setup.sh [--links-only] [--install-cron]" >&2
+      echo "Usage: bash cli/setup.sh [--links-only] [--install-cron]" >&2
       exit 1
       ;;
   esac
 done
 
 install_sync_cron() {
-  local sync_script="${AGENTS_DIR}/scripts/sync.sh"
+  local sync_script="${AGENTS_DIR}/cli/sync.sh"
   local log_file="${AGENTS_DIR}/.sync.log"
   local cron_line="0 * * * * bash \"${sync_script}\" >> \"${log_file}\" 2>&1"
   local existing
   existing="$(crontab -l 2>/dev/null || true)"
   {
     if [[ -n "${existing}" ]]; then
-      printf '%s\n' "${existing}" | grep -Ev 'scripts/sync\.sh|git -C ~/\.agents pull' || true
+      printf '%s\n' "${existing}" | grep -Ev '(scripts|cli)/sync\.sh|git -C ~/\.agents pull' || true
     fi
     printf '%s\n' "${cron_line}"
   } | crontab -

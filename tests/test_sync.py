@@ -1,4 +1,4 @@
-"""Tests for scripts/sync.sh and setup.sh --install-cron."""
+"""Tests for cli/sync.sh and cli/setup.sh --install-cron."""
 
 from __future__ import annotations
 
@@ -10,8 +10,8 @@ from pathlib import Path
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-SYNC_SCRIPT = REPO_ROOT / "scripts" / "sync.sh"
-SETUP_SCRIPT = REPO_ROOT / "setup.sh"
+SYNC_SCRIPT = REPO_ROOT / "cli" / "sync.sh"
+SETUP_SCRIPT = REPO_ROOT / "cli" / "setup.sh"
 
 
 def _find_working_bash() -> str | None:
@@ -168,7 +168,8 @@ def test_install_cron_idempotent_and_replaces_legacy(tmp_path: Path) -> None:
     cron_store = tmp_path / "crontab.txt"
     cron_store.write_text(
         "*/15 * * * * python3 ~/.agents/scripts/slurm_watch.py poll\n"
-        "0 9 * * * git -C ~/.agents pull --ff-only >> ~/.agents-pull.log 2>&1\n",
+        "0 9 * * * git -C ~/.agents pull --ff-only >> ~/.agents-pull.log 2>&1\n"
+        "0 * * * * bash ~/.agents/scripts/sync.sh >> ~/.agents/.sync.log 2>&1\n",
         encoding="utf-8",
     )
 
@@ -199,6 +200,7 @@ def test_install_cron_idempotent_and_replaces_legacy(tmp_path: Path) -> None:
     lines = [ln for ln in cron_store.read_text(encoding="utf-8").splitlines() if ln.strip()]
     assert any("slurm_watch.py" in ln for ln in lines)
     assert not any("git -C ~/.agents pull" in ln for ln in lines)
-    sync_lines = [ln for ln in lines if "scripts/sync.sh" in ln]
+    assert not any("scripts/sync.sh" in ln for ln in lines)  # pre-move entry replaced
+    sync_lines = [ln for ln in lines if "cli/sync.sh" in ln]
     assert len(sync_lines) == 1
     assert sync_lines[0].startswith("0 * * * * ")
