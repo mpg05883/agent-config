@@ -14,7 +14,7 @@ Global defaults for all repos. A repo's own AGENTS.md or `docs/agents/code-style
 
 <!-- modules, functions, classes, constants, files -->
 
-- Use descriptive, spelled-out names. Abbreviate only when it is a standard convention of the library or tool, e.g. `df` for a pandas DataFrame or `conf` for a Hydra config directory.
+- Use descriptive names, kept concise. Single letters are fine for loop and comprehension variables (`for i in ...`, `[x for x in ...]`). Abbreviate when it is a standard convention of the library or tool, e.g. `df` for a pandas DataFrame or `conf` for a Hydra config directory. Otherwise spell the name out.
 
 ## Structure
 
