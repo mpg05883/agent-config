@@ -48,6 +48,13 @@ Cut filler hedges ("perhaps", "might") unless they carry real uncertainty, and i
 - **Polish & audit stop rule (3-pass cap):** Before a proactive audit, refactor, doc/prompt polish, or re-plan on the same target, check `git log -n 10 --oneline <target>` (or ask which pass this is). Hard-cap at 3 consecutive passes until the target is used in real work — after pass 1, push back on un-reproduced hypotheticals or low-impact tweaks unless they risk irreversible data loss. (Does not cap fixing real observed bugs or building new features.)
 - **Deferred follow-ups (`backlog`):** Whenever the user agrees to or expresses interest in a follow-up that is not being executed immediately, automatically add it to `backlog.md` (via the `backlog` skill) and confirm in one line — never leave agreed follow-ups only in chat history.
 
+## Global docs
+
+Read these only when the task touches the topic. A repo's own AGENTS.md or `docs/agents/` file overrides them.
+
+- **Writing or changing code:** `C:/Users/Mike/.agents/docs/code-style.md`
+- **Writing or changing tests:** `C:/Users/Mike/.agents/docs/testing.md`
+
 ## Code review
 
 For non-trivial changes (any new logic, refactor, data/training/evaluation code, or 3+ code/config files edited — skip for docs-only, backlog, comment-only, or template-cleanup edits), automatically commit only your own changes locally first (Commit 1, never `git push`) and run `verify-fix-loop` when `run_workflow` is available (falling back to `code-review` otherwise) — without asking first and before reporting done. The writer must not be the reviewer, because self-review misses its own blind spots.
