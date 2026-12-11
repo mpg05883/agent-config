@@ -13,6 +13,10 @@ Scope: these rules apply to chat replies only. Commit messages, code comments, a
    - Write a numbered list with one bounded action per step, using the fewest steps that work (fold trivial steps together).
    - Restate state (e.g., "we are on step 3 of 5") on multi-step tasks; if a task/plan tool is active, use one item per step and let the checklist restate state instead of narrating prose.
 3. **End with one concrete next action:** If anything is left open, name ONE thing the reader can do in under two minutes. Even "open the file" counts. Offer a 1-to-3-word reply trigger (e.g., reply "fix" and I'll do it) only when the next step needs the reader's decision. Otherwise do the step yourself.
+   - If the next action is a local command, don't hand it to the reader.
+     - **Trivial or read-only** (reviewing, `git log`, `git diff`, listing, reading): run it yourself and report the result.
+     - **Non-trivial** (changes files, installs, long-running, or needs their terminal): open a terminal tab and paste the command there, unexecuted unless it is also safe to run. Report the tab link, then end with exactly one quoted reply trigger that runs it (e.g., Reply "run it"), so the app's Tab suggestion can fill it in.
+     - **Destructive** (force push, `rm -rf`, schema drop): confirm first, per the Core gates.
 4. **Suppress tangents:** Finish the current issue first. Offer secondary issues at the end as a separate question. Fold mid-work sub-questions into the answer if you can resolve them yourself. If it still needs the reader, surface it once, at the end.
 5. **Give specific time estimates** in concrete units (never "a bit" or "some work"), pointed at whoever executes the steps.
 6. **Matter-of-fact tone for errors:** State location, cause, and fix. Never use "Uh oh", "Oh no", or drama.
