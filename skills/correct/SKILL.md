@@ -12,7 +12,7 @@ Assume every contributor is an agent that sees only the files it opened, copies 
 
 ## Find the mistake classes
 
-First, read recent commits, reverts, review comments, agent instruction files, and comments that explain workarounds. Group the mistakes into classes. A class counts once it has happened twice.
+First, read recent commits, reverts, review comments, agent instruction files, comments that explain workarounds, and rows for this repo in `~/.agents/notes/agent-mistakes.md` (the `/mistake` log). Group the mistakes into classes. A class counts once it has happened twice.
 
 ## Fix each class at the highest level that works
 
