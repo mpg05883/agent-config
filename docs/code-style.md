@@ -24,6 +24,8 @@ Global defaults for all repos. A repo's own AGENTS.md or `docs/agents/code-style
 
 <!-- when to write them, format -->
 
+- Every bash script opens with a comment block under the shebang: one-line purpose, usage and flags, env overrides. Example: `cli/setup.sh`, `cli/sync.sh`.
+
 ## Avoid
 
 <!-- concrete anti-patterns you have seen agents produce -->
