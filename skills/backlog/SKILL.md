@@ -22,31 +22,29 @@ Resolve the backlog path in this order:
 
 Tags: `[data]` ... · `[model]` ... · `[eval]` ... · `[docs]` ...
 
-## Critical
+## Now
 
 - [ ] `[area]` **Short imperative title** — One-line goal or concrete context.
 
-## High
-
-- [ ] `[area]` **Important item** — One-line goal. (blocked by: short prerequisite)
-
-## Medium
+## Next
 
 - [ ] `[area]` `[auto]` **Self-contained item** — One-line goal.
 
-## Low
+## Later
 
-- [ ] `[area]` **Polish or idea** — One-line goal.
+- [ ] `[area]` **Polish or idea** — One-line goal. (blocked by: short prerequisite)
+
+## Done
+
+- [x] `[area]` **Finished item** — Outcome. (2026-12-11)
 ```
 
-There is no Done section. Finished items are deleted, and git history records them.
+### Section rules
 
-### Priority rules
-
-- **`## Critical`:** Broken, unsafe, or blocking. Fix now. Flag when it holds more than 3 items.
-- **`## High`:** Major reliability or workflow win. Fix soon.
-- **`## Medium`:** Real friction or drift. Fix when convenient. Default for new items.
-- **`## Low`:** Minor polish, nits, speculative ideas. Safe to skip.
+- **`## Now`:** Being worked on. Flag when it holds more than 3 items.
+- **`## Next`:** Do soon. Default for new items.
+- **`## Later`:** Low priority or blocked. Safe to skip.
+- **`## Done`:** Finished, kept as a record. Newest first. Use `- [x]` and end the line with the completion date.
 
 ### The `[auto]` flag
 
@@ -58,7 +56,7 @@ Add `` `[auto]` `` after the area tag only when ALL hold:
 - It needs no decision from the user (no "decide whether", no design choice).
 - It is not blocked.
 
-The user runs `/backlog-runner` to dispatch `[auto]` items to subagents (one branch per item, never a push to `main`). The coordinator deletes an item after its branch merges. When unsure, leave the flag off.
+The user runs `/backlog-runner` to dispatch `[auto]` items to subagents (one branch per item, never a push to `main`). The coordinator moves an item to `## Done` after its branch merges. When unsure, leave the flag off.
 
 ### Item rules
 
@@ -68,17 +66,17 @@ The user runs `/backlog-runner` to dispatch `[auto]` items to subagents (one bra
 
 ## Steps
 
-1. **Read first:** Open the resolved backlog file (or create it with the template above if missing). If an existing file uses `Now / Next / Later` or a flat `## Open` section, offer to migrate to `Critical / High / Medium / Low` during triage.
+1. **Read first:** Open the resolved backlog file (or create it with the template above if missing). If an existing file uses `Critical / High / Medium / Low` or a flat `## Open` section, offer to migrate to `Now / Next / Later / Done` during triage (Critical and High go to Now or Next, Medium to Next, Low to Later).
 2. **Apply the operation:**
-   - **Add:** Place in `## Medium` by default (`## Low` for speculative ideas, `## High` or `## Critical` only when warranted or requested). Add `[auto]` if it meets every condition above. Merge or sharpen an existing open item instead of duplicating it.
-   - **List / triage:** Show `## Critical` and `## High` in full first, then `## Medium` and `## Low` (filter by `[area]` or `[auto]` when asked).
-   - **Reprioritize:** Move items between priority sections.
-   - **Complete:** Delete the finished item and put its outcome in the commit message.
+   - **Add:** Place in `## Next` by default (`## Later` for speculative, low-priority or blocked ideas, `## Now` only when work starts immediately or the user asks). Add `[auto]` if it meets every condition above. Merge or sharpen an existing open item instead of duplicating it.
+   - **List / triage:** Show `## Now` and `## Next` in full first, then `## Later` (filter by `[area]` or `[auto]` when asked). Mention `## Done` only when asked.
+   - **Reprioritize:** Move items between `Now`, `Next` and `Later`.
+   - **Complete:** Move the item to the top of `## Done`, tick it `[x]`, and add the outcome and date.
    - **Remove:** Delete the requested item only; leave all other items intact.
 3. **Confirm concisely:** Reply in 1–2 lines naming what changed and linking to the backlog file.
 
 ## Parallel branches and worktrees
 
-- Do not edit `backlog.md` inside parallel worker branches or worktrees (deleting finished items causes merge conflicts).
+- Do not edit `backlog.md` inside parallel worker branches or worktrees (moving finished items to `## Done` causes merge conflicts).
 - Have each worker report its completed item outcome and any new follow-ups in its final summary.
 - Update `backlog.md` once from the coordinator on the target branch after merging worker branches.
