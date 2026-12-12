@@ -232,7 +232,7 @@ async function markEscalated() {
 \`git commit --amend --only -m "wip: partial verification fixes (escalated)"\`. Otherwise do nothing. Never push.
 Reply with the new HEAD sha only.`,
     { label: 'mark escalated commit', phase: 'Fix', effort: 'low' },
-  ).then(sha => { if (/^[0-9a-f]{40}$/.test(sha?.trim())) commit2 = sha.trim() })
+  ).then(reply => { commit2 = reply?.match(/\b[0-9a-f]{40}\b/)?.[0] || commit2 })
 }
 
 const report = (status, extra) => ({
@@ -267,7 +267,8 @@ const initial = bySeverity()
 
 // ── Stage 4: fix loop ──────────────────────────────────────────────────────
 let testsDone = false
-let agentDied = false
+let fixerDied = false
+let unchecked = false // a fix no baseline run has looked at
 for (let round = 1; round <= MAX_FIX_ROUNDS; round++) {
   const problems = blocking()
   const tests = testsDone ? [] : proposedTests()
@@ -275,10 +276,10 @@ for (let round = 1; round <= MAX_FIX_ROUNDS; round++) {
   log(`Fix round ${round}: ${problems.length} Critical/High, ${tests.length} test file(s)`)
   const fixed = await fix(round, problems, baseline.passed ? [] : baseline.failures, tests)
   if (fixed) testsDone = true
-  else agentDied = true
+  else fixerDied = true
   const next = await runBaseline(`round ${round}`)
   if (!next) {
-    agentDied = true
+    unchecked = true
     break
   }
   baseline = next
@@ -289,7 +290,7 @@ for (let round = 1; round <= MAX_FIX_ROUNDS; round++) {
 // ── Report ─────────────────────────────────────────────────────────────────
 // Worst first: open findings outrank an unfinished run.
 let status = 'PASSED'
-if (unfinished.size || (agentDied && !testsDone && proposedTests().length)) status = 'INCOMPLETE'
+if (unfinished.size || unchecked || (fixerDied && !testsDone && proposedTests().length)) status = 'INCOMPLETE'
 if (uncommitted.length) status = 'UNCOMMITTED_FIXES'
 if (!baseline.passed) status = 'BASELINE_FAILED'
 if (blocking().length) status = 'ESCALATED'
