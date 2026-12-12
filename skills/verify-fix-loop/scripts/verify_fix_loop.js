@@ -31,10 +31,14 @@ const PREFLIGHT = obj({
   selected: list(obj({ verifier: { type: 'string', enum: VERIFIERS }, reason: str })),
 })
 
+// The baseline agent also reports the git state, so the fixer is never taken at its word.
 const BASELINE = obj({
   passed: bool,
   commands: list(obj({ command: str, exit_code: { type: 'integer' }, summary: str })),
   failures: list(str),
+  head: str,
+  dirty_files: list(str),
+  commit_1_is_ancestor: bool,
 })
 
 const REVIEW = obj(
@@ -56,13 +60,7 @@ const REVIEW = obj(
   ['passed', 'summary', 'findings'],
 )
 
-const FIX = obj({
-  fixed: list(str),
-  not_fixed: list(str),
-  files_committed: list(str),
-  head: str,
-  commit_1_is_ancestor: bool,
-})
+const FIX = obj({ fixed: list(str), not_fixed: list(str), files_committed: list(str) })
 
 // ── Arguments ──────────────────────────────────────────────────────────────
 const opts = typeof args === 'string' ? JSON.parse(args) : args || {}
@@ -90,7 +88,7 @@ const pre = await agent(
 2. dirty_files: every line of \`git status --porcelain\`.
 3. base_sha: ${opts.base_ref
     ? `\`git rev-parse --verify --end-of-options "${opts.base_ref}"\` (return an empty string if it fails).`
-    : 'the merge-base of HEAD with the first of main, master, origin/main, origin/master whose merge-base differs from HEAD, else HEAD~1.'}
+    : 'the merge-base of HEAD with the first of main, master, origin/main, origin/master whose merge-base differs from HEAD, else HEAD~1, else the empty tree 4b825dc642cb6eb9a060e54bf8d69288fbee4904.'}
 4. changed_files: \`git diff --name-only <base_sha>..HEAD\`.
 5. selected: the verifiers to run on that diff, each with a one-line reason:
 - code-review: always.
@@ -123,13 +121,25 @@ const selected = VERIFIERS.filter(name => name in reasons)
 log(`${pre.changed_files.length} changed file(s). Verifiers: ${selected.join(', ') || 'none'}`)
 
 // ── Agent helpers ──────────────────────────────────────────────────────────
-const runBaseline = label => agent(
-  `${where} Run the ${label} baseline gate, following ${skillFile('verification-before-completion')}.
+let commit2 = null
+let uncommitted = []
+async function runBaseline(label) {
+  const res = await agent(
+    `${where} Run the ${label} baseline gate, following ${skillFile('verification-before-completion')}.
 Detect the repo's build, lint, type check and tests from its config files. Scope them to what the diff
 \`git diff ${pre.base_sha}..HEAD\` can affect. Run each fresh and never mask an exit code with a pipe.
-passed is true only if every check you ran exits 0. Edit no files and leave the working tree clean.`,
-  { label: `baseline (${label})`, phase: 'Baseline', schema: BASELINE },
-)
+passed is true only if every check you ran exits 0. Edit no files. Remove any caches or build output your
+checks created. Then report head (\`git rev-parse HEAD\`), dirty_files (every line of \`git status --porcelain\`)
+and whether \`git merge-base --is-ancestor ${commit1} HEAD\` succeeds.`,
+    { label: `baseline (${label})`, phase: 'Baseline', schema: BASELINE },
+  )
+  if (res) {
+    if (!res.commit_1_is_ancestor) throw new Error(`Commit 1 (${commit1}) was rewritten. Check git reflog.`)
+    commit2 = res.head === commit1 ? null : res.head
+    uncommitted = res.dirty_files
+  }
+  return res
+}
 
 function reviewPrompt(name, baseline) {
   const task = {
@@ -160,29 +170,34 @@ passed is true only with no Critical or High findings. Never run \`git push\`.`
 }
 
 const results = {}
+const unfinished = new Set()
 async function verify(names, baseline, round) {
   const outputs = await parallel(names.map(name => () => agent(
     reviewPrompt(name, baseline),
     { label: round ? `${name} (round ${round})` : name, phase: 'Verify', schema: REVIEW },
   )))
-  names.forEach((name, i) => { results[name] = outputs[i] })
+  // A dead agent keeps its earlier findings: they are still open.
+  names.forEach((name, i) => {
+    if (outputs[i]) {
+      results[name] = outputs[i]
+      unfinished.delete(name)
+    } else unfinished.add(name)
+  })
 }
 
 const allFindings = () => Object.entries(results).flatMap(
-  ([verifier, r]) => (r ? r.findings.map(f => ({ ...f, verifier })) : []),
+  ([verifier, r]) => r.findings.map(f => ({ ...f, verifier })),
 )
 const bySeverity = () => Object.fromEntries(
   SEVERITIES.map(s => [s, allFindings().filter(f => f.severity === s)]),
 )
 // A verifier that says it failed but lists nothing serious still blocks.
 const blocking = () => Object.entries(results).flatMap(([verifier, r]) => {
-  if (!r) return []
   const serious = r.findings.filter(f => f.severity === 'Critical' || f.severity === 'High')
   if (!serious.length && !r.passed) return [{ verifier, severity: 'High', title: 'Verifier failed', details: r.summary }]
   return serious.map(f => ({ ...f, verifier }))
 })
 
-let commit2 = null
 const fixHistory = []
 async function fix(round, problems, failures, tests) {
   const res = await agent(
@@ -190,8 +205,7 @@ async function fix(round, problems, failures, tests) {
 Fix every finding and baseline failure below, and add the proposed tests that are valid and passing.
 Then commit only the files you changed. Commit 1 is ${commit1} and must never be amended:
 if HEAD is ${commit1}, run \`git commit -m "fix: address verification findings"\`; otherwise \`git commit --amend --no-edit\`.
-Never run \`git push\`. Return head (\`git rev-parse HEAD\`) and whether
-\`git merge-base --is-ancestor ${commit1} HEAD\` succeeds.
+Never run \`git push\`.
 
 Findings: ${JSON.stringify(problems)}
 Baseline failures: ${JSON.stringify(failures)}
@@ -199,9 +213,26 @@ Proposed tests: ${JSON.stringify(tests)}`,
     { label: `fixer (round ${round})`, phase: 'Fix', schema: FIX },
   )
   fixHistory.push({ round, result: res })
-  if (res && !res.commit_1_is_ancestor) throw new Error(`Fixer rewrote Commit 1 (${commit1}). Check git reflog.`)
-  if (res && res.head !== commit1) commit2 = res.head
   return res
+}
+
+// Proposed test paths come from a model: keep them inside the repo.
+const safePath = path => path && !/^([\\/~]|[A-Za-z]:)/.test(path) &&
+  !path.split(/[\\/]/).some(part => part === '..' || part === '.git')
+const proposedTests = () => (results['property-based-testing']?.proposed_tests || []).filter(t => {
+  if (safePath(t.path) && t.content) return true
+  log(`Dropped invalid proposed test: ${t.path}`)
+  return false
+})
+
+async function markEscalated() {
+  if (!commit2) return
+  await agent(
+    `${where} If \`git rev-parse HEAD\` is ${commit2}, run
+\`git commit --amend --only -m "wip: partial verification fixes (escalated)"\`. Otherwise do nothing. Never push.
+Reply with the new HEAD sha only.`,
+    { label: 'mark escalated commit', phase: 'Fix', effort: 'low' },
+  ).then(sha => { if (/^[0-9a-f]{40}$/.test(sha?.trim())) commit2 = sha.trim() })
 }
 
 const report = (status, extra) => ({
@@ -209,6 +240,7 @@ const report = (status, extra) => ({
   commit_1: commit1,
   commit_2: commit2,
   diff_command: commit2 ? `git diff ${commit1}..${commit2}` : null,
+  uncommitted_files: uncommitted,
   base_sha: pre.base_sha,
   fix_history: fixHistory,
   ...extra,
@@ -222,7 +254,11 @@ if (baseline && !baseline.passed) {
   await fix(0, [], baseline.failures, [])
   baseline = await runBaseline('post-fix')
 }
-if (!baseline || !baseline.passed) return report('ESCALATED_BASELINE_FAILED', { final_baseline: baseline })
+if (!baseline) return report('INCOMPLETE', { message: 'Baseline agent did not finish.' })
+if (!baseline.passed) {
+  await markEscalated()
+  return report('ESCALATED_BASELINE_FAILED', { final_baseline: baseline })
+}
 
 // ── Stage 3: parallel verification ─────────────────────────────────────────
 phase('Verify')
@@ -231,29 +267,37 @@ const initial = bySeverity()
 
 // ── Stage 4: fix loop ──────────────────────────────────────────────────────
 let testsDone = false
+let agentDied = false
 for (let round = 1; round <= MAX_FIX_ROUNDS; round++) {
   const problems = blocking()
-  const tests = testsDone ? [] : results['property-based-testing']?.proposed_tests || []
-  if (!problems.length && !tests.length && baseline?.passed) break
+  const tests = testsDone ? [] : proposedTests()
+  if (!problems.length && !tests.length && baseline.passed) break
   log(`Fix round ${round}: ${problems.length} Critical/High, ${tests.length} test file(s)`)
-  await fix(round, problems, baseline?.passed ? [] : baseline?.failures || [], tests)
-  testsDone = true
-  baseline = await runBaseline(`round ${round}`)
-  if (!baseline) break
+  const fixed = await fix(round, problems, baseline.passed ? [] : baseline.failures, tests)
+  if (fixed) testsDone = true
+  else agentDied = true
+  const next = await runBaseline(`round ${round}`)
+  if (!next) {
+    agentDied = true
+    break
+  }
+  baseline = next
   const failing = [...new Set(problems.map(p => p.verifier))]
   if (failing.length) await verify(failing, baseline, round)
 }
 
 // ── Report ─────────────────────────────────────────────────────────────────
-const unfinished = selected.filter(name => !results[name])
+// Worst first: open findings outrank an unfinished run.
 let status = 'PASSED'
-if (!baseline?.passed) status = 'BASELINE_FAILED'
+if (unfinished.size || (agentDied && !testsDone && proposedTests().length)) status = 'INCOMPLETE'
+if (uncommitted.length) status = 'UNCOMMITTED_FIXES'
+if (!baseline.passed) status = 'BASELINE_FAILED'
 if (blocking().length) status = 'ESCALATED'
-if (unfinished.length) status = 'INCOMPLETE'
+if (status === 'ESCALATED' || status === 'BASELINE_FAILED') await markEscalated()
 
 return report(status, {
   verifiers_run: reasons,
-  verifiers_unfinished: unfinished,
+  verifiers_unfinished: [...unfinished],
   verifiers_skipped: VERIFIERS.filter(name => !(name in reasons)),
   initial_findings_by_severity: initial,
   remaining_findings_by_severity: bySeverity(),
