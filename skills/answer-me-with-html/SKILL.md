@@ -98,6 +98,13 @@ AM_EOF
    - `STE n warnings`: rewrite the flagged lines as suggested, then render again. Retry at most 2 rounds; if warnings remain, keep the last page and say so.
    - When rendering again after a `✓`, add `--replace <path from the last ✓ line>` for a page in the data directory's `pages/` or the temporary folder's `pages/`; the CLI deletes that page once the new one is written. For a page written with `-o`, reuse the same quoted `-o` HTML file path to overwrite it in place.
    - `! Cleanup hint: …` or `! Update hint: …`: pass it on to the user in one sentence at the end of the reply, and ask whether to clean up / update. **Do not run am clean or the update command yourself**; wait until the user agrees. The CLI throttles these: the cleanup hint appears at most once every 7 days, the update hint at most once every 3 days.
+
+**Clickable link (local rule, overrides "Never start `am serve`" in step 5).** The user opens pages by clicking an `http://` link, which opens in Google Chrome; a `file://` link does not work for them. So:
+   - Before every `am render` or `am patch`, start the server detached (PowerShell; harmless if it is already running):
+     `Start-Process node -ArgumentList '"C:/Users/Mike/.claude/skills/answer-me-with-html/scripts/am.mjs"','serve' -WindowStyle Hidden`
+   - Give the `link:` URL from the render output as the page link. Never give a `file://` link.
+   - For an older page, render its draft or `#am-source` again to get a `link:` line. Each page has its own key.
+
 5. Reply in the terminal with only 2–3 lines: one core conclusion + the page link. The 2–3 line limit is for replies to the user. If a parent agent asked for the page, also return the verification details it asked for (step 1), in full. Do not paste the draft or the HTML back into the terminal. Write this reply after the render, as the last step of the turn: render the page first, then reply. No tool call comes after the reply, except the choice tool that puts the page's asks to the user: when the page has asks and your host can ask questions (Claude Code's AskUserQuestion), write this reply first — the page link on its last line — and call that tool right after it, so the user opens the page before answering. Asking first leaves the user answering questions about a page they have not seen. That tool shows the question and the option labels as text: an option preview stays on the page and does not reach the user there, so do not rely on it when the choice goes through that tool.
    If the render output has a `link:` line, the user runs `am serve`: use that URL as the page link instead, with the URL as the label too, and skip the local-file links below. Never start `am serve` yourself; only the user starts it.
    Otherwise, in DeepSeek Harness, write a Markdown link directly to the absolute path from the `✓` line, with the path as the label too: `[C:/Users/Name/My Pages/page.html](<C:/Users/Name/My Pages/page.html>)` on Windows or `[/abs/path.html](</abs/path.html>)` on macOS/Linux. Use forward slashes on Windows and angle brackets around the destination so spaces work. These path links open the Document Preview panel.
@@ -211,6 +218,15 @@ Every sentence on the page gives the reader one fact they need. The idea comes f
 - Write steps as commands, one action each, with the condition first: "If the build fails, read the log."
 - When you have not checked a fact, say so and say how to check it. Do not hide it behind "probably" or `可能`.
 - List every item, or say where the full list is. Do not end a list with "etc." or `等`.
+
+**Explanation requests (local rule).** When the user asks to understand or learn something, or asks why or when to use it, explain more than the rules above and section 4 require:
+   - Open with the problem each thing solves.
+   - Add a diagram for each choice or flow. A diagram may repeat what a table says here.
+   - Give each item a use case, a toy example and when to skip it. Mark made-up examples as illustrative.
+   - Use plain words and define each new term.
+   - Use `template: doc`.
+
+Summaries and status reports stay short.
 
 `am render` checks part of this and only warns by default (`style: 80`); with `style: strict` a draft that fails produces no page; `style: off` turns the check off. Each warning comes with its fix:
 
