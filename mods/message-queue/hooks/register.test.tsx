@@ -1,9 +1,9 @@
 import { expect, test } from 'claude-code/testing'
 
 const PANE = {
-  plugin: 'message-queue',
+  plugin: 'Queue',
   component: 'Pane',
-  requestId: 'message-queue',
+  requestId: 'Queue',
   props: {
     title: 'Queue',
     isFocused: false,
@@ -94,7 +94,7 @@ test('/queue <message> adds to the queue and the band counts it', async (
   expect(ran?.text).toMatch(/Queued as #1/)
 
   const band = await $.ui.mount({
-    plugin: 'message-queue',
+    plugin: 'Queue',
     component: 'AbovePrompt',
     surface: 'desktop',
     props: {

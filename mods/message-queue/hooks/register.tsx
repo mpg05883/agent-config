@@ -3,26 +3,26 @@ import type { EngineInterface, Register } from 'claude-code'
 
 import type { QueueItem } from '../types'
 
-const PANE = 'message-queue'
+const PANE = 'Queue'
 const TITLE = 'Queue'
 
 // Change the tag when QueueItem's fields change: it declines what an
 // earlier version stored, which outlives a reload.
-const items = atom({ plugin: 'message-queue', key: 'items' } as const, [], {
+const items = atom({ plugin: 'Queue', key: 'items' } as const, [], {
   shape: 'items-1',
 })
 const isPaused = atom(
-  { plugin: 'message-queue', key: 'isPaused' } as const,
+  { plugin: 'Queue', key: 'isPaused' } as const,
   false,
 )
-const isBusy = atom({ plugin: 'message-queue', key: 'isBusy' } as const, false)
+const isBusy = atom({ plugin: 'Queue', key: 'isBusy' } as const, false)
 // Next id suffix. Session state, so a reload doesn't reset it and ids made in
 // one millisecond stay distinct.
-const seq = atom({ plugin: 'message-queue', key: 'seq' } as const, 0)
+const seq = atom({ plugin: 'Queue', key: 'seq' } as const, 0)
 // Set once the pane has been opened at session start, so a reload doesn't
 // reopen it.
 const isPaneOpened = atom(
-  { plugin: 'message-queue', key: 'isPaneOpened' } as const,
+  { plugin: 'Queue', key: 'isPaneOpened' } as const,
   false,
 )
 

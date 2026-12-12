@@ -1,4 +1,4 @@
-# message-queue
+# Queue
 
 A Claude Code mod that queues messages for the agent. Each time the main
 agent finishes a turn, it sends the top queued message as your own words.

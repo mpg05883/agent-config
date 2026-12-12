@@ -1,5 +1,5 @@
 {
-  "name": "message-queue",
+  "name": "Queue",
   "version": "0.1.0",
   "description": "Queue messages in a pane, reorder them, and send the top one each time the agent finishes a turn",
   "types": "./types/index.d.ts"
