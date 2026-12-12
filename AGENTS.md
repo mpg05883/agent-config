@@ -55,6 +55,16 @@ Cut filler hedges ("perhaps", "might") unless they carry real uncertainty, and i
 - **Polish & audit stop rule (3-pass cap):** Before a proactive audit, refactor, doc/prompt polish, or re-plan on the same target, count passes with `git log -n 10 --oneline <target>`. Hard-cap at 3 consecutive passes with no real use in between. Real use resets the count. After pass 1 with no real use, push back on un-reproduced hypotheticals and low-impact tweaks unless they risk irreversible data loss. Fixing observed bugs, new features, and audits after real use are uncapped.
 - **Deferred follow-ups (`backlog`):** Whenever the user agrees to or expresses interest in a follow-up that is not being executed immediately, automatically add it to `backlog.md` (via the `backlog` skill) and confirm in one line — never leave agreed follow-ups only in chat history.
 
+## Factual claims
+
+State something as fact only if you observed it this session, and name the source (the command, file read, or doc). Label anything recalled from memory, inferred, or not yet checked as such.
+
+- **Absence and totals:** claims like "empty", "missing", "unused", "all", or "none" need a check that covers the whole claim. Use a recursive listing or `git ls-files`, not a top-level glob.
+- **External facts:** library behavior, API parameters, model IDs, versions, and prices come from the docs or running code. If you answer from memory, say so.
+- **Your own work:** "fixed", "passing", and "applied" need fresh output from this turn.
+- **User intent:** quote what the user said, or label your reading of it as an interpretation.
+- **Reports and audits:** confirm each finding with a second command, different from the one that surfaced it, before presenting it.
+
 ## Global docs
 
 Read these only when the task touches the topic. A repo's own AGENTS.md, or a doc it links, overrides them.
