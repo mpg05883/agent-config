@@ -74,7 +74,7 @@ Read these only when the task touches the topic. A repo's own AGENTS.md, or a do
 
 ## Code review
 
-For non-trivial changes (any new logic, refactor, data/training/evaluation code, or 3+ code/config files edited — skip for docs-only, backlog, comment-only, or template-cleanup edits), automatically commit only your own changes locally first (Commit 1, never `git push`) and run `verify-fix-loop` when `run_workflow` (agy) or `Workflow` (Claude Code) is available (falling back to `code-review` otherwise) — without asking first and before reporting done. The writer must not be the reviewer, because self-review misses its own blind spots.
+For non-trivial changes (any new logic, refactor, data/training/evaluation code, or 3+ code/config files edited — skip for docs-only, backlog, comment-only, template-cleanup, or mechanical-rename edits), automatically commit only your own changes locally first (Commit 1, never `git push`) and run `verify-fix-loop` when `run_workflow` (agy) or `Workflow` (Claude Code) is available (falling back to `code-review` otherwise) — without asking first and before reporting done. The writer must not be the reviewer, because self-review misses its own blind spots.
 
 ## Parallel subagents
 
