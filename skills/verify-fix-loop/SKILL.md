@@ -14,9 +14,9 @@ Orchestrates fresh, independent verification agents against a committed implemen
 
 ## Execution
 
-### Primary path (`run_workflow` in agy, or `Workflow` in Claude Code)
+### Primary path (agy only: `run_workflow`)
 
-Invoke `run_workflow` (agy) or `Workflow` (Claude Code; pass the same path as `scriptPath` and the `Args` object as `args`, keys in lowercase) with `ScriptPath` set to the absolute path of `scripts/verify_fix_loop.py` next to this `SKILL.md`:
+Invoke `run_workflow` with `ScriptPath` set to the absolute path of `scripts/verify_fix_loop.py` next to this `SKILL.md`:
 
 ```json
 {
@@ -33,9 +33,9 @@ Invoke `run_workflow` (agy) or `Workflow` (Claude Code; pass the same path as `s
 
 Valid verifier names for `force_verifiers` / `skip_verifiers`: `code-review`, `property-based-testing`, `blast-radius`, `interrogate`. All `Args` keys are optional — pass `{}` for defaults.
 
-### Manual fallback (when explicitly invoked without `run_workflow` or `Workflow`)
+### Manual path (Claude Code, or any agent without `run_workflow`)
 
-Run the same 5 stages with parallel subagents (`Agent` with `isolation: "worktree"` for writers):
+In Claude Code, start here: the script is Python and `Workflow` only runs JavaScript. Run the same 5 stages with parallel subagents (`Agent` with `isolation: "worktree"` for writers):
 
 1. **Stage 1 — Baseline gate:** Fresh subagent runs `verification-before-completion` (build, lint, type check, tests). If red, fix and commit locally as Commit 2, then re-check before Stage 2.
 2. **Stage 2 — Risk router:** Read `git diff --stat <base_ref>..HEAD` and select verifiers:
