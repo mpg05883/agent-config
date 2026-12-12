@@ -14,7 +14,26 @@ Orchestrates fresh, independent verification agents against a committed implemen
 
 ## Execution
 
-### Primary path (agy only: `run_workflow`)
+### Claude Code: `Workflow`
+
+Invoke `Workflow` with `scriptPath` set to the absolute path of `scripts/verify_fix_loop.js` next to this `SKILL.md`. If `scriptPath` is rejected as unreadable, read the file and pass its contents as `script`. All `args` keys are optional:
+
+```json
+{
+  "scriptPath": "<absolute-path-to-this-skill>/scripts/verify_fix_loop.js",
+  "args": {
+    "base_ref": "<defaults to merge-base with main/master/origin/main/origin/master, else HEAD~1>",
+    "plan_summary": "<concise spec/requirements, no implementer reasoning>",
+    "repo": "<repo path, only when it is not the working directory>",
+    "force_verifiers": [],
+    "skip_verifiers": []
+  }
+}
+```
+
+The loop needs a clean working tree. When it holds changes that are not yours, leave them alone and pass `repo` pointing at a local clone, then bring Commit 2 back with `git fetch <clone> <branch>` and `git cherry-pick`.
+
+### agy: `run_workflow`
 
 Invoke `run_workflow` with `ScriptPath` set to the absolute path of `scripts/verify_fix_loop.py` next to this `SKILL.md`:
 
@@ -33,9 +52,9 @@ Invoke `run_workflow` with `ScriptPath` set to the absolute path of `scripts/ver
 
 Valid verifier names for `force_verifiers` / `skip_verifiers`: `code-review`, `property-based-testing`, `blast-radius`, `interrogate`. All `Args` keys are optional — pass `{}` for defaults.
 
-### Manual path (Claude Code, or any agent without `run_workflow`)
+### Manual path (any agent with neither tool)
 
-In Claude Code, start here: the script is Python and `Workflow` only runs JavaScript. Run the same 5 stages with parallel subagents (`Agent` with `isolation: "worktree"` for writers):
+Run the same 5 stages with parallel subagents (`Agent` with `isolation: "worktree"` for writers):
 
 1. **Stage 1 — Baseline gate:** Fresh subagent runs `verification-before-completion` (build, lint, type check, tests). If red, fix and commit locally as Commit 2, then re-check before Stage 2.
 2. **Stage 2 — Risk router:** Read `git diff --stat <base_ref>..HEAD` and select verifiers:
