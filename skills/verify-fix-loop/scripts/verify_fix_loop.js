@@ -141,7 +141,7 @@ and whether \`git merge-base --is-ancestor ${commit1} HEAD\` succeeds.`,
   return res
 }
 
-function reviewPrompt(name, baseline) {
+function reviewPrompt(name, baseline, recheck) {
   const task = {
     'code-review': `Do a two-axis (Standards + Spec) code review following ${skillFile('code-review')}.
 You are read-only. Check for dropped or stubbed requirements, weakened tests, correctness bugs and standards regressions.`,
@@ -153,13 +153,21 @@ Report real bugs as Critical/High. Return each passing test file worth keeping i
     'interrogate': `Adversarially stress-test the change following ${skillFile('interrogate')}.
 Report only findings reproduced by a failing command, with the command and its output in evidence.`,
   }[name]
+  // After a fix, look only at what was raised and at the fix, not the whole change again.
+  const scope = recheck
+    ? `This is a re-check after a fix, not a new ${name} run. Do not repeat your full check.
+1. Confirm each finding below is resolved, rerunning its evidence where it has any.
+2. Check that the fix itself (\`git diff ${commit1}\`) broke nothing.
+Report only findings that are still open or that the fix introduced.
+Findings to re-check: ${JSON.stringify(recheck)}`
+    : task
   const writes = name === 'property-based-testing' || name === 'interrogate'
   const isolation = writes
     ? `Work in your own worktree so other agents are not disturbed: \`git worktree add --detach <new temp dir> HEAD\`.
 When done, delete only the files you created there, then run \`git worktree remove <that dir>\` without --force.\n`
     : ''
   return `${where}
-${task}
+${scope}
 ${isolation}Diff: \`git diff ${pre.base_sha}..HEAD\`
 ${spec}
 Baseline results: ${JSON.stringify(baseline.commands)}
@@ -169,17 +177,25 @@ correctness, security or data-loss bugs) and a one-line ignore_rationale.
 passed is true only with no Critical or High findings. Never run \`git push\`.`
 }
 
+const isSerious = f => f.severity === 'Critical' || f.severity === 'High'
+// A re-check is narrow, so it keeps the earlier Medium/Low findings and proposed tests.
+const mergeRecheck = (before, after) => before ? {
+  ...after,
+  findings: [...before.findings.filter(f => !isSerious(f)), ...after.findings],
+  proposed_tests: after.proposed_tests?.length ? after.proposed_tests : before.proposed_tests,
+} : after
+
 const results = {}
 const unfinished = new Set()
-async function verify(names, baseline, round) {
+async function verify(names, baseline, round, problems) {
   const outputs = await parallel(names.map(name => () => agent(
-    reviewPrompt(name, baseline),
+    reviewPrompt(name, baseline, problems?.filter(p => p.verifier === name)),
     { label: round ? `${name} (round ${round})` : name, phase: 'Verify', schema: REVIEW },
   )))
   // A dead agent keeps its earlier findings: they are still open.
   names.forEach((name, i) => {
     if (outputs[i]) {
-      results[name] = outputs[i]
+      results[name] = round ? mergeRecheck(results[name], outputs[i]) : outputs[i]
       unfinished.delete(name)
     } else unfinished.add(name)
   })
@@ -284,7 +300,7 @@ for (let round = 1; round <= MAX_FIX_ROUNDS; round++) {
   }
   baseline = next
   const failing = [...new Set(problems.map(p => p.verifier))]
-  if (failing.length) await verify(failing, baseline, round)
+  if (failing.length) await verify(failing, baseline, round, problems)
 }
 
 // ── Report ─────────────────────────────────────────────────────────────────

@@ -377,7 +377,33 @@ def build_baseline_prompt(label):
     )
 
 
-def build_verifier_prompt(name, base_ref, plan_summary, baseline_result):
+def build_recheck_task(name, commit_1, findings):
+    """Narrow task for a verifier that runs again after a fix."""
+    return (
+        f"This is a re-check after a fix, not a new {name} run. Do not repeat your full check.\n"
+        "1. Confirm each finding below is resolved, rerunning its evidence where it has any.\n"
+        f"2. Check that the fix itself (`git diff {commit_1}`) broke nothing.\n"
+        "Report only findings that are still open or that the fix introduced.\n"
+        f"Findings to re-check:\n{compact_json(findings)}"
+    )
+
+
+def merge_recheck(before, after):
+    """Keep earlier Medium/Low findings and proposed tests after a re-check."""
+    kept = [
+        f
+        for f in before.get("findings", [])
+        if f["severity"] not in ("Critical", "High")
+    ]
+    merged = dict(after, findings=kept + after.get("findings", []))
+    if not after.get("proposed_tests"):
+        merged["proposed_tests"] = before.get("proposed_tests", [])
+    return merged
+
+
+def build_verifier_prompt(
+    name, base_ref, plan_summary, baseline_result, recheck=None
+):
     spec_block = (
         f"\nSpec / plan summary:\n{plan_summary}\n"
         if plan_summary
@@ -399,6 +425,10 @@ def build_verifier_prompt(name, base_ref, plan_summary, baseline_result):
         "Set `passed` to true only when there are zero Critical and zero High findings. "
         "Never run `git push`."
     )
+
+    if recheck:
+        commit_1, findings = recheck
+        return build_recheck_task(name, commit_1, findings) + common_footer
 
     if name == "code-review":
         return (
@@ -732,7 +762,7 @@ async def _run_workflow():
     # ── Stage 3: Parallel Verification ──────────────────────────────────────
     phase("Stage 3: Parallel Verification")
 
-    def make_verifier_agent(name, round_tag=""):
+    def make_verifier_agent(name, round_tag="", recheck=None):
         ws = (
             "branch"
             if name in ("property-based-testing", "interrogate")
@@ -740,7 +770,9 @@ async def _run_workflow():
         )
         role_suffix = f" ({round_tag})" if round_tag else ""
         return agent(
-            build_verifier_prompt(name, base_ref, plan_summary, baseline),
+            build_verifier_prompt(
+                name, base_ref, plan_summary, baseline, recheck
+            ),
             schema=VERIFIER_SCHEMA,
             role=f"{name}{role_suffix}",
             workspace=ws,
@@ -840,12 +872,19 @@ async def _run_workflow():
             rerun_results = await parallel(
                 verifiers_to_rerun,
                 lambda name: make_verifier_agent(
-                    name, round_tag=f"R{round_num}"
+                    name,
+                    round_tag=f"R{round_num}",
+                    recheck=(
+                        commit_1,
+                        [f for f in blocking if f["verifier"] == name],
+                    ),
                 ),
             )
             for name, res in zip(verifiers_to_rerun, rerun_results):
                 res["verifier"] = name
-                results_by_verifier[name] = res
+                results_by_verifier[name] = merge_recheck(
+                    results_by_verifier[name], res
+                )
 
         remaining = collect_blocking_findings(results_by_verifier)
         if not remaining and baseline["passed"]:
