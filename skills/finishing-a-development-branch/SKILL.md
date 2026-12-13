@@ -48,7 +48,8 @@ $MAIN_ROOT = if ($rawMain) { (Resolve-Path -LiteralPath $rawMain.Line.Substring(
 Confirm `<base-branch>` if not already known. If the user already specified merge, PR, or keep, execute it directly; otherwise ask concisely:
 1. Merge back to `<base-branch>` locally
 2. Push and create a Pull Request (detached HEAD: `git push origin HEAD:refs/heads/<new-branch>`)
-3. Keep branch/worktree as-is
+3. Clean up after a PR has already merged on GitHub (safe worktree removal + fast-forward `<base-branch>`)
+4. Keep branch/worktree as-is
 
 Discard only on explicit user request, after listing branch, commits, and worktree path and receiving exact `'discard'` confirmation.
 
@@ -56,12 +57,16 @@ Discard only on explicit user request, after listing branch, commits, and worktr
 
 - **Merge locally:** `cd "$MAIN_ROOT"` → verify `git status --porcelain` is empty (if dirty, stop and ask before touching `$MAIN_ROOT`) → `git checkout <base-branch>` → if an upstream is configured (bash: `git rev-parse --abbrev-ref --symbolic-full-name '@{u}' 2>/dev/null`; PowerShell: `git rev-parse --abbrev-ref --symbolic-full-name '@{u}' 2>$null` succeeds), run `git pull --ff-only` → `git merge --no-commit --no-ff <feature-branch>` (if merge conflicts occur, report conflicted files and stop rather than forcing resolution) → rerun verification (`verification-before-completion`). If tests fail on the staged merge, run `git merge --abort` so `<base-branch>` is never left with a broken merge commit, and leave the worktree/branch intact. Only if green, run `git commit`, then run Step 5, then `git branch -d <feature-branch>`.
 - **Push & PR:** `git push -u origin <feature-branch>` and open PR against `<base-branch>` (`gh pr create` or report remote URL). Preserve the worktree for PR feedback.
+- **PR merged on GitHub (post-merge cleanup):** From `$MAIN_ROOT`, run `git fetch origin` and verify the PR is merged into `<base-branch>` (either `git merge-base --is-ancestor <feature-branch> origin/<base-branch>` exits `0`, or the merged PR's head SHA on GitHub matches `git rev-parse <feature-branch>` for squash-merged PRs). If not verified as merged, stop and ask. Once verified:
+  1. Run Step 5 (all active-job, `git status --porcelain --ignored -uall`, and `worktree_links.py unlink` safety checks apply; skip the `git log <base-branch>..<feature-branch>` check only after squash-merge SHA verification above).
+  2. If `$MAIN_ROOT` is on `<base-branch>` with empty `git status --porcelain`, run `git pull --ff-only origin <base-branch>`.
+  3. Delete the merged local branch with `git branch -D <feature-branch>` (safe only because the PR merge was verified above).
 - **Keep as-is:** Report branch name and worktree path; stop.
 - **Confirmed `discard`:** `cd "$MAIN_ROOT"` → run Step 5 (all safety checks still apply) → `git branch -D <feature-branch>`.
 
 ## Step 5: Safe Worktree Cleanup (ML Safety Checks)
 
-Runs **only** for local merge or confirmed `discard`, from `$MAIN_ROOT` (outside `$WORKTREE_PATH`), when `$WORKTREE_PATH` is a registered linked worktree (`git worktree list --porcelain` lists it, BOTH `$GIT_DIR != $GIT_COMMON` AND `$WORKTREE_PATH != $MAIN_ROOT`, and it is not a host-managed workspace). For host-managed workspaces, leave in place or use the platform's native workspace-exit tool.
+Runs **only** for local merge, verified GitHub PR merge cleanup, or confirmed `discard`, from `$MAIN_ROOT` (outside `$WORKTREE_PATH`), when `$WORKTREE_PATH` is a registered linked worktree (`git worktree list --porcelain` lists it, BOTH `$GIT_DIR != $GIT_COMMON` AND `$WORKTREE_PATH != $MAIN_ROOT`, and it is not a host-managed workspace). For host-managed workspaces, leave in place or use the platform's native workspace-exit tool.
 
 1. **Active training / cluster jobs:** Warn and pause if any running local training process or cluster job references `$WORKTREE_PATH`:
    - **Linux clusters:** `squeue -u $USER` + `scontrol show job <id>` for `WorkDir`.
@@ -88,3 +93,4 @@ Runs **only** for local merge or confirmed `discard`, from `$MAIN_ROOT` (outside
    git worktree prune
    ```
    If refused (`contains modified or untracked files`), **never `--force` on your own** — show `git -C "$WORKTREE_PATH" status --porcelain -uall` and ask whether to commit, move to `$MAIN_ROOT`, or delete.
+   On Windows, `git worktree remove` can unregister the worktree and empty `$WORKTREE_PATH` while failing to delete the top folder (`Permission denied` from a transient handle). If `$WORKTREE_PATH` still exists and is completely empty (`Get-ChildItem -Force` / `ls -A` returns nothing), retry a non-recursive `Remove-Item` / `rmdir` (never `-Recurse`) after a brief pause; if still locked, report the locked empty folder.
