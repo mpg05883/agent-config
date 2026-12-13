@@ -22,7 +22,7 @@ th,td{text-align:left;vertical-align:top;padding:7px 10px;border-bottom:1px soli
 pre{margin:0 0 10px;padding:10px;background:var(--bg);border:1px solid var(--line);border-radius:6px;font:12.5px/1.5 ui-monospace,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
 </style></head><body><main>
 <h1>Skill Cheat Sheet</h1>
-<p>50 skills: 26 only you can invoke, 24 that agents can use too. Select a skill name to read its file.</p>
+<p>50 skills: 25 only you can invoke, 25 that agents can use too. Select a skill name to read its file.</p>
 <div class="bar"><input type="search" id="q" placeholder="Filter, e.g. bug, PR, plan" aria-label="Filter skills">
 <label><input type="checkbox" id="mine"> Only skills I must type</label></div>
 <div class="wrap"><table><thead><tr><th>Skill</th><th>Who</th><th>Use it when</th><th>What it does</th></tr></thead>
@@ -918,10 +918,9 @@ Load the one that matches the task in front of you:
 If the project already uses a PBT library, just write the tests in it. If it does not,
 adding one is a dependency decision that belongs to the user — offer it once with the
 specific property you would write, and take the answer either way.</pre></td></tr>
-<tr class="s"><td><button type="button" class="t" aria-expanded="false" aria-controls="d-deslop"><code>/deslop</code></button></td><td><span class="who you">You only</span></td><td>Before a PR</td><td>Removes AI code clutter</td></tr>
+<tr class="s"><td><button type="button" class="t" aria-expanded="false" aria-controls="d-deslop"><code>/deslop</code></button></td><td><span class="who">You or agent</span></td><td>Before a PR</td><td>Removes AI code clutter</td></tr>
 <tr class="d" id="d-deslop" hidden><td colspan="4"><h2>Front matter</h2><pre>name: deslop
-description: &quot;Clean AI-generated code slop (extra comments, abnormal defensive checks, type-escape casts, deep nesting) from the current branch diff before review or PR, preserving behavior.&quot;
-disable-model-invocation: true</pre><h2>Content</h2><pre># Deslop
+description: &quot;Clean AI-generated code slop (extra comments, abnormal defensive checks, type-escape casts, deep nesting) from the current branch diff, preserving behavior. Use before review, and before opening a PR by any route: gh pr create, gh_pr.py create, or the GitHub MCP create_pull_request tool.&quot;</pre><h2>Content</h2><pre># Deslop
 
 Remove AI-generated code slop introduced in the current branch diff while strictly preserving behavior.
 

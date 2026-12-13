@@ -102,9 +102,10 @@ def is_pr_create_call(tool: str, args: dict, command_key: str) -> bool:
     if tool.endswith("create_pull_request"):
         return True
     # Some agents route MCP calls through one generic tool that names the
-    # real tool in its arguments.
+    # real tool in its arguments, possibly JSON-quoted.
     if "mcp" in tool.lower() and any(
-        str(value).endswith("create_pull_request") for value in args.values()
+        str(value).strip('"').endswith("create_pull_request")
+        for value in args.values()
     ):
         return True
     return is_pr_create_command(str(args.get(command_key, "")))
@@ -153,8 +154,10 @@ def main() -> int:
             check_and_mark_first_attempt(session_key, cwd)
         ):
             print(json.dumps({"decision": "deny", "reason": REASON}))
-        else:
+        elif tool == "run_command":
             print(json.dumps({"decision": "allow"}))
+        # MCP calls get no output: "allow" is documented as auto-approving,
+        # while empty output keeps Antigravity's own permission check.
         return 0
 
     # Claude Code format: {"tool_name": "Bash", "tool_input": {"command":

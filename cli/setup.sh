@@ -262,7 +262,7 @@ if agy_data is not None:
     agy_data["pre-pr-deslop"] = {
         "PreToolUse": [
             {
-                "matcher": "run_command|.*create_pull_request",
+                "matcher": "run_command|call_mcp_tool|.*create_pull_request",
                 "hooks": [
                     {
                         "type": "command",

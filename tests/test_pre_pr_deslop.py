@@ -2,13 +2,15 @@
 
 import json
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
 
 import pytest
 
-HOOK = Path(__file__).resolve().parents[1] / "hooks" / "pre_pr_deslop.py"
+ROOT = Path(__file__).resolve().parents[1]
+HOOK = ROOT / "hooks" / "pre_pr_deslop.py"
 
 PR_COMMANDS = (
     "gh pr create --fill",
@@ -92,6 +94,9 @@ def test_other_command_passes(command, tmp_path):
         build_agy_payload(
             "call_mcp_tool", {"ToolName": "create_pull_request"}
         ),
+        build_agy_payload(
+            "call_mcp_tool", {"ToolName": '"create_pull_request"'}
+        ),
     ),
 )
 def test_each_route_is_denied(payload, tmp_path):
@@ -101,3 +106,34 @@ def test_each_route_is_denied(payload, tmp_path):
 def test_other_mcp_tool_passes(tmp_path):
     payload = build_claude_payload("mcp__github__list_pull_requests", {})
     assert run_hook(payload, tmp_path) == {}
+
+
+@pytest.mark.parametrize(
+    "name, args",
+    (
+        ("call_mcp_tool", {"ToolName": "get_file_contents"}),
+        ("call_mcp_tool", {"ToolName": "create_pull_request"}),
+        ("mcp_github_create_pull_request", {}),
+    ),
+)
+def test_agy_mcp_call_gets_no_permission_decision(name, args, tmp_path):
+    payload = build_agy_payload(name, args)
+    run_hook(payload, tmp_path)  # spends the one deny a PR call gets
+    assert run_hook(payload, tmp_path) == {}
+
+
+def test_agy_shell_command_is_still_allowed(tmp_path):
+    payload = build_agy_payload("run_command", {"CommandLine": "ls"})
+    assert run_hook(payload, tmp_path) == {"decision": "allow"}
+
+
+@pytest.mark.parametrize(
+    "tool",
+    ("run_command", "call_mcp_tool", "mcp_github_create_pull_request"),
+)
+def test_agy_matcher_covers_each_route(tool):
+    setup = (ROOT / "cli" / "setup.sh").read_text(encoding="utf-8")
+    (matcher,) = re.findall(
+        r'agy_data\["pre-pr-deslop"\].*?"matcher": "([^"]+)"', setup, re.DOTALL
+    )
+    assert re.fullmatch(matcher, tool)
