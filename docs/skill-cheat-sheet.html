@@ -791,9 +791,28 @@ Orchestrates fresh, independent verification agents against a committed implemen
 
 ## Execution
 
-### Primary path (`run_workflow` in agy, or `Workflow` in Claude Code)
+### Claude Code: `Workflow`
 
-Invoke `run_workflow` (agy) or `Workflow` (Claude Code; pass the same path as `scriptPath` and the `Args` object as `args`, keys in lowercase) with `ScriptPath` set to the absolute path of `scripts/verify_fix_loop.py` next to this `SKILL.md`:
+Invoke `Workflow` with `scriptPath` set to the absolute path of `scripts/verify_fix_loop.js` next to this `SKILL.md`. If `scriptPath` is rejected as unreadable, read the file and pass its contents as `script`. All `args` keys are optional:
+
+```json
+{
+  &quot;scriptPath&quot;: &quot;&lt;absolute-path-to-this-skill&gt;/scripts/verify_fix_loop.js&quot;,
+  &quot;args&quot;: {
+    &quot;base_ref&quot;: &quot;&lt;defaults to merge-base with main/master/origin/main/origin/master, else HEAD~1&gt;&quot;,
+    &quot;plan_summary&quot;: &quot;&lt;concise spec/requirements, no implementer reasoning&gt;&quot;,
+    &quot;repo&quot;: &quot;&lt;repo path, only when it is not the working directory&gt;&quot;,
+    &quot;force_verifiers&quot;: [],
+    &quot;skip_verifiers&quot;: []
+  }
+}
+```
+
+The loop needs a clean working tree. When it holds changes that are not yours, leave them alone and pass `repo` pointing at a local clone, then bring Commit 2 back with `git fetch &lt;clone&gt; &lt;branch&gt;` and `git cherry-pick`.
+
+### agy: `run_workflow`
+
+Invoke `run_workflow` with `ScriptPath` set to the absolute path of `scripts/verify_fix_loop.py` next to this `SKILL.md`:
 
 ```json
 {
@@ -810,7 +829,7 @@ Invoke `run_workflow` (agy) or `Workflow` (Claude Code; pass the same path as `s
 
 Valid verifier names for `force_verifiers` / `skip_verifiers`: `code-review`, `property-based-testing`, `blast-radius`, `interrogate`. All `Args` keys are optional — pass `{}` for defaults.
 
-### Manual fallback (when explicitly invoked without `run_workflow` or `Workflow`)
+### Manual path (any agent with neither tool)
 
 Run the same 5 stages with parallel subagents (`Agent` with `isolation: &quot;worktree&quot;` for writers):
 
@@ -2319,6 +2338,13 @@ AM_EOF
    - `STE n warnings`: rewrite the flagged lines as suggested, then render again. Retry at most 2 rounds; if warnings remain, keep the last page and say so.
    - When rendering again after a `✓`, add `--replace &lt;path from the last ✓ line&gt;` for a page in the data directory&#x27;s `pages/` or the temporary folder&#x27;s `pages/`; the CLI deletes that page once the new one is written. For a page written with `-o`, reuse the same quoted `-o` HTML file path to overwrite it in place.
    - `! Cleanup hint: …` or `! Update hint: …`: pass it on to the user in one sentence at the end of the reply, and ask whether to clean up / update. **Do not run am clean or the update command yourself**; wait until the user agrees. The CLI throttles these: the cleanup hint appears at most once every 7 days, the update hint at most once every 3 days.
+
+**Clickable link (local rule, overrides &quot;Never start `am serve`&quot; in step 5).** The user opens pages by clicking an `http://` link, which opens in Google Chrome; a `file://` link does not work for them. So:
+   - Before every `am render` or `am patch`, start the server detached (PowerShell; harmless if it is already running):
+     `Start-Process node -ArgumentList &#x27;&quot;C:/Users/Mike/.claude/skills/answer-me-with-html/scripts/am.mjs&quot;&#x27;,&#x27;serve&#x27; -WindowStyle Hidden`
+   - Give the `link:` URL from the render output as the page link. Never give a `file://` link.
+   - For an older page, render its draft or `#am-source` again to get a `link:` line. Each page has its own key.
+
 5. Reply in the terminal with only 2–3 lines: one core conclusion + the page link. The 2–3 line limit is for replies to the user. If a parent agent asked for the page, also return the verification details it asked for (step 1), in full. Do not paste the draft or the HTML back into the terminal. Write this reply after the render, as the last step of the turn: render the page first, then reply. No tool call comes after the reply, except the choice tool that puts the page&#x27;s asks to the user: when the page has asks and your host can ask questions (Claude Code&#x27;s AskUserQuestion), write this reply first — the page link on its last line — and call that tool right after it, so the user opens the page before answering. Asking first leaves the user answering questions about a page they have not seen. That tool shows the question and the option labels as text: an option preview stays on the page and does not reach the user there, so do not rely on it when the choice goes through that tool.
    If the render output has a `link:` line, the user runs `am serve`: use that URL as the page link instead, with the URL as the label too, and skip the local-file links below. Never start `am serve` yourself; only the user starts it.
    Otherwise, in DeepSeek Harness, write a Markdown link directly to the absolute path from the `✓` line, with the path as the label too: `[C:/Users/Name/My Pages/page.html](&lt;C:/Users/Name/My Pages/page.html&gt;)` on Windows or `[/abs/path.html](&lt;/abs/path.html&gt;)` on macOS/Linux. Use forward slashes on Windows and angle brackets around the destination so spaces work. These path links open the Document Preview panel.
@@ -2432,6 +2458,15 @@ Every sentence on the page gives the reader one fact they need. The idea comes f
 - Write steps as commands, one action each, with the condition first: &quot;If the build fails, read the log.&quot;
 - When you have not checked a fact, say so and say how to check it. Do not hide it behind &quot;probably&quot; or `可能`.
 - List every item, or say where the full list is. Do not end a list with &quot;etc.&quot; or `等`.
+
+**Explanation requests (local rule).** When the user asks to understand or learn something, or asks why or when to use it, explain more than the rules above and section 4 require:
+   - Open with the problem each thing solves.
+   - Add a diagram for each choice or flow. A diagram may repeat what a table says here.
+   - Give each item a use case, a toy example and when to skip it. Mark made-up examples as illustrative.
+   - Use plain words and define each new term.
+   - Use `template: doc`.
+
+Summaries and status reports stay short.
 
 `am render` checks part of this and only warns by default (`style: 80`); with `style: strict` a draft that fails produces no page; `style: off` turns the check off. Each warning comes with its fix:
 
@@ -2942,7 +2977,7 @@ Use `references/audit-prompt.md` as the checklist. Execute the audit directly wi
 Return:
 
 - First, one scorecard table with four columns: Status (emoji plus label, e.g. `✅ Present`), Artifact, Evidence, Gap. One row per artifact, all 8. Put the `X/8 ✅, Y/8 ⚠️, Z/8 ❌` count above the table and the status legend from the output format below it, so the reader does not have to ask what each emoji means. Do not repeat the artifacts as separate sections.
-- Top 3 highest-leverage gaps with effort estimate and what each unlocks.
+- Every gap triaged into four tiers: **Critical**, **High**, **Medium**, **Low** (definitions under &quot;Priority tiers&quot;). Always list all four tiers and write &quot;None&quot; for an empty one. Give each gap an effort estimate and what fixing it unlocks, and order gaps within a tier by leverage over effort.
 - Notable strengths.
 - Stack-specific observations.
 
@@ -2953,12 +2988,21 @@ For Symphony modes, additionally return:
 - Minimum blockers before unattended orchestration, including missing live tracker preflight when a tracker integration is in scope.
 - One recommended smoke-ticket eval shape for this repo.
 
-Keep the report scannable: cover every gap found, skip sections with nothing to report, and go deeper only when the user asks for depth.
+Keep the report scannable: cover every gap found, skip sections with nothing to report (except the four priority tiers, which always appear), and go deeper only when the user asks for depth.
+
+### Priority tiers
+
+Put every gap in exactly one tier. Judge by the repo&#x27;s real use, not by the framework alone: a gap that only matters for unattended agents is Low when the user runs none.
+
+- **Critical:** broken, unsafe, or blocking. Fix now (for example, an agent can destroy data or leak secrets, or CI cannot pass).
+- **High:** a major reliability or workflow win. Fix soon.
+- **Medium:** real friction or drift. Fix when convenient.
+- **Low:** minor polish or nits. Safe to skip.
 
 ### Phase 4 — Mode-specific follow-up
 
 - **`audit`**: stop after the report. Do not edit.
-- **`audit+fix`**: fix the top 3 baseline gaps, or fewer if the safe scope is smaller.
+- **`audit+fix`**: fix up to 3 baseline gaps, highest tier first (Critical, then High, then Medium), or fewer if the safe scope is smaller. Leave Low gaps alone unless asked.
 - **`symphony-readiness`**: audit baseline plus Symphony overlay. Do not edit.
 - **`audit+fix:symphony`**: fix the smallest set of blockers that moves the repo toward unattended ticket execution. Prefer workflow contract, disposable bootstrap, validation/evidence, and smoke eval over cosmetic docs.
 - **`focus:&lt;artifact&gt;`**: read-only by default; skip the full audit and audit only that artifact. For focused edits, use the normal `audit+fix` mode and state the artifact scope in natural language, e.g. `audit+fix, focus pre-commit`.
@@ -2982,7 +3026,7 @@ Show:
 - Updated scorecard (`X/8 → Y/8 ✅`).
 - File paths changed.
 - Verification evidence.
-- Remaining gaps ranked by leverage and effort.
+- Remaining gaps in the four priority tiers (Critical, High, Medium, Low), with &quot;None&quot; for an empty tier.
 
 ## Stack references
 
@@ -3053,10 +3097,20 @@ Include only for ML research repos (see &quot;ML research repo checks&quot;).
 | ⚠️ Partial | Evidence protocol | ... | ... |
 | ❌ Missing | Unattended safety policy | ... | ... |
 
-## Top 3 highest-leverage gaps
-1. **{name}** — what to add, est. effort, what unlocks
-2. ...
-3. ...
+## Gaps by priority
+Every gap appears once. Always list all four tiers, and write &quot;None&quot; for an empty one.
+
+### Critical
+- **{name}** — what to add, est. effort, what unlocks
+
+### High
+- ...
+
+### Medium
+- ...
+
+### Low
+- ...
 
 ## Symphony readiness overlay
 Include only for `symphony-readiness` and `audit+fix:symphony`.
