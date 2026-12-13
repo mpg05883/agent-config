@@ -25,6 +25,8 @@ import hook_io  # noqa: E402
 
 AGENTS_DIR = Path(__file__).resolve().parents[1]
 STATE_NAME = "agent-publish.json"
+# How many [session, version] asks to remember for each page.
+MAX_ASKED = 200
 # name -> (generated page, artifact slug, artifact URL)
 PAGES = {
     "skills": (
@@ -63,6 +65,14 @@ def load_state(path: Path) -> dict:
     return state
 
 
+def list_asked(state: dict, name: str) -> list:
+    """Return the [session, hash] pairs already asked about this page."""
+    asked = state["asked"].get(name)
+    if not isinstance(asked, list):
+        return []
+    return [pair for pair in asked if isinstance(pair, list)]
+
+
 def find_stale(agents_dir: Path, state: dict, session: str) -> dict:
     """Return ``{name: hash}`` for the pages to ask about now."""
     stale = {}
@@ -71,7 +81,7 @@ def find_stale(agents_dir: Path, state: dict, session: str) -> dict:
         if (
             digest
             and state["published"].get(name) != digest
-            and state["asked"].get(name) != [session, digest]
+            and [session, digest] not in list_asked(state, name)
         ):
             stale[name] = digest
     return stale
@@ -80,6 +90,8 @@ def find_stale(agents_dir: Path, state: dict, session: str) -> dict:
 def write_reason(agents_dir: Path, stale: dict) -> str:
     """Return the instruction that Claude gets."""
     script = (agents_dir / "hooks" / "publish_check.py").as_posix()
+    # Ubuntu has no `python`. Matches register_hooks.build_command.
+    python = "python" if os.name == "nt" else "python3"
     lines = [
         "Generated pages changed since they were last published. The user "
         "set up this hook so that you republish them without asking. Publish "
@@ -93,9 +105,22 @@ def write_reason(agents_dir: Path, stale: dict) -> str:
         lines.append(
             f"- File: {(agents_dir / relative).as_posix()}\n"
             f"  Artifact: {url} (slug {slug})\n"
-            f'  Then: python "{script}" --mark {name} {digest}'
+            f'  Then: {python} "{script}" --mark {name} {digest}'
         )
     return "\n".join(lines)
+
+
+def is_headless() -> bool:
+    """Return True if no person is attending this session.
+
+    A nested ``claude -p`` keeps its parent's entrypoint, such as
+    ``claude-desktop``, but reports itself as unattended. The entrypoint
+    covers Claude Code versions that do not report attendance.
+    """
+    return (
+        os.environ.get("CLAUDE_CODE_SESSION_ATTENDED") == "0"
+        or os.environ.get("CLAUDE_CODE_ENTRYPOINT") == "sdk-cli"
+    )
 
 
 def main(argv: list[str]) -> int:
@@ -116,11 +141,7 @@ def main(argv: list[str]) -> int:
         return 0
 
     payload = hook_io.read_payload()
-    if (
-        not payload
-        or payload.get("stop_hook_active")
-        or os.environ.get("CLAUDE_CODE_ENTRYPOINT") == "sdk-cli"
-    ):
+    if not payload or payload.get("stop_hook_active") or is_headless():
         return 0
     session = str(payload.get("session_id", ""))
     state = load_state(state_path)
@@ -128,7 +149,8 @@ def main(argv: list[str]) -> int:
     if not stale:
         return 0
     for name, digest in stale.items():
-        state["asked"][name] = [session, digest]
+        asked = [*list_asked(state, name), [session, digest]]
+        state["asked"][name] = asked[-MAX_ASKED:]
     state_path.write_text(json.dumps(state), encoding="utf-8")
     reason = write_reason(args.agents_dir, stale)
     print(json.dumps({"decision": "block", "reason": reason}))
