@@ -166,3 +166,28 @@ def test_js_merge_matches_python():
         # JSON.stringify drops an undefined proposed_tests.
         got.setdefault("proposed_tests", [])
         assert got == want
+
+
+@needs_node
+def test_js_unexplained_failure_is_rerun_in_full():
+    body = cut_js("const isSerious", "const allFindings")
+    script = (
+        "const prompts = [], REVIEW = {}\n"
+        "const reviewPrompt = (name, baseline, recheck) => recheck\n"
+        "const agent = async p => (prompts.push(p ?? null), null)\n"
+        "const parallel = t => Promise.all(t.map(f => f()))\n"
+        + body
+        + "results.a = { passed: false, findings: [] }\n"
+        "results.b = { passed: false, findings: [{ severity: 'High' }] }\n"
+        "const problems = [{ verifier: 'a' }, { verifier: 'b' }]\n"
+        "verify(['a', 'b'], {}, 1, problems).then(\n"
+        "  () => console.log(JSON.stringify(prompts)))\n"
+    )
+    assert run_node(script, None) == [None, [{"verifier": "b"}]]
+
+
+def test_has_serious_finding():
+    check = load_py("has_serious_finding")["has_serious_finding"]
+    assert not check({"findings": []})
+    assert not check({"findings": [{"severity": "Low"}]})
+    assert check({"findings": [{"severity": "High"}]})

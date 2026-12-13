@@ -412,6 +412,14 @@ def merge_recheck(before, after):
     return merged
 
 
+def has_serious_finding(result):
+    """Whether a result names something a narrow re-check can look at."""
+    return any(
+        f["severity"] in ("Critical", "High")
+        for f in result.get("findings", [])
+    )
+
+
 def build_verifier_prompt(
     name, base_ref, plan_summary, baseline_result, recheck=None
 ):
@@ -879,6 +887,12 @@ async def _run_workflow():
         log(f"Round {round_num} baseline passed={baseline['passed']}")
 
         verifiers_to_rerun = list(failing_verifiers)
+        # A failure that names no serious finding is run again in full.
+        narrow = {
+            name
+            for name in verifiers_to_rerun
+            if has_serious_finding(results_by_verifier[name])
+        }
         if verifiers_to_rerun:
             rerun_results = await parallel(
                 verifiers_to_rerun,
@@ -888,13 +902,17 @@ async def _run_workflow():
                     recheck=(
                         commit_1,
                         [f for f in blocking if f["verifier"] == name],
-                    ),
+                    )
+                    if name in narrow
+                    else None,
                 ),
             )
             for name, res in zip(verifiers_to_rerun, rerun_results):
                 res["verifier"] = name
-                results_by_verifier[name] = merge_recheck(
-                    results_by_verifier[name], res
+                results_by_verifier[name] = (
+                    merge_recheck(results_by_verifier[name], res)
+                    if name in narrow
+                    else res
                 )
 
         remaining = collect_blocking_findings(results_by_verifier)

@@ -196,14 +196,16 @@ const mergeRecheck = (before, after) => before ? {
 const results = {}
 const unfinished = new Set()
 async function verify(names, baseline, round, problems) {
+  // A failure that names no serious finding leaves nothing to re-check: run it in full.
+  const narrow = new Set(names.filter(name => round && results[name]?.findings.some(isSerious)))
   const outputs = await parallel(names.map(name => () => agent(
-    reviewPrompt(name, baseline, problems?.filter(p => p.verifier === name)),
+    reviewPrompt(name, baseline, narrow.has(name) ? problems.filter(p => p.verifier === name) : undefined),
     { label: round ? `${name} (round ${round})` : name, phase: 'Verify', schema: REVIEW },
   )))
   // A dead agent keeps its earlier findings: they are still open.
   names.forEach((name, i) => {
     if (outputs[i]) {
-      results[name] = round ? mergeRecheck(results[name], outputs[i]) : outputs[i]
+      results[name] = narrow.has(name) ? mergeRecheck(results[name], outputs[i]) : outputs[i]
       unfinished.delete(name)
     } else unfinished.add(name)
   })
