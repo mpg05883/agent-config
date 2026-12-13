@@ -16,6 +16,8 @@ Flag: `[auto]` = a subagent can finish this unattended (concrete spec, one or tw
 
 ## Later
 
+- [ ] `[infra]` **Add global PreToolUse safety guard hook** — Block destructive edits/deletes on `.env`, existing `data/` files, and `experiments/*/results/` in `~/.agents/hooks/` and wire into Claude Code and Codex.
+
 - [ ] `[infra]` **Consider deny/ask permission rules in `~/.claude/settings.json`** — Proposed: deny `Edit(**/data/raw/**)`, `Read(**/.env)` and `git push --force *`; ask on delete commands and `Edit(**/checkpoints/**)`. Deferred 2026-12-12 ("Not now"). Rules are untested and do not stop scripts.
 
 - [ ] `[infra]` **Add a git-level pre-commit check to mtbench, fwp4tsf and ggl-project** — The global `hooks/pre_commit_check.py` is an agent-only `PreToolUse` hook, so it runs only when an agent's Bash call matches `git commit`. A plain `git commit` in a terminal or VS Code, a cloud agent, a collaborator or a fresh machine skips it, and problems only surface in CI. Run the same ruff check (`ruff check` and `ruff format --check`) as a real git `pre-commit` hook in each repo, for example through `.pre-commit-config.yaml`. Keep it fast: no tests, since the mtbench suite takes about 112 s. Smaller related gaps from the same research: `hooks/post_edit.py` checks only `E501,W505` (add `F,E9` so undefined names surface right after an edit), the hook fails open if ruff errors. Done: `scripts/` is now in `FORMAT_DIRS` in `hooks/pre_commit_check.py` (a50419e). Replaces "Respond to rebuild audit feedback on hooks": the audits did not say hooks fail to check incorrect code, and the source chats are the mtbench Repository readiness audit and its side chat "Global hooks preventing bad commits".
