@@ -6,8 +6,8 @@ Chains Python edit hygiene in order (no race conditions):
   2. wrap_comments.wrap_file(<file>)  (79-char docstring/comment wrap)
   3. ruff check --select E501,W505 <file>
 
-Skips non-.py files and anything under a data/ folder. Passes if ruff is
-unavailable.
+Skips non-.py files and anything under the top-level data/ folder. Passes
+if ruff is unavailable.
 """
 
 from __future__ import annotations
@@ -52,7 +52,7 @@ def find_edited_files(payload: dict, cwd: Path) -> list[Path]:
         inside = path.relative_to(cwd) if path.is_relative_to(cwd) else path
         if (
             path.suffix.lower() == ".py"
-            and "data" not in inside.parts[:-1]
+            and inside.parts[:1] != ("data",)
             and path.is_file()
             and path not in files
         ):
@@ -72,6 +72,8 @@ def tidy_file(path: Path, cwd: Path) -> str:
                 cwd=run_dir,
                 capture_output=True,
                 text=True,
+                encoding="utf-8",
+                errors="replace",
             )
         except OSError:
             return None

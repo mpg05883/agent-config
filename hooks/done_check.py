@@ -15,6 +15,8 @@ compares with ``origin/main``.
 from __future__ import annotations
 
 import json
+import os
+import signal
 import subprocess
 import sys
 from pathlib import Path
@@ -82,6 +84,48 @@ def read_test_command(root: Path) -> str | None:
     return command.get("done_test_command") or None
 
 
+def kill_tree(process: subprocess.Popen) -> None:
+    """Kill a process and everything it started."""
+    if os.name == "nt":
+        subprocess.run(
+            ["taskkill", "/F", "/T", "/PID", str(process.pid)],
+            capture_output=True,
+        )
+    else:
+        try:
+            os.killpg(process.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+
+
+def run_command(command: str | list[str], root: Path) -> tuple[int, str]:
+    """Return the exit code and output of a check.
+
+    Raises:
+        subprocess.TimeoutExpired: The check ran past TEST_TIMEOUT. Its
+            whole process tree is killed first, or a hung test would keep
+            the output pipes open.
+    """
+    process = subprocess.Popen(
+        command,
+        shell=isinstance(command, str),
+        cwd=root,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        start_new_session=os.name != "nt",
+    )
+    try:
+        output, _ = process.communicate(timeout=TEST_TIMEOUT)
+    except subprocess.TimeoutExpired:
+        kill_tree(process)
+        process.communicate()
+        raise
+    return process.returncode, output
+
+
 def run_checks(root: Path, files: list[str]) -> list[str]:
     """Return one report per failing check."""
     problems = []
@@ -99,26 +143,16 @@ def run_checks(root: Path, files: list[str]) -> list[str]:
         is_shell = isinstance(command, str)
         label = command if is_shell else " ".join(command)
         try:
-            result = subprocess.run(
-                command,
-                shell=is_shell,
-                cwd=root,
-                capture_output=True,
-                text=True,
-                encoding="utf-8",
-                errors="replace",
-                timeout=TEST_TIMEOUT,
-            )
+            returncode, output = run_command(command, root)
         except subprocess.TimeoutExpired:
             problems.append(f"$ {label}\nTimed out after {TEST_TIMEOUT} s.")
             continue
         except OSError:
             continue
         # A ruff exit of 2 or more is a setup error, not a finding.
-        failed = result.returncode != 0 if is_shell else result.returncode == 1
+        failed = returncode != 0 if is_shell else returncode == 1
         if failed:
-            output = (result.stdout + result.stderr).strip()[-3000:]
-            problems.append(f"$ {label}\n{output}")
+            problems.append(f"$ {label}\n{output.strip()[-3000:]}")
     return problems
 
 

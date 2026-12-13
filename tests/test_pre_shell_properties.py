@@ -83,14 +83,15 @@ def build_prior_settings(rng):
     entries = []
     if rng.random() < 0.7:
         ours = [
-            command_hook("python3 /old/hooks/pre_pr_deslop.py"),
-            command_hook("python /old/hooks/pre_commit_check.py"),
+            command_hook("python3 /old/.agents/hooks/pre_pr_deslop.py"),
+            command_hook("python /old/.agents/hooks/pre_commit_check.py"),
         ]
         matcher = rng.choice(("Bash", "Bash|PowerShell"))
         entries.append({"matcher": matcher, "hooks": ours})
     for index in range(rng.randrange(3)):
         matcher = rng.choice(("Read", "Bash|PowerShell", "mcp__other__.*"))
-        hooks = [command_hook(f"user{index}.sh")]
+        name = rng.choice(("run.sh", "me/hooks/post_edit.py"))
+        hooks = [command_hook(f"user{index}/{name}")]
         entries.append({"matcher": matcher, "hooks": hooks})
     rng.shuffle(entries)
     return {"hooks": {"PreToolUse": entries}} if entries else {}

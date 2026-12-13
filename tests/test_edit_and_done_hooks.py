@@ -1,9 +1,11 @@
 """Tests for post_edit.py, done_check.py and setup.sh --hooks-only."""
 
+import importlib.util
 import json
 import os
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -12,6 +14,16 @@ from test_sync import BASH
 ROOT = Path(__file__).resolve().parents[1]
 LONG_LINE = 'A = "' + "x" * 90 + '"\n'
 PASS_COMMAND = f'"{Path(sys.executable).as_posix()}" check.py'
+
+
+def load_hook(name):
+    """Import a hook module to test its functions directly."""
+    spec = importlib.util.spec_from_file_location(
+        name, ROOT / "hooks" / f"{name}.py"
+    )
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
 def run_hook(script, payload):
@@ -160,3 +172,48 @@ def test_hooks_only_touches_only_hook_files(tmp_path):
         ".codex/hooks.json",
         ".gemini/config/hooks.json",
     ]
+
+
+def test_hung_test_command_is_killed_and_reported(repo, monkeypatch):
+    done_check = load_hook("done_check")
+    monkeypatch.setattr(done_check, "TEST_TIMEOUT", 2)
+    sleeper = f'"{Path(sys.executable).as_posix()}" -c "import time; '
+    sleeper += 'time.sleep(60)"'
+    monkeypatch.setattr(done_check, "read_test_command", lambda _: sleeper)
+    started = time.monotonic()
+    problems = done_check.run_checks(repo, [])
+    assert time.monotonic() - started < 30
+    assert "Timed out" in problems[0]
+
+
+def test_non_ascii_repo_path_and_output(tmp_path):
+    folder = tmp_path / "café"
+    folder.mkdir()
+    target = folder / "long.py"
+    target.write_text('A = "' + "ā" * 90 + '"\n', encoding="utf-8")
+    payload = {"cwd": str(folder), "tool_input": {"file_path": str(target)}}
+    result = subprocess.run(
+        [sys.executable, str(ROOT / "hooks" / "post_edit.py")],
+        input=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
+        capture_output=True,
+    )
+    assert b"E501" in result.stderr
+
+
+def test_only_a_top_level_data_folder_is_skipped(tmp_path):
+    target = tmp_path / "src" / "data" / "loader.py"
+    target.parent.mkdir(parents=True)
+    target.write_text("A=1\n", encoding="utf-8")
+    payload = {"cwd": str(tmp_path), "tool_input": {"file_path": str(target)}}
+    run_hook("post_edit.py", payload)
+    assert target.read_text(encoding="utf-8") == "A = 1\n"
+
+
+def test_snapshot_skips_large_untracked_files(repo, monkeypatch):
+    hook_io = load_hook("hook_io")
+    monkeypatch.setattr(hook_io, "MAX_UNTRACKED_BYTES", 100)
+    before = hook_io.snapshot_tree(repo)
+    (repo / "weights [1].bin").write_bytes(b"x" * 1000)
+    assert hook_io.snapshot_tree(repo) == before
+    (repo / "small.txt").write_text("y\n", encoding="utf-8")
+    assert hook_io.snapshot_tree(repo) != before

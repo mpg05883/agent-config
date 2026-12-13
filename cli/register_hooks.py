@@ -58,20 +58,26 @@ def build_hook(command: str, timeout: int, **extra: str) -> dict:
     }
 
 
-def is_ours(hook: object) -> bool:
+def is_ours(hook: object, agents_dir: Path) -> bool:
+    """Return True for a hook that an earlier run of this script added."""
     if not isinstance(hook, dict):
         return False
     if hook.get("type") == "prompt":
         return OLD_STOP_PROMPT in str(hook.get("prompt", ""))
     command = str(hook.get("command", "")).replace("\\", "/")
+    # Only this repo's own folders, so a user's post_edit.py elsewhere stays.
+    roots = ("/.agents", agents_dir.as_posix())
     return any(
-        f"/{folder}/{script}" in command
+        f"{root}/{folder}/{script}" in command
+        for root in roots
         for folder in ("hooks", "scripts")
         for script in OUR_SCRIPTS
     )
 
 
-def replace_entries(hooks: dict, wanted: dict[str, list[dict]]) -> None:
+def replace_entries(
+    hooks: dict, wanted: dict[str, list[dict]], agents_dir: Path
+) -> None:
     """Drop this repo's old hooks from every event, then add wanted."""
     for event, entries in list(hooks.items()):
         if not isinstance(entries, list):
@@ -83,7 +89,7 @@ def replace_entries(hooks: dict, wanted: dict[str, list[dict]]) -> None:
             ):
                 kept.append(entry)
                 continue
-            others = [h for h in entry["hooks"] if not is_ours(h)]
+            others = [h for h in entry["hooks"] if not is_ours(h, agents_dir)]
             if others:
                 kept.append({**entry, "hooks": others})
         hooks[event] = kept
@@ -192,7 +198,9 @@ def write_config(path: Path, data: dict) -> None:
     os.replace(scratch, path)
 
 
-def register_hooks_table(path: Path, wanted: dict[str, list[dict]]) -> None:
+def register_hooks_table(
+    path: Path, wanted: dict[str, list[dict]], agents_dir: Path
+) -> None:
     """Register into a file that keeps its events under a "hooks" key."""
     data = load_config(path)
     if data is None:
@@ -201,7 +209,7 @@ def register_hooks_table(path: Path, wanted: dict[str, list[dict]]) -> None:
     if not isinstance(hooks, dict):
         print(f"  [warn] hooks in {path} is not an object", file=sys.stderr)
         return
-    replace_entries(hooks, wanted)
+    replace_entries(hooks, wanted, agents_dir)
     write_config(path, data)
     print(f"  [ok] {path}")
 
@@ -229,6 +237,7 @@ def main(argv: list[str]) -> int:
     register_hooks_table(
         args.home / ".claude" / "settings.json",
         build_claude_hooks(args.agents_dir),
+        args.agents_dir,
     )
     register_agy(
         args.home / ".gemini" / "config" / "hooks.json", args.agents_dir
@@ -236,6 +245,7 @@ def main(argv: list[str]) -> int:
     register_hooks_table(
         args.home / ".codex" / "hooks.json",
         build_codex_hooks(args.agents_dir),
+        args.agents_dir,
     )
     return 0
 

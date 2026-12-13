@@ -10,11 +10,18 @@ import sys
 import tempfile
 from pathlib import Path
 
+MAX_UNTRACKED_BYTES = 5 * 1024 * 1024
+
 
 def read_payload() -> dict:
     """Return the hook's stdin JSON, or an empty dict if it is unusable."""
+    # Agents send UTF-8, which Windows would otherwise read as cp1252.
+    stream = getattr(sys.stdin, "buffer", sys.stdin)
     try:
-        payload = json.loads(sys.stdin.read())
+        raw = stream.read()
+        payload = json.loads(
+            raw.decode("utf-8") if isinstance(raw, bytes) else raw
+        )
     except ValueError:
         return {}
     return payload if isinstance(payload, dict) else {}
@@ -74,7 +81,8 @@ def snapshot_tree(root: Path) -> str | None:
     """Return the git tree id of the work tree, untracked files included.
 
     Committing does not change it, but editing a file does. Ignored files
-    are left out, and the real index is not touched.
+    and large untracked ones, such as checkpoints, are left out so they are
+    not copied into the git dir. The real index is not touched.
     """
     index = find_git_path(root, "index")
     with tempfile.TemporaryDirectory() as tmp:
@@ -83,9 +91,27 @@ def snapshot_tree(root: Path) -> str | None:
             # Keeps git's file timestamps, so unchanged files are not read.
             shutil.copy2(index, scratch)
         env = {**os.environ, "GIT_INDEX_FILE": str(scratch)}
-        if run_git(root, "add", "--all", env=env) is None:
+        skips = [
+            f":(exclude,literal){name}"
+            for name in find_large_untracked(root, env)
+        ]
+        if run_git(root, "add", "--all", "--", ".", *skips, env=env) is None:
             return None
         return run_git(root, "write-tree", env=env)
+
+
+def find_large_untracked(root: Path, env: dict[str, str]) -> list[str]:
+    """Return the untracked files over MAX_UNTRACKED_BYTES."""
+    listed = run_git(
+        root, "ls-files", "--others", "--exclude-standard", "-z", env=env
+    )
+    return [
+        name
+        for name in (listed or "").split("\0")
+        if name
+        and (root / name).is_file()
+        and (root / name).stat().st_size > MAX_UNTRACKED_BYTES
+    ]
 
 
 def find_ruff(root: Path) -> list[str] | None:
