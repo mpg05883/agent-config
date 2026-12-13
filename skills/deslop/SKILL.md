@@ -1,7 +1,6 @@
 ---
 name: deslop
-description: "Clean AI-generated code slop (extra comments, abnormal defensive checks, type-escape casts, deep nesting) from the current branch diff before review or PR, preserving behavior."
-disable-model-invocation: true
+description: "Clean AI-generated code slop (extra comments, abnormal defensive checks, type-escape casts, deep nesting) from the current branch diff, preserving behavior. Use before review, and before opening a PR by any route: gh pr create, gh_pr.py create, or the GitHub MCP create_pull_request tool."
 ---
 
 # Deslop

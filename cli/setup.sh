@@ -262,7 +262,7 @@ if agy_data is not None:
     agy_data["pre-pr-deslop"] = {
         "PreToolUse": [
             {
-                "matcher": "run_command",
+                "matcher": "run_command|.*create_pull_request",
                 "hooks": [
                     {
                         "type": "command",
@@ -343,9 +343,20 @@ if claude_data is not None:
             [("link_skills.py", 10), ("build_cheatsheet.py", 10)],
             os.path.join(agents_dir, "scripts"),
         )
+        # Earlier installs used a Bash-only matcher. Rename it, so the same
+        # hooks are not registered twice.
+        for entry in hooks.get("PreToolUse", []):
+            if isinstance(entry, dict) and entry.get("matcher") == "Bash":
+                if "pre_pr_deslop.py" in json.dumps(entry):
+                    entry["matcher"] = "Bash|PowerShell"
         ensure_command_hooks(
             "PreToolUse",
-            "Bash",
+            "mcp__.*create_pull_request",
+            [("pre_pr_deslop.py", 10)],
+        )
+        ensure_command_hooks(
+            "PreToolUse",
+            "Bash|PowerShell",
             [("pre_pr_deslop.py", 10), ("pre_commit_check.py", 30)],
         )
         ensure_command_hooks(

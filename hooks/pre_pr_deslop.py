@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Autonomous deny-once PreToolUse hook for Antigravity and Claude Code.
 
-On the first real `gh pr create` command in a session+cwd, denies the call and
-instructs the agent to read and run `deslop/SKILL.md` on the branch diff, then
-retry `gh pr create`. Subsequent `gh pr create` calls in the same session+cwd
-pass through untouched. All non-PR commands pass through untouched (never emits
-an unconditional allow).
+On the first PR-creating call in a session+cwd, denies it and instructs the
+agent to run `deslop/SKILL.md` on the branch diff, then retry. A PR-creating
+call is `gh pr create`, `gh_pr.py create`, or a `create_pull_request` MCP
+tool. Later PR calls in the same session+cwd pass through untouched, as does
+everything else.
 """
 
 from __future__ import annotations
@@ -23,14 +23,25 @@ DESLOP_SKILL_PATH = str(
 REASON = (
     "Pre-PR deslop gate (autonomous): before opening a PR, read "
     f"{DESLOP_SKILL_PATH} and run it on the current branch diff (clean AI "
-    f"slop, "
-    "preserve behavior, and re-verify tests). Once done, retry `gh pr create`."
+    "slop, preserve behavior, and re-verify tests). Once done, retry "
+    "the same call."
 )
 
 # Matches a command segment whose executable is `gh pr create` (with optional
 # leading env assignments or PowerShell call operator `&`).
 SEGMENT_PR_RE = re.compile(
     r"^\s*(?:&\s+)?(?:[A-Za-z_][A-Za-z0-9_]*=\S+\s+)*(?:gh(?:\.exe)?)\s+pr\s+create(?:\s|$)",
+    re.IGNORECASE,
+)
+
+# Matches Python running the gh-pr skill's `gh_pr.py create`.
+SEGMENT_SCRIPT_RE = re.compile(
+    r"^\s*(?:&\s+)?(?:[A-Za-z_][A-Za-z0-9_]*=\S+\s+)*"
+    r"(?:uv\s+run\s+(?:--\S+\s+)*)?"
+    r"(?:(?:\"[^\"]*|'[^']*|\S*)(?:python[\d.]*|py)(?:\.exe)?[\"']?\s+"
+    r"(?:-\S+\s+)*)?"
+    r"(?:\"[^\"]*gh_pr\.py\"|'[^']*gh_pr\.py'|\S*gh_pr\.py)\s+"
+    r"(?:--repo(?:=|\s+)\S+\s+)?create(?:\s|$)",
     re.IGNORECASE,
 )
 
@@ -81,8 +92,22 @@ def split_unquoted_segments(cmd: str) -> list[str]:
 
 def is_pr_create_command(cmd: str) -> bool:
     return any(
-        SEGMENT_PR_RE.match(seg) for seg in split_unquoted_segments(cmd)
+        SEGMENT_PR_RE.match(seg) or SEGMENT_SCRIPT_RE.match(seg)
+        for seg in split_unquoted_segments(cmd)
     )
+
+
+def is_pr_create_call(tool: str, args: dict, command_key: str) -> bool:
+    """Return True if a tool call would open a pull request."""
+    if tool.endswith("create_pull_request"):
+        return True
+    # Some agents route MCP calls through one generic tool that names the
+    # real tool in its arguments.
+    if "mcp" in tool.lower() and any(
+        str(value).endswith("create_pull_request") for value in args.values()
+    ):
+        return True
+    return is_pr_create_command(str(args.get(command_key, "")))
 
 
 def marker_path(session_key: str, cwd: str) -> Path:
@@ -122,10 +147,10 @@ def main() -> int:
     if "toolCall" in payload:
         tool_call = payload.get("toolCall") or {}
         args = tool_call.get("args") or {}
-        cmd = str(args.get("CommandLine", ""))
         session_key = str(payload.get("conversationId") or "agy-default")
-        if is_pr_create_command(cmd) and check_and_mark_first_attempt(
-            session_key, cwd
+        tool = str(tool_call.get("name", ""))
+        if is_pr_create_call(tool, args, "CommandLine") and (
+            check_and_mark_first_attempt(session_key, cwd)
         ):
             print(json.dumps({"decision": "deny", "reason": REASON}))
         else:
@@ -135,10 +160,10 @@ def main() -> int:
     # Claude Code format: {"tool_name": "Bash", "tool_input": {"command":
     # "..."}}
     tool_input = payload.get("tool_input") or {}
-    cmd = str(tool_input.get("command", ""))
     session_key = str(payload.get("session_id") or "claude-default")
-    if is_pr_create_command(cmd) and check_and_mark_first_attempt(
-        session_key, cwd
+    tool = str(payload.get("tool_name", ""))
+    if is_pr_create_call(tool, tool_input, "command") and (
+        check_and_mark_first_attempt(session_key, cwd)
     ):
         print(
             json.dumps(
