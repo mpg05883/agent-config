@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
 """Report which shared skills get used, to decide which ones to remove.
 
-Sources (both already recorded by the tools, so no tracking hook is needed):
+Sources (all already recorded by the tools, so no tracking hook is needed):
   - Claude Code: `skillUsage` in ~/.claude.json (lifetime count, last use).
   - Codex: sessions in ~/.codex/sessions that invoke a skill or open its
     installed SKILL.md. Non-interactive `codex exec` runs are skipped.
-Only this machine is counted. Gemini, Grok, web chat and remote hosts are not,
-so skills-extra/gemini/ and web/skills/ are left out. Requires Python 3.12+.
+  - Antigravity: transcripts in ~/.gemini/antigravity/brain/*/
+    .system_generated/logs/transcript.jsonl that invoke a skill via slash
+    command or open its installed SKILL.md with read_file/view_file.
+Only this machine is counted. Grok, web chat and remote hosts are not, so
+web/skills/ is left out. Requires Python 3.12+.
 
 Verdicts:
   KEEP    used within the window
@@ -35,9 +38,20 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 HOME = Path.home()
-SKILL_ROOTS = ("skills", "skills-extra/non-claude")
+SKILL_ROOTS = ("skills", "skills-extra/non-claude", "skills-extra/gemini")
 VERDICTS = ("REMOVE?", "CHECK", "NEW", "KEEP")
 PROMOTE_PER_WEEK = 5
+
+# Installed copies only: URLs, builtin skills and plugin caches must not
+# credit a local skill.
+OPENED_SKILL_RE = re.compile(
+    r"\.(?:agents|codex|claude|gemini[\\/]+config)[\\/]+"
+    r"(?:skills-extra[\\/]+(?:non-claude|gemini)|web[\\/]+skills|"
+    r"(?:non-(?:coding|claude)-)?skills)[\\/]+"
+    r"([\w.-]+)[\\/]+SKILL\.md"
+)
+AGY_SKILL_TAG_RE = re.compile(r"<SKILL>(.*?)</SKILL>", re.DOTALL)
+AGY_READ_TOOLS = frozenset({"read_file", "view_file"})
 
 
 def find_skills(repo):
@@ -67,13 +81,6 @@ def claude_usage(name, usage):
 def codex_usage(names, sessions_dir, since):
     """Count recent interactive Codex sessions that used each skill."""
     counts = dict.fromkeys(names, 0)
-    # Installed copies only: URLs and plugin caches must not credit a local
-    # skill.
-    opened = re.compile(
-        r"\.(?:agents|codex|claude)[\\/]+"
-        r"(?:skills-extra[\\/]+non-claude|web[\\/]+skills|(?:non-(?:coding|claude)-)?skills)[\\/]+"
-        r"([\w.-]+)[\\/]+SKILL\.md"
-    )
     invoked = re.compile(r"\s*<skill>\s*<name>([\w.-]+)</name>")
     for path in sessions_dir.rglob("*.jsonl"):
         if path.stat().st_mtime < since:
@@ -103,12 +110,62 @@ def codex_usage(names, sessions_dir, since):
                     call = (
                         payload.get("arguments") or payload.get("input") or ""
                     )
-                    used.update(opened.findall(str(call)))
+                    used.update(OPENED_SKILL_RE.findall(str(call)))
                 elif kind == "message" and payload.get("role") == "user":
                     for part in payload.get("content") or []:
                         match = invoked.match(part.get("text") or "")
                         if match:
                             used.add(match.group(1))
+        for name in used & counts.keys():
+            counts[name] += 1
+    return counts
+
+
+def antigravity_usage(names, brain_dir, since):
+    """Count recent Antigravity sessions that used each skill.
+
+    Args:
+        names: Iterable of tracked skill names.
+        brain_dir: Antigravity brain directory (~/.gemini/antigravity/brain).
+        since: Cutoff epoch timestamp; older transcripts are skipped.
+
+    Returns:
+        Dict mapping each skill name to the number of sessions using it.
+    """
+    counts = dict.fromkeys(names, 0)
+    if not brain_dir.is_dir():
+        return counts
+    for path in brain_dir.glob("*/.system_generated/logs/transcript.jsonl"):
+        try:
+            if path.stat().st_mtime < since:
+                continue
+        except OSError:
+            continue
+        used = set()
+        try:
+            lines = path.open(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        with lines:
+            for line in lines:
+                if "SKILL.md" not in line:
+                    continue
+                try:
+                    record = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                kind = record.get("type")
+                if kind == "USER_INPUT":
+                    content = str(record.get("content") or "")
+                    for block in AGY_SKILL_TAG_RE.findall(content):
+                        used.update(OPENED_SKILL_RE.findall(block))
+                elif kind == "PLANNER_RESPONSE":
+                    for call in record.get("tool_calls") or ():
+                        if call.get("name") not in AGY_READ_TOOLS:
+                            continue
+                        args = call.get("args") or {}
+                        for value in args.values():
+                            used.update(OPENED_SKILL_RE.findall(str(value)))
         for name in used & counts.keys():
             counts[name] += 1
     return counts
@@ -198,6 +255,9 @@ def main():
         )
     skills = find_skills(REPO)
     codex = codex_usage(skills, HOME / ".codex" / "sessions", since)
+    antigravity = antigravity_usage(
+        skills, HOME / ".gemini" / "antigravity" / "brain", since
+    )
 
     rows = []
     suggestions = []
@@ -210,13 +270,16 @@ def main():
         ):
             refs.insert(0, "not linked in Claude")
         result = verdict(
-            last >= since or codex[name] > 0,
+            last >= since or codex[name] > 0 or antigravity[name] > 0,
             added_at(path, REPO) >= since,
             refs,
         )
         recent_claude = count if last >= since else 0
         advice = suggest(
-            result, is_user_only(path), recent_claude + codex[name], days
+            result,
+            is_user_only(path),
+            recent_claude + codex[name] + antigravity[name],
+            days,
         )
         if advice:
             suggestions.append((name, *advice))
@@ -234,19 +297,20 @@ def main():
                 count,
                 last_text,
                 codex[name],
+                antigravity[name],
                 ", ".join(refs[:2]) + more or "-",
             )
         )
 
     print(f"# Skill usage, last {days} days ({time.strftime('%Y-%m-%d')})\n")
-    print("This machine's Claude Code and Codex only.\n")
+    print("This machine's Claude Code, Codex and Antigravity only.\n")
     totals = [f"{sum(r[2] == v for r in rows)} {v}" for v in VERDICTS]
     print(f"{len(rows)} skills: {', '.join(totals)}\n")
     print(
         "| Skill | Verdict | Claude (lifetime) | Claude last used "
-        f"| Codex sessions ({days}d) | Referenced by |"
+        f"| Codex ({days}d) | Antigravity ({days}d) | Referenced by |"
     )
-    print("|---|---|---|---|---|---|")
+    print("|---|---|---|---|---|---|---|")
     for row in sorted(rows):
         print("| " + " | ".join(map(str, row[1:])) + " |")
 
