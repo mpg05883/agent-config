@@ -153,9 +153,9 @@ def test_hooks_only_touches_only_hook_files(tmp_path):
     home = tmp_path / "home"
     home.mkdir()
     agents = tmp_path / "agents"
-    (agents / "cli").mkdir(parents=True)
-    for name in ("setup.sh", "register_hooks.py"):
-        (agents / "cli" / name).write_bytes((ROOT / "cli" / name).read_bytes())
+    for name in ("cli/setup.sh", "scripts/register_hooks.py"):
+        (agents / name).parent.mkdir(parents=True, exist_ok=True)
+        (agents / name).write_bytes((ROOT / name).read_bytes())
     env = {**os.environ, "HOME": home.as_posix()}
     env["AGENTS_DIR"] = agents.as_posix()
     subprocess.run(

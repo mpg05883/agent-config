@@ -78,7 +78,7 @@ fi
 
 register_hooks() {
   echo "==> Registering agent hooks..."
-  "${PYTHON}" "${AGENTS_DIR}/cli/register_hooks.py" --home "${HOME}" --agents-dir "${AGENTS_DIR}"
+  "${PYTHON}" "${AGENTS_DIR}/scripts/register_hooks.py" --home "${HOME}" --agents-dir "${AGENTS_DIR}"
   if git -C "${AGENTS_DIR}" rev-parse --git-dir >/dev/null 2>&1; then
     git -C "${AGENTS_DIR}" config core.hooksPath .githooks
   fi

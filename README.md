@@ -30,6 +30,9 @@ Shared `AGENTS.md`, skills, and Linux setup script for Antigravity, Claude Code,
 | `post_edit.py` | after an edit | Formats Python, wraps comments, reports lines over 79 characters. |
 | `pre_shell.py` | before a shell command or PR tool | Denies `git commit --no-verify`, and opening a pull request until deslop has run on the current code. |
 | `done_check.py` | when the agent stops | Runs ruff on the changed `.py` files, plus the repo's tests if it sets them. Sends failures back up to 3 times. |
+| `protect_paths.py` | before an edit or shell command | Blocks changes to existing `data/` files and removal of a worktree with linked folders. Asks before data, results or checkpoints are deleted. |
+| `protect_runs.py` | before a shell command | Asks before a `--real` run or a job array of more than 10 tasks. |
+| `cleanup_merged.py` | at session start | Deletes merged branches and worktrees when nothing would be lost. |
 
 A repo opts its tests into the done check in `pyproject.toml`:
 
@@ -39,6 +42,13 @@ done_test_command = "uv run pytest -q"
 ```
 
 Commit checks are each repo's git hook, not an agent hook. This repo's is `.githooks/pre-commit`.
+
+**Branch cleanup** deletes nothing until you turn it on. Preview a repo first:
+
+```bash
+python ~/.agents/hooks/cleanup_merged.py --preview
+python ~/.agents/hooks/cleanup_merged.py --enable
+```
 
 **Install only the hooks** (keeps your own `AGENTS.md` and `CLAUDE.md`):
 

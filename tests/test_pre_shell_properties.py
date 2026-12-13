@@ -63,7 +63,7 @@ def register(home):
     subprocess.run(
         [
             sys.executable,
-            str(ROOT / "cli" / "register_hooks.py"),
+            str(ROOT / "scripts" / "register_hooks.py"),
             "--home",
             str(home),
             "--agents-dir",
@@ -141,7 +141,13 @@ def test_agy_and_codex_old_entries_are_replaced(tmp_path):
         "agent-hooks",
     }
     events = json.loads(codex.read_text(encoding="utf-8"))["hooks"]
-    assert set(events) == {"PreToolUse", "PostToolUse", "Stop"}
+    assert set(events) == {
+        "SessionStart",
+        "UserPromptSubmit",
+        "PreToolUse",
+        "PostToolUse",
+        "Stop",
+    }
     assert all(
         "--agent codex" in command
         for event in events

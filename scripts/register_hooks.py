@@ -29,6 +29,10 @@ OUR_SCRIPTS = (
     "pre_shell.py",
     "post_edit.py",
     "done_check.py",
+    "protect_paths.py",
+    "protect_runs.py",
+    "approve_prompt.py",
+    "cleanup_merged.py",
 )
 OLD_AGY_NAMES = ("pre-pr-deslop", "python-quality", "agent-hooks")
 # The Stop prompt that done_check.py replaces.
@@ -36,6 +40,7 @@ OLD_STOP_PROMPT = "check that a verification command ran this turn"
 EDIT_TIMEOUT = 30
 SHELL_TIMEOUT = 30
 STOP_TIMEOUT = 180
+CLEANUP_TIMEOUT = 60
 
 
 def build_command(agents_dir: Path, script: str, *args: str) -> str:
@@ -116,10 +121,17 @@ def build_claude_hooks(agents_dir: Path) -> dict[str, list[dict]]:
         "SessionStart": [
             entry("link_skills.py", 10),
             entry("build_cheatsheet.py", 10),
+            entry("cleanup_merged.py", CLEANUP_TIMEOUT),
         ],
         "PreToolUse": [
             entry("pre_shell.py", SHELL_TIMEOUT, "Bash|PowerShell"),
             entry("pre_shell.py", SHELL_TIMEOUT, "mcp__.*create_pull_request"),
+            entry(
+                "protect_paths.py",
+                SHELL_TIMEOUT,
+                "Bash|PowerShell|Edit|Write|MultiEdit|NotebookEdit",
+            ),
+            entry("protect_runs.py", SHELL_TIMEOUT, "Bash|PowerShell"),
         ],
         "PostToolUse": [
             entry("post_edit.py", EDIT_TIMEOUT, "Edit|Write|MultiEdit")
@@ -140,12 +152,20 @@ def build_codex_hooks(agents_dir: Path) -> dict[str, list[dict]]:
         )
 
     return {
+        "SessionStart": [entry("cleanup_merged.py", CLEANUP_TIMEOUT)],
+        "UserPromptSubmit": [entry("approve_prompt.py", SHELL_TIMEOUT)],
         "PreToolUse": [
             entry(
                 "pre_shell.py",
                 SHELL_TIMEOUT,
                 "Bash|mcp__.*create_pull_request",
-            )
+            ),
+            entry(
+                "protect_paths.py",
+                SHELL_TIMEOUT,
+                "Bash|apply_patch|Edit|Write",
+            ),
+            entry("protect_runs.py", SHELL_TIMEOUT, "Bash"),
         ],
         "PostToolUse": [
             entry("post_edit.py", EDIT_TIMEOUT, "apply_patch|Edit|Write")
@@ -155,15 +175,27 @@ def build_codex_hooks(agents_dir: Path) -> dict[str, list[dict]]:
 
 
 def build_agy_hooks(agents_dir: Path) -> dict:
-    def handler(script: str, timeout: int) -> dict:
-        return build_hook(build_command(agents_dir, script), timeout)
+    def handler(script: str, timeout: int, *args: str) -> dict:
+        command = build_command(agents_dir, script, *args)
+        return build_hook(command, timeout)
 
     return {
+        "SessionStart": [
+            handler("cleanup_merged.py", CLEANUP_TIMEOUT, "--agent", "agy")
+        ],
         "PreToolUse": [
             {
                 "matcher": "run_command|call_mcp_tool|.*create_pull_request",
                 "hooks": [handler("pre_shell.py", SHELL_TIMEOUT)],
-            }
+            },
+            {
+                "matcher": "run_command|edit_file|write_file",
+                "hooks": [handler("protect_paths.py", SHELL_TIMEOUT)],
+            },
+            {
+                "matcher": "run_command",
+                "hooks": [handler("protect_runs.py", SHELL_TIMEOUT)],
+            },
         ],
         "PostToolUse": [
             {

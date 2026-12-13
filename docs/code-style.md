@@ -9,7 +9,7 @@ Global defaults for all repos. A repo's own AGENTS.md, or a doc it links, overri
 
 ## Structure
 
-- Always use `pathlib` for file and directory path operations, not `os` / `os.path`. Use `os` only for functionality that `pathlib` does not have. Example: `scripts/link_skills.py`.
+- Always use `pathlib`, not `os` / `os.path`. Ruff's `PTH` rules check this where a repo selects them. A `noqa` needs a reason. Example: `scripts/link_skills.py`.
 - Target the Python version in the repo's `.python-version` if it exists, otherwise the range in `requires-python` in `pyproject.toml`. Don't use syntax or features newer than that version.
 
 ## Comments and docstrings
