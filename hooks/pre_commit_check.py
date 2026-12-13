@@ -28,7 +28,13 @@ def ruff_prefix(cwd: Path) -> list[str] | None:
 
 
 def is_python_repo(cwd: Path) -> bool:
-    markers = ("pyproject.toml", "ruff.toml", ".ruff.toml", "setup.py", "setup.cfg")
+    markers = (
+        "pyproject.toml",
+        "ruff.toml",
+        ".ruff.toml",
+        "setup.py",
+        "setup.cfg",
+    )
     if any((cwd / m).is_file() for m in markers):
         return True
     return any(cwd.glob("*.py"))
@@ -64,6 +70,19 @@ def main() -> int:
     if not cwd.is_dir() or not is_python_repo(cwd):
         return 0
 
+    # Skip if the repo already enables .githooks/ via core.hooksPath.
+    try:
+        hp = subprocess.run(
+            ["git", "config", "--get", "core.hooksPath"],
+            cwd=str(cwd),
+            capture_output=True,
+            text=True,
+        )
+        if hp.returncode == 0 and hp.stdout.strip():
+            return 0
+    except OSError:
+        pass
+
     ruff = ruff_prefix(cwd)
     if ruff is None:
         return 0
@@ -91,8 +110,9 @@ def main() -> int:
     if not failures:
         return 0
 
-    msg = "Commit blocked: fix these ruff errors, then commit again.\n\n" + "\n\n".join(
-        failures
+    msg = (
+        "Commit blocked: fix these ruff errors, then commit again.\n\n"
+        + "\n\n".join(failures)
     )
     if is_agy:
         print(json.dumps({"decision": "deny", "reason": msg}))
