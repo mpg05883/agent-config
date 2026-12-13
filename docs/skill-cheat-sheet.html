@@ -142,7 +142,7 @@ Two-phase workflow for planning and scaffolding experiments (or EDA). Never scaf
 
 ## Phase 1: Design Doc (Read → Ask → Draft → Approve)
 
-1. **Read existing repo context first.** Inspect `AGENTS.md`, `docs/datasets.md`, `docs/models.md`, and recent folders in `experiments/` before asking anything. Take splits, preprocessing, and baselines from existing docs and code — never re-derive splits or invent metrics. Ask only what is missing.
+1. **Read existing repo context first.** Inspect `AGENTS.md`, `docs/data/` (or dataset docs per `AGENTS.md`), `docs/models.md`, and recent folders in `experiments/` before asking anything. Take splits, preprocessing, and baselines from existing docs and code — never re-derive splits or invent metrics. Ask only what is missing.
 2. **Choose the branch:**
    - **EDA branch:** If the task is exploratory data analysis, skip Baselines, Treatments, and Metrics. Clarify only what is missing for: **Question/purpose**, **Dataset &amp; slice**, **Planned plots**, and **Expected insight**.
    - **Experiment / ablation / sweep / baseline branch:** Ask only what is missing across these 7 items (in one concise batch):
@@ -170,7 +170,7 @@ Once the writeup is approved:
    - `run.sh` (supports `--real` to enable W&amp;B)
    - `download_wandb.sh`
 3. **Register the experiment:** Add a 1-line entry to `experiments/README.md`.
-4. **Follow repo W&amp;B conventions:** Off by default, `.env` identity, `group = &lt;experiment&gt;`, top-level `config.experiment`, `key:value` tags, `job_type`, no `:` in run/artifact names, and error fallback to `disabled`.
+4. **Follow repo W&amp;B and status conventions in `AGENTS.md`** (and track experiment status only in `experiments/README.md`).
 5. **Offer a dev or timing run:** Before submitting real jobs (`--real`, which requires user confirmation), offer a quick local dev run or 1-epoch timing run to verify end-to-end execution and estimate walltime.</pre></td></tr>
 <tr class="s"><td><button type="button" class="t" aria-expanded="false" aria-controls="d-hparam-tuning"><code>/hparam-tuning</code></button></td><td><span class="who">You or agent</span></td><td>You&#x27;re about to tune, or training is unstable</td><td>Gives a tuning playbook</td></tr>
 <tr class="d" id="d-hparam-tuning" hidden><td colspan="4"><h2>Front matter</h2><pre>name: hparam-tuning
@@ -1034,7 +1034,8 @@ $MAIN_ROOT = if ($rawMain) { (Resolve-Path -LiteralPath $rawMain.Line.Substring(
 Confirm `&lt;base-branch&gt;` if not already known. If the user already specified merge, PR, or keep, execute it directly; otherwise ask concisely:
 1. Merge back to `&lt;base-branch&gt;` locally
 2. Push and create a Pull Request (detached HEAD: `git push origin HEAD:refs/heads/&lt;new-branch&gt;`)
-3. Keep branch/worktree as-is
+3. Clean up after a PR has already merged on GitHub (safe worktree removal + fast-forward `&lt;base-branch&gt;`)
+4. Keep branch/worktree as-is
 
 Discard only on explicit user request, after listing branch, commits, and worktree path and receiving exact `&#x27;discard&#x27;` confirmation.
 
@@ -1042,12 +1043,16 @@ Discard only on explicit user request, after listing branch, commits, and worktr
 
 - **Merge locally:** `cd &quot;$MAIN_ROOT&quot;` → verify `git status --porcelain` is empty (if dirty, stop and ask before touching `$MAIN_ROOT`) → `git checkout &lt;base-branch&gt;` → if an upstream is configured (bash: `git rev-parse --abbrev-ref --symbolic-full-name &#x27;@{u}&#x27; 2&gt;/dev/null`; PowerShell: `git rev-parse --abbrev-ref --symbolic-full-name &#x27;@{u}&#x27; 2&gt;$null` succeeds), run `git pull --ff-only` → `git merge --no-commit --no-ff &lt;feature-branch&gt;` (if merge conflicts occur, report conflicted files and stop rather than forcing resolution) → rerun verification (`verification-before-completion`). If tests fail on the staged merge, run `git merge --abort` so `&lt;base-branch&gt;` is never left with a broken merge commit, and leave the worktree/branch intact. Only if green, run `git commit`, then run Step 5, then `git branch -d &lt;feature-branch&gt;`.
 - **Push &amp; PR:** `git push -u origin &lt;feature-branch&gt;` and open PR against `&lt;base-branch&gt;` (`gh pr create` or report remote URL). Preserve the worktree for PR feedback.
+- **PR merged on GitHub (post-merge cleanup):** From `$MAIN_ROOT`, run `git fetch origin` and verify the PR is merged into `&lt;base-branch&gt;` (either `git merge-base --is-ancestor &lt;feature-branch&gt; origin/&lt;base-branch&gt;` exits `0`, or the merged PR&#x27;s head SHA on GitHub matches `git rev-parse &lt;feature-branch&gt;` for squash-merged PRs). If not verified as merged, stop and ask. Once verified:
+  1. Run Step 5 (all active-job, `git status --porcelain --ignored -uall`, and `worktree_links.py unlink` safety checks apply; skip the `git log &lt;base-branch&gt;..&lt;feature-branch&gt;` check only after squash-merge SHA verification above).
+  2. If `$MAIN_ROOT` is on `&lt;base-branch&gt;` with empty `git status --porcelain`, run `git pull --ff-only origin &lt;base-branch&gt;`.
+  3. Delete the merged local branch with `git branch -D &lt;feature-branch&gt;` (safe only because the PR merge was verified above).
 - **Keep as-is:** Report branch name and worktree path; stop.
 - **Confirmed `discard`:** `cd &quot;$MAIN_ROOT&quot;` → run Step 5 (all safety checks still apply) → `git branch -D &lt;feature-branch&gt;`.
 
 ## Step 5: Safe Worktree Cleanup (ML Safety Checks)
 
-Runs **only** for local merge or confirmed `discard`, from `$MAIN_ROOT` (outside `$WORKTREE_PATH`), when `$WORKTREE_PATH` is a registered linked worktree (`git worktree list --porcelain` lists it, BOTH `$GIT_DIR != $GIT_COMMON` AND `$WORKTREE_PATH != $MAIN_ROOT`, and it is not a host-managed workspace). For host-managed workspaces, leave in place or use the platform&#x27;s native workspace-exit tool.
+Runs **only** for local merge, verified GitHub PR merge cleanup, or confirmed `discard`, from `$MAIN_ROOT` (outside `$WORKTREE_PATH`), when `$WORKTREE_PATH` is a registered linked worktree (`git worktree list --porcelain` lists it, BOTH `$GIT_DIR != $GIT_COMMON` AND `$WORKTREE_PATH != $MAIN_ROOT`, and it is not a host-managed workspace). For host-managed workspaces, leave in place or use the platform&#x27;s native workspace-exit tool.
 
 1. **Active training / cluster jobs:** Warn and pause if any running local training process or cluster job references `$WORKTREE_PATH`:
    - **Linux clusters:** `squeue -u $USER` + `scontrol show job &lt;id&gt;` for `WorkDir`.
@@ -1073,7 +1078,8 @@ Runs **only** for local merge or confirmed `discard`, from `$MAIN_ROOT` (outside
    git worktree remove &quot;$WORKTREE_PATH&quot;
    git worktree prune
    ```
-   If refused (`contains modified or untracked files`), **never `--force` on your own** — show `git -C &quot;$WORKTREE_PATH&quot; status --porcelain -uall` and ask whether to commit, move to `$MAIN_ROOT`, or delete.</pre></td></tr>
+   If refused (`contains modified or untracked files`), **never `--force` on your own** — show `git -C &quot;$WORKTREE_PATH&quot; status --porcelain -uall` and ask whether to commit, move to `$MAIN_ROOT`, or delete.
+   On Windows, `git worktree remove` can unregister the worktree and empty `$WORKTREE_PATH` while failing to delete the top folder (`Permission denied` from a transient handle). If `$WORKTREE_PATH` still exists and is completely empty (`Get-ChildItem -Force` / `ls -A` returns nothing), retry a non-recursive `Remove-Item` / `rmdir` (never `-Recurse`) after a brief pause; if still locked, report the locked empty folder.</pre></td></tr>
 <tr class="s"><td><button type="button" class="t" aria-expanded="false" aria-controls="d-pr-ci-loop"><code>/pr-ci-loop</code></button></td><td><span class="who">You or agent</span></td><td>A committed branch needs a PR and green CI</td><td>Opens a draft PR and fixes failing checks, without merging</td></tr>
 <tr class="d" id="d-pr-ci-loop" hidden><td colspan="4"><h2>Front matter</h2><pre>name: pr-ci-loop
 description: Open (or reuse) a GitHub PR, watch CI checks via Python stdlib (no Windows `gh` TLS proxy errors), fetch failing job logs, and run a fresh-agent fix-and-recheck loop capped at 2 rounds. Never auto-merges or pushes to main.</pre><h2>Content</h2><pre># PR + CI Watch &amp; Fix Loop
