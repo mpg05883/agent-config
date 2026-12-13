@@ -31,6 +31,26 @@ def _symlinks_allowed(tmp_path: Path) -> bool:
     return True
 
 
+def _can_create_junctions(tmp_path: Path) -> bool:
+    """Return whether this process can create Windows NTFS junctions."""
+    if os.name != "nt":
+        return False
+    import _winapi
+
+    target = tmp_path / "junction-probe-target"
+    probe = tmp_path / "junction-probe"
+    target.mkdir()
+    try:
+        _winapi.CreateJunction(str(target), str(probe))
+    except OSError:
+        return False
+    finally:
+        if probe.exists(follow_symlinks=False):
+            probe.rmdir()
+        target.rmdir()
+    return True
+
+
 def _make_skill(source: Path, name: str) -> Path:
     skill = source / name
     skill.mkdir(parents=True)
@@ -65,6 +85,12 @@ def symlinks(tmp_path: Path):
         pytest.skip("symlink creation not permitted here")
 
 
+@pytest.fixture
+def junctions(tmp_path: Path):
+    if not _can_create_junctions(tmp_path):
+        pytest.skip("junction creation not permitted here")
+
+
 def test_new_skill_gets_symlink(dirs, symlinks):
     source, dest = dirs
     _make_skill(source, "alpha")
@@ -78,7 +104,7 @@ def test_new_skill_gets_symlink(dirs, symlinks):
 
 
 @windows_only
-def test_refused_symlink_falls_back_to_junction(dirs, monkeypatch):
+def test_refused_symlink_falls_back_to_junction(dirs, junctions, monkeypatch):
     source, dest = dirs
     _make_skill(source, "alpha")
     monkeypatch.setattr(link_skills.os, "symlink", _refuse_symlinks)
@@ -90,7 +116,7 @@ def test_refused_symlink_falls_back_to_junction(dirs, monkeypatch):
 
 
 @windows_only
-def test_junction_to_same_skill_is_upgraded(dirs, symlinks):
+def test_junction_to_same_skill_is_upgraded(dirs, symlinks, junctions):
     source, dest = dirs
     skill = _make_skill(source, "alpha")
     dest.mkdir()
@@ -105,7 +131,7 @@ def test_junction_to_same_skill_is_upgraded(dirs, symlinks):
 
 
 @windows_only
-def test_failed_swap_restores_junction(dirs, symlinks, monkeypatch):
+def test_failed_swap_restores_junction(dirs, symlinks, junctions, monkeypatch):
     source, dest = dirs
     skill = _make_skill(source, "alpha")
     dest.mkdir()
@@ -127,7 +153,7 @@ def test_failed_swap_restores_junction(dirs, symlinks, monkeypatch):
 
 
 @windows_only
-def test_killed_swap_leftovers_are_recovered(dirs, symlinks):
+def test_killed_swap_leftovers_are_recovered(dirs, symlinks, junctions):
     source, dest = dirs
     skill = _make_skill(source, "alpha")
     dest.mkdir()
@@ -148,7 +174,7 @@ def test_killed_swap_leftovers_are_recovered(dirs, symlinks):
 
 
 @windows_only
-def test_junction_to_other_folder_is_left_alone(dirs, tmp_path):
+def test_junction_to_other_folder_is_left_alone(dirs, junctions, tmp_path):
     source, dest = dirs
     _make_skill(source, "alpha")
     elsewhere = _make_skill(tmp_path / "other", "alpha")
