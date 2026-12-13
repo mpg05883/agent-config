@@ -5,6 +5,7 @@ Chains Python edit hygiene in order (no race conditions):
   1. ruff format <file>
   2. wrap_comments.wrap_file(<file>)  (79-char docstring/comment wrap)
   3. ruff check --select E501,W505 <file>
+  4. report pathlib (PTH) errors, if the repo's config selects PTH
 
 Skips non-.py files and anything under the top-level data/ folder. Passes
 if ruff is unavailable.
@@ -13,6 +14,7 @@ if ruff is unavailable.
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -22,6 +24,7 @@ import hook_io  # noqa: E402
 import wrap_comments  # noqa: E402
 
 RULES = "E501,W505"
+PATHLIB_RE = re.compile(r": PTH\d+ ")
 PATCH_PREFIXES = ("*** Add File: ", "*** Update File: ", "*** Move to: ")
 
 
@@ -61,7 +64,7 @@ def find_edited_files(payload: dict, cwd: Path) -> list[Path]:
 
 
 def tidy_file(path: Path, cwd: Path) -> str:
-    """Format and rewrap one file. Return its line-length violations."""
+    """Format and rewrap one file. Return what ruff still reports."""
     ruff = hook_io.find_ruff(cwd)
     run_dir = str(cwd) if cwd.is_dir() else None
 
@@ -86,14 +89,27 @@ def tidy_file(path: Path, cwd: Path) -> str:
         print(
             f"post_edit: wrap_comments skipped {path}: {exc}", file=sys.stderr
         )
-    result = run("check", "--select", RULES) if ruff else None
-    # 0 is clean, and 2 or more is a ruff setup error, which never blocks.
-    if result is None or result.returncode != 1:
+    if not ruff:
         return ""
-    return (
-        f"Line-length violations in {path} (limit 79; rewrap, don't "
-        f"shorten):\n{(result.stdout + result.stderr).strip()}"
-    )
+    reports = []
+    result = run("check", "--select", RULES)
+    # 0 is clean, and 2 or more is a ruff setup error, which never blocks.
+    if result is not None and result.returncode == 1:
+        reports.append(
+            f"Line-length violations in {path} (limit 79; rewrap, don't "
+            f"shorten):\n{(result.stdout + result.stderr).strip()}"
+        )
+    # No --select, so only the rules this repo turned on are reported.
+    result = run("check", "--force-exclude", "--output-format=concise")
+    if result is not None and result.returncode == 1:
+        found = [
+            line
+            for line in result.stdout.splitlines()
+            if PATHLIB_RE.search(line)
+        ]
+        if found:
+            reports.append("Use pathlib instead of os:\n" + "\n".join(found))
+    return "\n\n".join(reports)
 
 
 def main() -> int:

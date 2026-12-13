@@ -217,3 +217,21 @@ def test_snapshot_skips_large_untracked_files(repo, monkeypatch):
     assert hook_io.snapshot_tree(repo) == before
     (repo / "small.txt").write_text("y\n", encoding="utf-8")
     assert hook_io.snapshot_tree(repo) != before
+
+
+@pytest.mark.parametrize(
+    "selected, expected", ((("PTH",), 2), (("E",), 0)), ids=("on", "off")
+)
+def test_pathlib_is_reported_only_where_the_repo_selects_it(
+    selected, expected, tmp_path
+):
+    (tmp_path / "pyproject.toml").write_text(
+        f"[tool.ruff.lint]\nselect = {json.dumps(list(selected))}\n",
+        encoding="utf-8",
+    )
+    target = tmp_path / "paths.py"
+    target.write_text("import os\n\nos.path.exists('a')\n", encoding="utf-8")
+    payload = {"tool_input": {"file_path": str(target)}, "cwd": str(ROOT)}
+    result = run_hook("post_edit.py", payload)
+    assert result.returncode == expected
+    assert ("PTH110" in result.stderr) == bool(expected)

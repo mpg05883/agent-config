@@ -406,7 +406,7 @@ def cmd_add(args: argparse.Namespace) -> None:
         args.workdir
         or meta.get("WorkDir")
         or sacct_meta.get("WorkDir")
-        or os.getcwd()
+        or str(Path.cwd())
     )
     stdout_path = args.stdout or meta.get("StdOut", "")
     stderr_path = args.stderr or meta.get("StdErr", "") or stdout_path

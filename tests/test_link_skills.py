@@ -24,7 +24,7 @@ windows_only = pytest.mark.skipif(
 def _symlinks_allowed(tmp_path: Path) -> bool:
     probe = tmp_path / "probe"
     try:
-        os.symlink(tmp_path, probe, target_is_directory=True)
+        probe.symlink_to(tmp_path, target_is_directory=True)
     except OSError:
         return False
     probe.unlink()
@@ -98,7 +98,7 @@ def test_new_skill_gets_symlink(dirs, symlinks):
 
     link_skills.link_skills(source, dest)
 
-    assert os.path.islink(dest / "alpha")
+    assert (dest / "alpha").is_symlink()
     assert (dest / "alpha" / "SKILL.md").is_file()
     assert not os.path.lexists(dest / "notes")
 
@@ -124,7 +124,7 @@ def test_junction_to_same_skill_is_upgraded(dirs, symlinks, junctions):
 
     link_skills.link_skills(source, dest)
 
-    assert os.path.islink(dest / "alpha")
+    assert (dest / "alpha").is_symlink()
     assert not link_skills._is_junction(dest / "alpha")
     assert (skill / "SKILL.md").is_file()  # the skill's files survive
     assert sorted(p.name for p in dest.iterdir()) == ["alpha"]
@@ -159,16 +159,14 @@ def test_killed_swap_leftovers_are_recovered(dirs, symlinks, junctions):
     dest.mkdir()
     # State after a run killed between setting the junction aside and the final
     # rename.
-    os.symlink(
-        skill,
-        dest / ("alpha" + link_skills.TMP_SUFFIX),
-        target_is_directory=True,
+    (dest / ("alpha" + link_skills.TMP_SUFFIX)).symlink_to(
+        skill, target_is_directory=True
     )
     _junction(skill, dest / ("alpha" + link_skills.OLD_SUFFIX))
 
     link_skills.link_skills(source, dest)
 
-    assert os.path.islink(dest / "alpha")
+    assert (dest / "alpha").is_symlink()
     assert sorted(p.name for p in dest.iterdir()) == ["alpha"]
     assert (skill / "SKILL.md").is_file()
 
@@ -184,7 +182,7 @@ def test_junction_to_other_folder_is_left_alone(dirs, junctions, tmp_path):
     link_skills.link_skills(source, dest)
 
     assert link_skills._is_junction(dest / "alpha")
-    assert os.path.samefile(dest / "alpha", elsewhere)
+    assert (dest / "alpha").samefile(elsewhere)
 
 
 def test_plain_folder_is_left_alone(dirs):
@@ -195,7 +193,7 @@ def test_plain_folder_is_left_alone(dirs):
 
     link_skills.link_skills(source, dest)
 
-    assert not os.path.islink(dest / "alpha")
+    assert not (dest / "alpha").is_symlink()
     assert (dest / "alpha" / "local.txt").read_text(encoding="utf-8") == "keep"
 
 
@@ -205,7 +203,7 @@ def test_dangling_link_is_replaced(dirs, symlinks, tmp_path):
     gone = tmp_path / "gone"
     gone.mkdir()
     dest.mkdir()
-    os.symlink(gone, dest / "alpha", target_is_directory=True)
+    (dest / "alpha").symlink_to(gone, target_is_directory=True)
     gone.rmdir()
 
     link_skills.link_skills(source, dest)

@@ -162,17 +162,17 @@ def list_linked_worktrees():
 
 def _remove_dir_long_path(path):
     """Remove a verified symlink-free directory, handling Windows MAX_PATH."""
-    target = os.path.abspath(path)
+    target = os.path.abspath(path)  # noqa: PTH100 (must not follow links)
     if sys.platform == "win32":
         target = target.replace("/", "\\")
         if not target.startswith("\\\\?\\"):
             target = "\\\\?\\" + target
 
     def _on_error(func, failed_path, _exc_info):
-        os.chmod(failed_path, stat.S_IWRITE)
+        Path(failed_path).chmod(stat.S_IWRITE)
         func(failed_path)
 
-    if os.path.exists(target):
+    if Path(target).exists():
         shutil.rmtree(target, onerror=_on_error)
 
 

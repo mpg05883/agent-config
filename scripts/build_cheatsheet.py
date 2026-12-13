@@ -394,7 +394,7 @@ def write_if_changed(path, text):
     temp = path.with_name(f"{path.name}.{os.getpid()}.tmp")
     try:
         temp.write_text(text, encoding="utf-8")
-        os.replace(temp, path)
+        temp.replace(path)
     finally:
         temp.unlink(missing_ok=True)
 

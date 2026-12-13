@@ -28,8 +28,8 @@ extend-exclude = ["skills/archify", "*.md"]
 
 [tool.ruff.lint]
 # Ruff's defaults plus E501 (line length), W505 (comment/docstring length),
-# I (import order), B (bugbear), and UP (pyupgrade).
-select = ["E4", "E7", "E9", "F", "E501", "W505", "I", "B", "UP"]
+# I (import order), B (bugbear), UP (pyupgrade), and PTH (use pathlib).
+select = ["E4", "E7", "E9", "F", "E501", "W505", "I", "B", "UP", "PTH"]
 
 [tool.ruff.lint.per-file-ignores]
 # Test closures run inside the loop iteration that defines them.

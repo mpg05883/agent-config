@@ -53,7 +53,9 @@ def _norm_resolved(path: str | Path) -> str:
 
 
 def _norm_lexical(path: str | Path) -> str:
-    return os.path.normcase(os.path.abspath(os.fspath(path)))
+    # abspath collapses ".." without following links, which resolve()
+    # does not. The containment check below depends on that.
+    return os.path.normcase(os.path.abspath(os.fspath(path)))  # noqa: PTH100
 
 
 def _is_strictly_inside(root: str, candidate: str) -> bool:
@@ -74,9 +76,9 @@ def verify_linked_worktree(worktree_path: str) -> str:
     Returns the resolved canonical path to the worktree root.
     Raises RuntimeError on any verification failure.
     """
-    if not os.path.exists(worktree_path):
+    if not Path(worktree_path).exists():
         raise RuntimeError(f"Worktree path does not exist: {worktree_path}")
-    if not os.path.isdir(worktree_path):
+    if not Path(worktree_path).is_dir():
         raise RuntimeError(
             f"Worktree path is not a directory: {worktree_path}"
         )
@@ -244,16 +246,16 @@ def _unlink_entry(worktree_root: str, item: LinkEntry) -> str | None:
             return f"Refusing to unlink non-link path: {item.path}"
         try:
             if rechecked.is_dir_link:
-                os.rmdir(item.path)
+                Path(item.path).rmdir()
             else:
-                os.unlink(item.path)
+                Path(item.path).unlink()
         except OSError as exc:
             return f"Failed to unlink {rechecked.kind} {item.path}: {exc}"
     else:
         if not stat.S_ISLNK(st.st_mode):
             return f"Refusing to unlink non-symlink path: {item.path}"
         try:
-            os.unlink(item.path)
+            Path(item.path).unlink()
         except OSError as exc:
             return f"Failed to unlink symlink {item.path}: {exc}"
 
@@ -305,7 +307,7 @@ def cmd_unlink(worktree_path: str) -> int:
     unlink_errors: list[str] = []
     for item in initial.links:
         try:
-            target = os.readlink(item.path)
+            target = str(Path(item.path).readlink())
         except OSError:
             target = ""
         err = _unlink_entry(root, item)

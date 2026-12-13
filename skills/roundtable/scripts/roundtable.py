@@ -123,7 +123,7 @@ def find_reparse_or_symlink_ancestor(
 ) -> Path | None:
     """Return the first non-root existing ancestor (or path itself) that is a
     symlink/reparse point."""
-    cur = Path(os.path.abspath(os.path.expanduser(str(path))))
+    cur = Path(os.path.abspath(Path(path).expanduser()))  # noqa: PTH100 (keeps links unresolved)
     if not check_self:
         cur = cur.parent
     while cur.parent != cur:
@@ -229,7 +229,7 @@ def collect_context(
             else str(file_path)
         )
         if candidate in seen_explicit_labels:
-            candidate = Path(os.path.abspath(str(file_path))).as_posix()
+            candidate = Path(os.path.abspath(file_path)).as_posix()  # noqa: PTH100 (keeps links unresolved)
         seen_explicit_labels.add(candidate)
         return candidate
 
@@ -808,15 +808,14 @@ def resolve_workers(
     candidates = [m for m in base if m not in excl]
     available: dict[str, str] = {}
     missing: list[str] = []
-    cwd_lexical = os.path.normcase(os.path.abspath(os.getcwd()))
+    cwd_lexical = os.path.normcase(os.path.abspath(Path.cwd()))  # noqa: PTH100 (keeps links unresolved)
     cwd_resolved = Path.cwd().resolve()
     search_path = os.environ.get("PATH", "")
     for m in candidates:
         resolved = shutil.which(m, path=search_path)
         if resolved:
-            lexical_parent = os.path.normcase(
-                os.path.dirname(os.path.abspath(resolved))
-            )
+            lexical = Path(os.path.abspath(resolved))  # noqa: PTH100 (keeps links unresolved)
+            lexical_parent = os.path.normcase(lexical.parent)
             resolved_path = Path(resolved).resolve()
             if (
                 lexical_parent == cwd_lexical
@@ -934,7 +933,9 @@ def main() -> int:
     )
     args = parser.parse_args()
 
-    work_dir_raw = Path(os.path.abspath(os.path.expanduser(args.work_dir)))
+    work_dir_raw = Path(
+        os.path.abspath(Path(args.work_dir).expanduser())  # noqa: PTH100 (keeps links unresolved)
+    )
     bad_work_dir = find_reparse_or_symlink_ancestor(
         work_dir_raw, check_self=True
     )
