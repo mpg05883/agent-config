@@ -120,8 +120,8 @@ Use markdown headers per artifact. Keep evidence concrete (file paths, line numb
 
 ## Summary scorecard (X/8 ✅, Y/8 ⚠️, Z/8 ❌)
 
-## Top 3 highest-leverage gaps
-For each: what to add, est. effort (hours), and what unlocks once it's there. Order by leverage × low effort.
+## Gaps by priority
+Triage every gap into **Critical** (broken, unsafe, or blocking), **High** (major reliability or workflow win), **Medium** (real friction or drift), or **Low** (minor polish, safe to skip). Always list all four tiers and write "None" for an empty one. For each gap: what to add, est. effort (hours), and what unlocks once it's there. Within a tier, order by leverage × low effort.
 
 ## Notable strengths
 What's already well-set-up that should be preserved.

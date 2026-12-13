@@ -143,7 +143,7 @@ Use `references/audit-prompt.md` as the checklist. Execute the audit directly wi
 Return:
 
 - First, one scorecard table with four columns: Status (emoji plus label, e.g. `✅ Present`), Artifact, Evidence, Gap. One row per artifact, all 8. Put the `X/8 ✅, Y/8 ⚠️, Z/8 ❌` count above the table and the status legend from the output format below it, so the reader does not have to ask what each emoji means. Do not repeat the artifacts as separate sections.
-- Top 3 highest-leverage gaps with effort estimate and what each unlocks.
+- Every gap triaged into four tiers: **Critical**, **High**, **Medium**, **Low** (definitions under "Priority tiers"). Always list all four tiers and write "None" for an empty one. Give each gap an effort estimate and what fixing it unlocks, and order gaps within a tier by leverage over effort.
 - Notable strengths.
 - Stack-specific observations.
 
@@ -154,12 +154,21 @@ For Symphony modes, additionally return:
 - Minimum blockers before unattended orchestration, including missing live tracker preflight when a tracker integration is in scope.
 - One recommended smoke-ticket eval shape for this repo.
 
-Keep the report scannable: cover every gap found, skip sections with nothing to report, and go deeper only when the user asks for depth.
+Keep the report scannable: cover every gap found, skip sections with nothing to report (except the four priority tiers, which always appear), and go deeper only when the user asks for depth.
+
+### Priority tiers
+
+Put every gap in exactly one tier. Judge by the repo's real use, not by the framework alone: a gap that only matters for unattended agents is Low when the user runs none.
+
+- **Critical:** broken, unsafe, or blocking. Fix now (for example, an agent can destroy data or leak secrets, or CI cannot pass).
+- **High:** a major reliability or workflow win. Fix soon.
+- **Medium:** real friction or drift. Fix when convenient.
+- **Low:** minor polish or nits. Safe to skip.
 
 ### Phase 4 — Mode-specific follow-up
 
 - **`audit`**: stop after the report. Do not edit.
-- **`audit+fix`**: fix the top 3 baseline gaps, or fewer if the safe scope is smaller.
+- **`audit+fix`**: fix up to 3 baseline gaps, highest tier first (Critical, then High, then Medium), or fewer if the safe scope is smaller. Leave Low gaps alone unless asked.
 - **`symphony-readiness`**: audit baseline plus Symphony overlay. Do not edit.
 - **`audit+fix:symphony`**: fix the smallest set of blockers that moves the repo toward unattended ticket execution. Prefer workflow contract, disposable bootstrap, validation/evidence, and smoke eval over cosmetic docs.
 - **`focus:<artifact>`**: read-only by default; skip the full audit and audit only that artifact. For focused edits, use the normal `audit+fix` mode and state the artifact scope in natural language, e.g. `audit+fix, focus pre-commit`.
@@ -183,7 +192,7 @@ Show:
 - Updated scorecard (`X/8 → Y/8 ✅`).
 - File paths changed.
 - Verification evidence.
-- Remaining gaps ranked by leverage and effort.
+- Remaining gaps in the four priority tiers (Critical, High, Medium, Low), with "None" for an empty tier.
 
 ## Stack references
 
@@ -254,10 +263,20 @@ Include only for ML research repos (see "ML research repo checks").
 | ⚠️ Partial | Evidence protocol | ... | ... |
 | ❌ Missing | Unattended safety policy | ... | ... |
 
-## Top 3 highest-leverage gaps
-1. **{name}** — what to add, est. effort, what unlocks
-2. ...
-3. ...
+## Gaps by priority
+Every gap appears once. Always list all four tiers, and write "None" for an empty one.
+
+### Critical
+- **{name}** — what to add, est. effort, what unlocks
+
+### High
+- ...
+
+### Medium
+- ...
+
+### Low
+- ...
 
 ## Symphony readiness overlay
 Include only for `symphony-readiness` and `audit+fix:symphony`.
