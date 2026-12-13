@@ -10,11 +10,11 @@ Stages:
 
 import json
 import os
-from pathlib import Path
 import shutil
 import stat
 import subprocess
 import sys
+from pathlib import Path
 
 KNOWN_VERIFIERS = (
     "code-review",
@@ -88,12 +88,14 @@ def parse_verifier_list(value, field_name):
         isinstance(v, str) for v in value
     ):
         raise ValueError(
-            f"{field_name} must be a list of verifier names, got {type(value).__name__}"
+            f"{field_name} must be a list of verifier names, got "
+            f"{type(value).__name__}"
         )
     unknown = [v for v in value if v not in KNOWN_VERIFIERS]
     if unknown:
         raise ValueError(
-            f"Unknown verifier(s) in {field_name}: {unknown}. Valid: {list(KNOWN_VERIFIERS)}"
+            f"Unknown verifier(s) in {field_name}: {unknown}. Valid: "
+            f"{list(KNOWN_VERIFIERS)}"
         )
     return list(dict.fromkeys(value))
 
@@ -367,19 +369,25 @@ FIXER_SCHEMA = {
 
 def build_baseline_prompt(label):
     return (
-        f"Run the {label} baseline gate using the `verification-before-completion` skill.\n"
+        f"Run the {label} baseline gate using the "
+        f"`verification-before-completion` skill.\n"
         f"1. Read `{skill_path('verification-before-completion')}`.\n"
-        "2. Detect the repository's build, linter, type check, and test suite from config files.\n"
-        "3. Run each applicable check fresh against the current tree (never mask exit codes with pipes).\n"
-        "4. Return JSON with `passed` (true only if every required check exits 0 with 0 failures), "
-        "`commands` (exact command, exit_code, 1-line summary), and `failures` (concrete error lines).\n"
+        "2. Detect the repository's build, linter, type check, and test suite "
+        "from config files.\n"
+        "3. Run each applicable check fresh against the current tree (never "
+        "mask exit codes with pipes).\n"
+        "4. Return JSON with `passed` (true only if every required check "
+        "exits 0 with 0 failures), "
+        "`commands` (exact command, exit_code, 1-line summary), and "
+        "`failures` (concrete error lines).\n"
         "Do not edit any files."
     )
 
 
 def build_recheck_task(name, commit_1, findings):
     """Narrow task for a verifier that runs again after a fix."""
-    # The re-check replaces the task, so it has to restate each verifier's limits.
+    # The re-check replaces the task, so it has to restate each verifier's
+    # limits.
     rules = {
         "code-review": "You are read-only. Do not edit any files.",
         "blast-radius": "Edit no repo files. Leave the working tree clean.",
@@ -390,10 +398,14 @@ def build_recheck_task(name, commit_1, findings):
         ),
     }[name]
     return (
-        f"This is a re-check after a fix, not a new {name} run. Do not repeat your full check.\n"
-        "1. Confirm each finding below is resolved, rerunning its evidence where it has any.\n"
-        f"2. Check that the fix itself (`git diff {commit_1}`) broke nothing.\n"
-        "Report only findings that are still open or that the fix introduced.\n"
+        f"This is a re-check after a fix, not a new {name} run. Do not repeat "
+        f"your full check.\n"
+        "1. Confirm each finding below is resolved, rerunning its evidence "
+        "where it has any.\n"
+        f"2. Check that the fix itself (`git diff {commit_1}`) broke "
+        f"nothing.\n"
+        "Report only findings that are still open or that the fix "
+        "introduced.\n"
         f"{rules} The method is in `{skill_path(name)}`.\n"
         f"Findings to re-check:\n{compact_json(findings)}"
     )
@@ -426,7 +438,10 @@ def build_verifier_prompt(
     spec_block = (
         f"\nSpec / plan summary:\n{plan_summary}\n"
         if plan_summary
-        else "\nNo external spec provided; verify against repo docs, docstrings, types, and git diff.\n"
+        else (
+            "\nNo external spec provided; verify against repo docs, "
+            "docstrings, types, and git diff.\n"
+        )
     )
     baseline_block = compact_json(baseline_result["commands"])
 
@@ -434,14 +449,20 @@ def build_verifier_prompt(
         f"\nDiff scope: `git diff {base_ref}..HEAD`\n"
         f"{spec_block}"
         f"Fresh baseline verification outputs:\n{baseline_block}\n"
-        "Bucket every finding into Critical (broken/unsafe/blocking), High (major reliability/correctness win), "
+        "Bucket every finding into Critical (broken/unsafe/blocking), High "
+        "(major reliability/correctness win), "
         "Medium (real friction/drift), or Low (minor polish). "
-        "For every finding, populate `is_rare_edge_case`, `ok_to_ignore`, and `ignore_rationale`: "
-        "explicitly call out rare edge cases (`is_rare_edge_case: true`) with their exact trigger condition, "
-        "and state whether the issue is okay to ignore (`ok_to_ignore` must be `false` for Critical/High correctness, "
-        "security, or data-loss bugs; `true` only when impact is minor or trigger conditions are genuinely rare and low-risk) "
+        "For every finding, populate `is_rare_edge_case`, `ok_to_ignore`, and "
+        "`ignore_rationale`: "
+        "explicitly call out rare edge cases (`is_rare_edge_case: true`) with "
+        "their exact trigger condition, "
+        "and state whether the issue is okay to ignore (`ok_to_ignore` must "
+        "be `false` for Critical/High correctness, "
+        "security, or data-loss bugs; `true` only when impact is minor or "
+        "trigger conditions are genuinely rare and low-risk) "
         "along with a concise one-line `ignore_rationale`. "
-        "Set `passed` to true only when there are zero Critical and zero High findings. "
+        "Set `passed` to true only when there are zero Critical and zero High "
+        "findings. "
         "Never run `git push`."
     )
 
@@ -451,44 +472,59 @@ def build_verifier_prompt(
 
     if name == "code-review":
         return (
-            f"Run an independent two-axis (Standards + Spec) code review using `{skill_path('code-review')}`.\n"
-            "You are a fresh read-only reviewer. Inspect ONLY the diff, spec, repo standards (`AGENTS.md`/`CLAUDE.md`), "
+            f"Run an independent two-axis (Standards + Spec) code review "
+            f"using `{skill_path('code-review')}`.\n"
+            "You are a fresh read-only reviewer. Inspect ONLY the diff, spec, "
+            "repo standards (`AGENTS.md`/`CLAUDE.md`), "
             "and baseline verification outputs. Do not edit any files.\n"
-            "Check for dropped/stubbed requirements, weakened or deleted tests, correctness bugs, and standards regressions."
+            "Check for dropped/stubbed requirements, weakened or deleted "
+            "tests, correctness bugs, and standards regressions."
             + common_footer
         )
 
     if name == "blast-radius":
         return (
             f"Run a blast-radius check using `{skill_path('blast-radius')}`.\n"
-            "Find what the diff could break outside the modified files: downstream callers, configs, schemas, "
-            "CLI flags, env vars, tensor shapes, or saved checkpoints. Prove key safety facts by running real code.\n"
+            "Find what the diff could break outside the modified files: "
+            "downstream callers, configs, schemas, "
+            "CLI flags, env vars, tensor shapes, or saved checkpoints. Prove "
+            "key safety facts by running real code.\n"
             "Do not edit repository files (leave the working tree clean)."
             + common_footer
         )
 
     if name == "property-based-testing":
         return (
-            f"Run property-based testing using `{skill_path('property-based-testing')}`.\n"
+            f"Run property-based testing using "
+            f"`{skill_path('property-based-testing')}`.\n"
             "You are running in an isolated branch workspace.\n"
-            "1. Inspect the changed pure logic, transforms, parsers, validators, or math/ML utilities.\n"
-            "2. Write and execute property-based tests (using the repo's existing PBT library, or report if none is installed "
-            "and write a self-contained randomized property test script without adding unapproved dependencies).\n"
-            "3. Triage every failure (real code bug vs. wrong property vs. ambiguous spec) and report real bugs as Critical/High findings.\n"
-            "4. For every valid, passing new/updated test file that should be kept in the main repo, include its repo-relative `path`, "
+            "1. Inspect the changed pure logic, transforms, parsers, "
+            "validators, or math/ML utilities.\n"
+            "2. Write and execute property-based tests (using the repo's "
+            "existing PBT library, or report if none is installed "
+            "and write a self-contained randomized property test script "
+            "without adding unapproved dependencies).\n"
+            "3. Triage every failure (real code bug vs. wrong property vs. "
+            "ambiguous spec) and report real bugs as Critical/High findings.\n"
+            "4. For every valid, passing new/updated test file that should be "
+            "kept in the main repo, include its repo-relative `path`, "
             "full `content`, and `summary` in `proposed_tests`."
             + common_footer
         )
 
     if name == "interrogate":
         return (
-            f"Adversarially stress-test this change using `{skill_path('interrogate')}`.\n"
+            f"Adversarially stress-test this change using "
+            f"`{skill_path('interrogate')}`.\n"
             "You are running in an isolated branch workspace.\n"
-            "Actively try to break the changed code: boundary values, malformed inputs, partial failures, "
-            "concurrency/state corruption, auth/permission bypasses, or seam mismatches.\n"
-            "CRITICAL RULE: Only report findings reproduced by a runnable failing command (include the exact reproducer command "
-            "and failure output in `evidence`). Drop any un-reproduced hypotheticals."
-            + common_footer
+            "Actively try to break the changed code: boundary values, "
+            "malformed inputs, partial failures, "
+            "concurrency/state corruption, auth/permission bypasses, or seam "
+            "mismatches.\n"
+            "CRITICAL RULE: Only report findings reproduced by a runnable "
+            "failing command (include the exact reproducer command "
+            "and failure output in `evidence`). Drop any un-reproduced "
+            "hypotheticals." + common_footer
         )
 
     raise ValueError(f"Unknown verifier: {name}")
@@ -518,13 +554,20 @@ def collect_blocking_findings(results_by_verifier):
                 {
                     "verifier": name,
                     "severity": "High",
-                    "title": f"{name} reported passed=false without Critical/High findings",
+                    "title": (
+                        f"{name} reported passed=false without Critical/High "
+                        f"findings"
+                    ),
                     "location": "(verifier summary)",
                     "details": res.get("summary", ""),
                     "evidence": "Verifier exited with passed=false.",
                     "is_rare_edge_case": False,
                     "ok_to_ignore": False,
-                    "ignore_rationale": "Fix before merging: verifier exited with passed=false without structured Critical/High findings.",
+                    "ignore_rationale": (
+                        "Fix before merging: verifier exited with "
+                        "passed=false without structured Critical/High "
+                        "findings."
+                    ),
                 }
             )
         blocking.extend(verifier_blocking)
@@ -619,7 +662,10 @@ async def _run_workflow():
             "status": "ABORTED_DIRTY_WORKTREE",
             "commit_1": commit_1,
             "commit_2": None,
-            "message": "Working tree has uncommitted changes. Commit implementation as Commit 1 before running verify-fix-loop.",
+            "message": (
+                "Working tree has uncommitted changes. Commit implementation "
+                "as Commit 1 before running verify-fix-loop."
+            ),
             "dirty_files": dirty_initial.splitlines()[:30],
         }
         print(compact_json(report))
@@ -636,12 +682,14 @@ async def _run_workflow():
     overlap = set(force_verifiers) & skip_verifiers
     if overlap:
         raise ValueError(
-            f"Verifier(s) cannot be in both force_verifiers and skip_verifiers: {sorted(overlap)}"
+            f"Verifier(s) cannot be in both force_verifiers and "
+            f"skip_verifiers: {sorted(overlap)}"
         )
 
     diff_stat, changed_files = get_diff_summary(base_ref)
     log(
-        f"Commit 1: {commit_1[:10]} | base_ref: {base_ref} | changed files: {len(changed_files)}"
+        f"Commit 1: {commit_1[:10]} | base_ref: {base_ref} | changed files: "
+        f"{len(changed_files)}"
     )
 
     commit_2 = None
@@ -656,7 +704,8 @@ async def _run_workflow():
         workspace="inherit",
     )
     log(
-        f"Initial baseline passed={baseline['passed']} ({len(baseline['commands'])} command(s))"
+        f"Initial baseline passed={baseline['passed']} "
+        f"({len(baseline['commands'])} command(s))"
     )
 
     baseline_fixed_before_review = False
@@ -664,7 +713,8 @@ async def _run_workflow():
         log("Baseline failed; dispatching fixer before running reviewers.")
         base_fix = await agent(
             "The initial baseline verification gate failed on Commit 1.\n"
-            f"Use `{skill_path('systematic-debugging')}` to find the root cause and fix the failures below.\n"
+            f"Use `{skill_path('systematic-debugging')}` to find the root "
+            f"cause and fix the failures below.\n"
             "Do not run `git commit` or `git push`.\n\n"
             f"Baseline failures:\n{compact_json(baseline)}\n",
             schema=FIXER_SCHEMA,
@@ -679,7 +729,8 @@ async def _run_workflow():
         elif new_c2:
             commit_2 = new_c2
             log(
-                f"Committed Stage 1 baseline fix locally as Commit 2: {commit_2[:10]}"
+                f"Committed Stage 1 baseline fix locally as Commit 2: "
+                f"{commit_2[:10]}"
             )
 
         baseline = await agent(
@@ -708,7 +759,10 @@ async def _run_workflow():
                 "commit_error": commit_error,
                 "base_ref": base_ref,
                 "baseline": baseline,
-                "message": "Baseline gate still fails after 1 fix attempt; stopped before spending tokens on reviewers.",
+                "message": (
+                    "Baseline gate still fails after 1 fix attempt; stopped "
+                    "before spending tokens on reviewers."
+                ),
             }
             print(compact_json(report))
             return
@@ -719,14 +773,20 @@ async def _run_workflow():
     # ── Stage 2: Risk Router ────────────────────────────────────────────────
     phase("Stage 2: Risk Router")
     router_prompt = (
-        "You are a fast, read-only risk router. Inspect the git diff summary and changed files below "
-        "(read files only if needed to classify risk) and decide which verifiers to run.\n\n"
+        "You are a fast, read-only risk router. Inspect the git diff summary "
+        "and changed files below "
+        "(read files only if needed to classify risk) and decide which "
+        "verifiers to run.\n\n"
         "Rules:\n"
         "- ALWAYS include `code-review`.\n"
-        "- Include `property-based-testing` when pure logic, transforms, parsers, validators, or math/ML utilities changed.\n"
-        "- Include `blast-radius` when shared configs, schemas, public APIs, checkpoints, or multi-module interfaces changed.\n"
-        "- Include `interrogate` for high-risk changes: migrations/repo merges, auth/security/permissions, "
-        "concurrency/state machines, data/ML splits or persistence schemas, or large refactors (10+ files). "
+        "- Include `property-based-testing` when pure logic, transforms, "
+        "parsers, validators, or math/ML utilities changed.\n"
+        "- Include `blast-radius` when shared configs, schemas, public APIs, "
+        "checkpoints, or multi-module interfaces changed.\n"
+        "- Include `interrogate` for high-risk changes: migrations/repo "
+        "merges, auth/security/permissions, "
+        "concurrency/state machines, data/ML splits or persistence schemas, "
+        "or large refactors (10+ files). "
         "Skip `interrogate` for small leaf features, docs, or UI tweaks.\n\n"
         f"Base ref: {base_ref}\n"
         f"Changed file count: {len(changed_files)}\n"
@@ -803,7 +863,9 @@ async def _run_workflow():
             selected_verifiers,
             lambda name: make_verifier_agent(name),
         )
-        for name, res in zip(selected_verifiers, initial_results):
+        for name, res in zip(
+            selected_verifiers, initial_results, strict=False
+        ):
             res["verifier"] = name
             results_by_verifier[name] = res
 
@@ -814,7 +876,8 @@ async def _run_workflow():
             counts[f["severity"]] += 1
         log(
             f"{name}: passed={res['passed']} | "
-            f"C={counts['Critical']} H={counts['High']} M={counts['Medium']} L={counts['Low']}"
+            f"C={counts['Critical']} H={counts['High']} M={counts['Medium']} "
+            f"L={counts['Low']}"
         )
 
     # ── Stage 4: Fix Loop (Hard Cap: 2 Rounds) ──────────────────────────────
@@ -834,27 +897,37 @@ async def _run_workflow():
 
         if not blocking and not proposed_tests and not baseline_red:
             log(
-                f"No Critical/High findings, unintegrated tests, or baseline failures before round {round_num}."
+                f"No Critical/High findings, unintegrated tests, or baseline "
+                f"failures before round {round_num}."
             )
             break
 
         failing_verifiers = sorted({f["verifier"] for f in blocking})
         log(
-            f"Fix round {round_num}/{MAX_FIX_ROUNDS}: {len(blocking)} Critical/High finding(s) "
-            f"across {failing_verifiers or ['none']}, {len(proposed_tests)} proposed test file(s), "
+            f"Fix round {round_num}/{MAX_FIX_ROUNDS}: {len(blocking)} "
+            f"Critical/High finding(s) "
+            f"across {failing_verifiers or ['none']}, {len(proposed_tests)} "
+            f"proposed test file(s), "
             f"baseline_red={baseline_red}."
         )
 
+        open_failures = baseline["failures"] if baseline_red else []
         fixer_prompt = (
             f"You are Fixer (Round {round_num} of {MAX_FIX_ROUNDS}).\n"
-            f"Use `{skill_path('systematic-debugging')}` before changing code.\n"
+            f"Use `{skill_path('systematic-debugging')}` before changing "
+            f"code.\n"
             "1. Fix every Critical and High finding listed below.\n"
-            "2. If baseline failures are listed below, fix them so the full baseline gate passes.\n"
-            "3. If `proposed_tests` are provided, write/integrate valid passing property tests into the repo.\n"
-            "4. Do NOT run `git commit` or `git push` (the orchestrator commits after your edits).\n\n"
+            "2. If baseline failures are listed below, fix them so the full "
+            "baseline gate passes.\n"
+            "3. If `proposed_tests` are provided, write/integrate valid "
+            "passing property tests into the repo.\n"
+            "4. Do NOT run `git commit` or `git push` (the orchestrator "
+            "commits after your edits).\n\n"
             f"Critical & High findings to fix:\n{compact_json(blocking)}\n\n"
-            f"Baseline failures to fix:\n{compact_json(baseline['failures'] if baseline_red else [])}\n\n"
-            f"Proposed property tests to integrate:\n{compact_json(proposed_tests)}\n"
+            f"Baseline failures to "
+            f"fix:\n{compact_json(open_failures)}\n\n"
+            f"Proposed property tests to "
+            f"integrate:\n{compact_json(proposed_tests)}\n"
         )
         fix_res = await agent(
             fixer_prompt,
@@ -898,16 +971,18 @@ async def _run_workflow():
                 verifiers_to_rerun,
                 lambda name: make_verifier_agent(
                     name,
-                    round_tag=f"R{round_num}",
+                    round_tag=f"R{round_num}",  # noqa: B023 (awaited in this round)
                     recheck=(
                         commit_1,
-                        [f for f in blocking if f["verifier"] == name],
+                        [f for f in blocking if f["verifier"] == name],  # noqa: B023 (awaited in this round)
                     )
-                    if name in narrow
+                    if name in narrow  # noqa: B023 (awaited in this round)
                     else None,
                 ),
             )
-            for name, res in zip(verifiers_to_rerun, rerun_results):
+            for name, res in zip(
+                verifiers_to_rerun, rerun_results, strict=False
+            ):
                 res["verifier"] = name
                 results_by_verifier[name] = (
                     merge_recheck(results_by_verifier[name], res)
@@ -918,14 +993,17 @@ async def _run_workflow():
         remaining = collect_blocking_findings(results_by_verifier)
         if not remaining and baseline["passed"]:
             log(
-                f"All Critical/High findings and baseline checks resolved in round {round_num}."
+                f"All Critical/High findings and baseline checks resolved in "
+                f"round {round_num}."
             )
             break
         if round_num == MAX_FIX_ROUNDS:
             escalated = True
             log(
-                f"ESCALATING: {len(remaining)} Critical/High finding(s) remain, "
-                f"baseline passed={baseline['passed']} after {MAX_FIX_ROUNDS} rounds."
+                f"ESCALATING: {len(remaining)} Critical/High finding(s) "
+                f"remain, "
+                f"baseline passed={baseline['passed']} after {MAX_FIX_ROUNDS} "
+                f"rounds."
             )
 
     # ── Stage 5: Finalize Commit 2 & Report (never git push) ────────────────

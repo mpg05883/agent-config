@@ -87,7 +87,9 @@ def _init_remote_and_local(tmp_path: Path) -> tuple[Path, Path, Path]:
     return bare, upstream, local
 
 
-def _run_sync(local: Path, extra_env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
+def _run_sync(
+    local: Path, extra_env: dict[str, str] | None = None
+) -> subprocess.CompletedProcess[str]:
     env = os.environ.copy()
     env["AGENTS_DIR"] = str(local)
     env["AGENTS_SYNC_SKIP_LINKS"] = "1"
@@ -168,8 +170,10 @@ def test_install_cron_idempotent_and_replaces_legacy(tmp_path: Path) -> None:
     cron_store = tmp_path / "crontab.txt"
     cron_store.write_text(
         "*/15 * * * * python3 ~/.agents/scripts/slurm_watch.py poll\n"
-        "0 9 * * * git -C ~/.agents pull --ff-only >> ~/.agents-pull.log 2>&1\n"
-        "0 * * * * bash ~/.agents/scripts/sync.sh >> ~/.agents/.sync.log 2>&1\n",
+        "0 9 * * * git -C ~/.agents pull --ff-only >> ~/.agents-pull.log "
+        "2>&1\n"
+        "0 * * * * bash ~/.agents/scripts/sync.sh >> ~/.agents/.sync.log "
+        "2>&1\n",
         encoding="utf-8",
     )
 
@@ -177,15 +181,16 @@ def test_install_cron_idempotent_and_replaces_legacy(tmp_path: Path) -> None:
     # and run it twice
     snippet = (
         f'STORE="{cron_store.as_posix()}"\n'
-        'crontab() {\n'
+        "crontab() {\n"
         '  if [[ "${1:-}" == "-l" ]]; then\n'
         '    cat "${STORE}"\n'
         '  elif [[ "${1:-}" == "-" ]]; then\n'
         '    cat > "${STORE}"\n'
-        '  fi\n'
-        '}\n'
+        "  fi\n"
+        "}\n"
         f'AGENTS_DIR="{tmp_path.as_posix()}/.agents"\n'
-        f'eval "$(sed -n "/^install_sync_cron()/,/^}}/p" "{SETUP_SCRIPT.as_posix()}")"\n'
+        f'eval "$(sed -n "/^install_sync_cron()/,/^}}/p" '
+        f'"{SETUP_SCRIPT.as_posix()}")"\n'
         "install_sync_cron\n"
         "install_sync_cron\n"
     )
@@ -197,10 +202,16 @@ def test_install_cron_idempotent_and_replaces_legacy(tmp_path: Path) -> None:
     )
     assert res.returncode == 0, res.stderr
 
-    lines = [ln for ln in cron_store.read_text(encoding="utf-8").splitlines() if ln.strip()]
+    lines = [
+        ln
+        for ln in cron_store.read_text(encoding="utf-8").splitlines()
+        if ln.strip()
+    ]
     assert any("slurm_watch.py" in ln for ln in lines)
     assert not any("git -C ~/.agents pull" in ln for ln in lines)
-    assert not any("scripts/sync.sh" in ln for ln in lines)  # pre-move entry replaced
+    assert not any(
+        "scripts/sync.sh" in ln for ln in lines
+    )  # pre-move entry replaced
     sync_lines = [ln for ln in lines if "cli/sync.sh" in ln]
     assert len(sync_lines) == 1
     assert sync_lines[0].startswith("0 * * * * ")

@@ -18,111 +18,266 @@ from pathlib import Path
 # group -> skill -> (use it when, what it does)
 SUMMARIES = {
     "Plan and design": {
-        "wayfinder": ("An idea is too big or foggy for 1–2 sessions", "Maps the open decisions"),
-        "codebase-design": ("You're about to design or refactor a module", "Sketches testable interfaces before code"),
-        "design-experiment": ("You're planning an experiment, ablation or EDA", "Drafts a writeup for approval, then scaffolds it"),
-        "hparam-tuning": ("You're about to tune, or training is unstable", "Gives a tuning playbook"),
-        "in-your-own-words": ("You want to check the agent understood your goal", "Restates your goals and the problem"),
-        "give-me-prompt": ("You want a prompt to paste elsewhere", "Drafts the prompt without running the task"),
+        "wayfinder": (
+            "An idea is too big or foggy for 1–2 sessions",
+            "Maps the open decisions",
+        ),
+        "codebase-design": (
+            "You're about to design or refactor a module",
+            "Sketches testable interfaces before code",
+        ),
+        "design-experiment": (
+            "You're planning an experiment, ablation or EDA",
+            "Drafts a writeup for approval, then scaffolds it",
+        ),
+        "hparam-tuning": (
+            "You're about to tune, or training is unstable",
+            "Gives a tuning playbook",
+        ),
+        "in-your-own-words": (
+            "You want to check the agent understood your goal",
+            "Restates your goals and the problem",
+        ),
+        "give-me-prompt": (
+            "You want a prompt to paste elsewhere",
+            "Drafts the prompt without running the task",
+        ),
     },
     "Build": {
-        "using-git-worktrees": ("Starting a feature or refactor", "Sets up an isolated workspace"),
-        "tdd": ("Writing deterministic code (transforms, losses, metrics)", "Writes the failing test first"),
-        "subagent-driven-development": ("You have a multi-step plan to execute", "Uses fresh subagents with independent reviews"),
-        "figure-it-out": ("Work is large, vague or unattended", "Runs measured experiments with a decision log"),
-        "show-me-your-work": ("You want an audit trail of a long run", "Logs decisions to a TSV file"),
-        "ponytail": ("Changes or replies are getting bloated", "Makes the smallest complete change"),
-        "chore": ("A small mechanical change", "Branches, opens a PR, enables squash auto-merge"),
-        "give-me-command": ("You want to run something yourself", "Gives copy-paste bash commands without running them"),
+        "using-git-worktrees": (
+            "Starting a feature or refactor",
+            "Sets up an isolated workspace",
+        ),
+        "tdd": (
+            "Writing deterministic code (transforms, losses, metrics)",
+            "Writes the failing test first",
+        ),
+        "subagent-driven-development": (
+            "You have a multi-step plan to execute",
+            "Uses fresh subagents with independent reviews",
+        ),
+        "figure-it-out": (
+            "Work is large, vague or unattended",
+            "Runs measured experiments with a decision log",
+        ),
+        "show-me-your-work": (
+            "You want an audit trail of a long run",
+            "Logs decisions to a TSV file",
+        ),
+        "ponytail": (
+            "Changes or replies are getting bloated",
+            "Makes the smallest complete change",
+        ),
+        "chore": (
+            "A small mechanical change",
+            "Branches, opens a PR, enables squash auto-merge",
+        ),
+        "give-me-command": (
+            "You want to run something yourself",
+            "Gives copy-paste bash commands without running them",
+        ),
     },
     "Debug and review": {
-        "systematic-debugging": ("Any bug or test failure", "Finds the root cause before fixing"),
-        "code-review": ("A non-trivial change is written", "Reviews it against standards and spec"),
-        "interrogate": ("You want a change or design attacked", "Keeps only findings a command reproduces"),
-        "blast-radius": ("A change could break things elsewhere", "Checks configs, shapes and callers"),
-        "verify-fix-loop": ("After a non-trivial change is committed", "Runs independent verifiers and fixes serious findings"),
-        "property-based-testing": ("Tests should cover many inputs, not a few examples", "Writes, reviews and debugs property tests"),
+        "systematic-debugging": (
+            "Any bug or test failure",
+            "Finds the root cause before fixing",
+        ),
+        "code-review": (
+            "A non-trivial change is written",
+            "Reviews it against standards and spec",
+        ),
+        "interrogate": (
+            "You want a change or design attacked",
+            "Keeps only findings a command reproduces",
+        ),
+        "blast-radius": (
+            "A change could break things elsewhere",
+            "Checks configs, shapes and callers",
+        ),
+        "verify-fix-loop": (
+            "After a non-trivial change is committed",
+            "Runs independent verifiers and fixes serious findings",
+        ),
+        "property-based-testing": (
+            "Tests should cover many inputs, not a few examples",
+            "Writes, reviews and debugs property tests",
+        ),
         "deslop": ("Before a PR", "Removes AI code clutter"),
     },
     "Finish": {
-        "verification-before-completion": ('Before saying "done" or committing', "Requires fresh passing output"),
-        "finishing-a-development-branch": ("Tests pass", "Merges, opens a PR or keeps the branch, and cleans up safely"),
-        "pr-ci-loop": ("A committed branch needs a PR and green CI", "Opens a draft PR and fixes failing checks, without merging"),
+        "verification-before-completion": (
+            'Before saying "done" or committing',
+            "Requires fresh passing output",
+        ),
+        "finishing-a-development-branch": (
+            "Tests pass",
+            "Merges, opens a PR or keeps the branch, and cleans up safely",
+        ),
+        "pr-ci-loop": (
+            "A committed branch needs a PR and green CI",
+            "Opens a draft PR and fixes failing checks, without merging",
+        ),
     },
     "Understand and catch up": {
-        "how": ('"How does this work? Where should it live?"', "Traces the flow with file and line pointers"),
-        "why": ('"Why was it built this way?"', "Digs through commits, PRs and decision records"),
-        "clarify": ('"What does X mean?"', "Explains one term or snippet plainly"),
-        "teach": ("You want both how and why", "Explains plainly with diagrams"),
+        "how": (
+            '"How does this work? Where should it live?"',
+            "Traces the flow with file and line pointers",
+        ),
+        "why": (
+            '"Why was it built this way?"',
+            "Digs through commits, PRs and decision records",
+        ),
+        "clarify": (
+            '"What does X mean?"',
+            "Explains one term or snippet plainly",
+        ),
+        "teach": (
+            "You want both how and why",
+            "Explains plainly with diagrams",
+        ),
         "recall": ('"Where did I leave off?"', "Writes a status brief"),
-        "handoff": ("Another agent or session will continue the work", "Writes a handoff document to your temp folder"),
+        "handoff": (
+            "Another agent or session will continue the work",
+            "Writes a handoff document to your temp folder",
+        ),
         "bro": ("The last reply made no sense", "Restates it in plain words"),
-        "backlog": ("You want to save or triage follow-ups", "Manages a Markdown task list"),
-        "backlog-runner": ("`[auto]` backlog items are ready to run", "Does each in its own subagent and branch, without merging"),
+        "backlog": (
+            "You want to save or triage follow-ups",
+            "Manages a Markdown task list",
+        ),
+        "backlog-runner": (
+            "`[auto]` backlog items are ready to run",
+            "Does each in its own subagent and branch, without merging",
+        ),
     },
     "Annotate and visualize": {
-        "plannotator": ("A Plannotator task not covered below", "Reference for the tool"),
-        "plannotator-annotate": ("Marking up a file, folder or URL", "Opens the annotation UI"),
-        "plannotator-last": ("Marking up the last reply", "Annotates it, then revises"),
-        "plannotator-review": ("Reviewing local changes or a PR yourself", "Opens the code review UI"),
-        "plannotator-inbox": ("You want to answer agent questions later", "Opens the inbox"),
-        "diagram": ("You need an editable diagram", "Renders .diagram.json to SVG"),
-        "archify": ("You want an architecture or flow diagram", "Creates validated, explorable diagrams"),
-        "archify-pr": ("You want a branch, diff or PR explained visually", "Draws the change as diagrams"),
-        "answer-me-with-html": ("A visual page would beat plain text", "Builds a one-page HTML explainer"),
+        "plannotator": (
+            "A Plannotator task not covered below",
+            "Reference for the tool",
+        ),
+        "plannotator-annotate": (
+            "Marking up a file, folder or URL",
+            "Opens the annotation UI",
+        ),
+        "plannotator-last": (
+            "Marking up the last reply",
+            "Annotates it, then revises",
+        ),
+        "plannotator-review": (
+            "Reviewing local changes or a PR yourself",
+            "Opens the code review UI",
+        ),
+        "plannotator-inbox": (
+            "You want to answer agent questions later",
+            "Opens the inbox",
+        ),
+        "diagram": (
+            "You need an editable diagram",
+            "Renders .diagram.json to SVG",
+        ),
+        "archify": (
+            "You want an architecture or flow diagram",
+            "Creates validated, explorable diagrams",
+        ),
+        "archify-pr": (
+            "You want a branch, diff or PR explained visually",
+            "Draws the change as diagrams",
+        ),
+        "answer-me-with-html": (
+            "A visual page would beat plain text",
+            "Builds a one-page HTML explainer",
+        ),
     },
     "Agent setup": {
         "retro": ("A session just ended", "Runs a retrospective"),
-        "correct": ("Agents keep repeating a mistake", "Adds checks that prevent it"),
-        "mistake": ("An agent got something wrong or did something you disliked", "Logs it to the cross-repo mistake log"),
-        "claude-md-improver": ("Instruction files are stale", "Audits CLAUDE.md and AGENTS.md"),
-        "writing-for-agents": ("Editing a skill or instruction file", "Guides the writing"),
-        "find-skills": ("You want a new capability", "Searches for and installs skills"),
-        "roundtable": ("You want several models' opinions", "Runs a 2-round debate across CLIs"),
-        "repo-readiness": ("You want to know if a repo is ready for agents", "Scores docs, rules, lint, hooks, tests and CI"),
+        "correct": (
+            "Agents keep repeating a mistake",
+            "Adds checks that prevent it",
+        ),
+        "mistake": (
+            "An agent got something wrong or did something you disliked",
+            "Logs it to the cross-repo mistake log",
+        ),
+        "claude-md-improver": (
+            "Instruction files are stale",
+            "Audits CLAUDE.md and AGENTS.md",
+        ),
+        "writing-for-agents": (
+            "Editing a skill or instruction file",
+            "Guides the writing",
+        ),
+        "find-skills": (
+            "You want a new capability",
+            "Searches for and installs skills",
+        ),
+        "roundtable": (
+            "You want several models' opinions",
+            "Runs a 2-round debate across CLIs",
+        ),
+        "repo-readiness": (
+            "You want to know if a repo is ready for agents",
+            "Scores docs, rules, lint, hooks, tests and CI",
+        ),
     },
 }
 
 PAGE = """<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" \
+content="width=device-width,initial-scale=1">
 <title>Skill Cheat Sheet</title>
 <style>
 :root{--bg:#f7f9fb;--fg:#17212b;--muted:#586776;--line:#d5dde5;--band:#e8eef4;--accent:#0b6e8a;--on:#fff}
-@media (prefers-color-scheme:dark){:root{--bg:#10161c;--fg:#e4ebf2;--muted:#98a8b8;--line:#2a3743;--band:#1a242e;--accent:#5cc4df;--on:#08222b;color-scheme:dark}}
-body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.45 system-ui,sans-serif}
+@media \
+(prefers-color-scheme:dark){:root{--bg:#10161c;--fg:#e4ebf2;--muted:#98a8b8;--line:#2a3743;--band:#1a242e;--accent:#5cc4df;--on:#08222b;color-scheme:dark}}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.45 \
+system-ui,sans-serif}
 main{max-width:1000px;margin:auto;padding:24px 16px}
 h1{margin:0 0 4px;font-size:24px}p{margin:0 0 16px;color:var(--muted)}
 .bar{display:flex;flex-wrap:wrap;gap:16px;align-items:center;margin-bottom:12px}
-input[type=search]{flex:1;min-width:200px;padding:8px 10px;font:inherit;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:6px}
+input[type=search]{flex:1;min-width:200px;padding:8px \
+10px;font:inherit;background:var(--bg);color:var(--fg);border:1px solid \
+var(--line);border-radius:6px}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .wrap{overflow-x:auto}table{border-collapse:collapse;width:100%;min-width:620px}
-th,td{text-align:left;vertical-align:top;padding:7px 10px;border-bottom:1px solid var(--line)}
-.group th{background:var(--band)}code{font:13px ui-monospace,Consolas,monospace;white-space:nowrap}
+th,td{text-align:left;vertical-align:top;padding:7px 10px;border-bottom:1px \
+solid var(--line)}
+.group th{background:var(--band)}code{font:13px \
+ui-monospace,Consolas,monospace;white-space:nowrap}
 .who{font-size:12px;white-space:nowrap;color:var(--muted)}
-.who.you{background:var(--accent);color:var(--on);padding:2px 7px;border-radius:99px}
+.who.you{background:var(--accent);color:var(--on);padding:2px \
+7px;border-radius:99px}
 [hidden]{display:none}
 .t{background:none;border:0;padding:0;color:var(--accent);cursor:pointer;font:inherit;white-space:nowrap}
 .t::before{content:"▸";display:inline-block;width:1.1em}.t[aria-expanded=true]::before{content:"▾"}
-.d td{background:var(--band)}.d h2{margin:4px 0;font-size:13px;color:var(--muted)}
-pre{margin:0 0 10px;padding:10px;background:var(--bg);border:1px solid var(--line);border-radius:6px;font:12.5px/1.5 ui-monospace,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.d td{background:var(--band)}.d h2{margin:4px \
+0;font-size:13px;color:var(--muted)}
+pre{margin:0 0 10px;padding:10px;background:var(--bg);border:1px solid \
+var(--line);border-radius:6px;font:12.5px/1.5 \
+ui-monospace,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
 </style></head><body><main>
 <h1>Skill Cheat Sheet</h1>
-<p>@TOTAL@ skills: @LOCKED@ only you can invoke, @OPEN@ that agents can use too. Select a skill name to read its file.</p>
-<div class="bar"><input type="search" id="q" placeholder="Filter, e.g. bug, PR, plan" aria-label="Filter skills">
+<p>@TOTAL@ skills: @LOCKED@ only you can invoke, @OPEN@ that agents can use \
+too. Select a skill name to read its file.</p>
+<div class="bar"><input type="search" id="q" placeholder="Filter, e.g. bug, \
+PR, plan" aria-label="Filter skills">
 <label><input type="checkbox" id="mine"> Only skills I must type</label></div>
-<div class="wrap"><table><thead><tr><th>Skill</th><th>Who</th><th>Use it when</th><th>What it does</th></tr></thead>
-@BODY@</table></div><p id="none" hidden>No skill matches. Try a shorter word.</p>
+<div class="wrap"><table><thead><tr><th>Skill</th><th>Who</th><th>Use it \
+when</th><th>What it does</th></tr></thead>
+@BODY@</table></div><p id="none" hidden>No skill matches. Try a shorter \
+word.</p>
 </main><script>
 const q=document.getElementById('q'),mine=document.getElementById('mine');
 const isOpen=b=>b.getAttribute('aria-expanded')==='true';
 function f(){const t=q.value.toLowerCase();let any=false;
 for(const body of document.querySelectorAll('tbody')){let n=0;
-for(const r of body.querySelectorAll('.s')){const ok=r.textContent.toLowerCase().includes(t)&&(!mine.checked||!!r.querySelector('.you'));
+for(const r of body.querySelectorAll('.s')){const \
+ok=r.textContent.toLowerCase().includes(t)&&(!mine.checked||!!r.querySelector('.you'));
 r.hidden=!ok;r.nextElementSibling.hidden=!ok||!isOpen(r.querySelector('.t'));if(ok)n++}
 body.hidden=!n;any=any||n>0}
 document.getElementById('none').hidden=any}
 q.oninput=f;mine.onchange=f;
-for(const b of document.querySelectorAll('.t'))b.onclick=()=>{const open=!isOpen(b);b.setAttribute('aria-expanded',open);
+for(const b of document.querySelectorAll('.t'))b.onclick=()=>{const \
+open=!isOpen(b);b.setAttribute('aria-expanded',open);
 document.getElementById(b.getAttribute('aria-controls')).hidden=!open};
 </script></body></html>
 """
@@ -161,12 +316,18 @@ def category(front):
 
 def render_row(name, front, content, when, what):
     locked = re.search(r"^disable-model-invocation:[ \t]*true\b", front, re.M)
-    who = '<span class="who you">You only</span>' if locked else '<span class="who">You or agent</span>'
+    who = (
+        '<span class="who you">You only</span>'
+        if locked
+        else '<span class="who">You or agent</span>'
+    )
     n, when, what = map(html.escape, (name, when, what))
     return (
-        f'<tr class="s"><td><button type="button" class="t" aria-expanded="false" aria-controls="d-{n}">'
+        f'<tr class="s"><td><button type="button" class="t" '
+        f'aria-expanded="false" aria-controls="d-{n}">'
         f"<code>/{n}</code></button></td><td>{who}</td><td>{when}</td><td>{what}</td></tr>\n"
-        f'<tr class="d" id="d-{n}" hidden><td colspan="4"><h2>Front matter</h2><pre>{html.escape(front)}</pre>'
+        f'<tr class="d" id="d-{n}" hidden><td colspan="4"><h2>Front '
+        f"matter</h2><pre>{html.escape(front)}</pre>"
         f"<h2>Content</h2><pre>{html.escape(content)}</pre></td></tr>"
     ), bool(locked)
 
@@ -176,7 +337,9 @@ def build(skills_dir):
     for folder in sorted(skills_dir.iterdir()):
         path = folder / "SKILL.md"
         if path.is_file():
-            skills[folder.name] = split_skill(path.read_text(encoding="utf-8-sig", errors="replace"))
+            skills[folder.name] = split_skill(
+                path.read_text(encoding="utf-8-sig", errors="replace")
+            )
 
     known = {name for group in SUMMARIES.values() for name in group}
     groups = {title: dict(entries) for title, entries in SUMMARIES.items()}
@@ -185,7 +348,11 @@ def build(skills_dir):
         if name in known:
             continue
         title = category(front)
-        target = groups.setdefault(title, {}) if title and title != "Uncategorized" else uncategorized
+        target = (
+            groups.setdefault(title, {})
+            if title and title != "Uncategorized"
+            else uncategorized
+        )
         target[name] = ("Not summarized yet", description(front))
     groups["Uncategorized"] = uncategorized
 
@@ -199,7 +366,10 @@ def build(skills_dir):
             rows.append(row)
             locked_count += locked
         if rows:
-            header = f'<tr class="group"><th colspan="4">{html.escape(title)}</th></tr>'
+            header = (
+                f'<tr class="group"><th '
+                f'colspan="4">{html.escape(title)}</th></tr>'
+            )
             bodies.append("\n".join(["<tbody>", header, *rows, "</tbody>"]))
 
     page = PAGE
@@ -231,5 +401,9 @@ def write_if_changed(path, text):
 
 if __name__ == "__main__":
     root = Path.home() / ".agents"
-    source, output = map(Path, sys.argv[1:] or (root / "skills", root / "docs" / "skill-cheat-sheet.html"))
+    source, output = map(
+        Path,
+        sys.argv[1:]
+        or (root / "skills", root / "docs" / "skill-cheat-sheet.html"),
+    )
     write_if_changed(output, build(source))

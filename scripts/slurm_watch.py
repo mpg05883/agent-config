@@ -25,7 +25,9 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
-STATE_DIR = Path(os.environ.get("SLURM_WATCH_DIR", Path.home() / ".slurm_watch"))
+STATE_DIR = Path(
+    os.environ.get("SLURM_WATCH_DIR", Path.home() / ".slurm_watch")
+)
 JOBS_FILE = STATE_DIR / "jobs.json"
 SEEN_FILE = STATE_DIR / "seen.json"
 REPORTS_DIR = STATE_DIR / "reports"
@@ -35,7 +37,13 @@ DEFAULT_REPORT_MAX_AGE_DAYS = 90
 DEFAULT_CRON_LOG_MAX_BYTES = 1_048_576  # 1 MiB
 
 DEFAULT_IGNORE_PARTITIONS = {"interactive"}
-INTERACTIVE_JOB_NAMES = {"bash", "sh", "zsh", "interactive", "sys/dashboard/sys/bc_desktop"}
+INTERACTIVE_JOB_NAMES = {
+    "bash",
+    "sh",
+    "zsh",
+    "interactive",
+    "sys/dashboard/sys/bc_desktop",
+}
 
 ACTIVE_STATES = {
     "PENDING",
@@ -51,7 +59,9 @@ TERMINAL_OK = {"COMPLETED"}
 MAX_RETRIES_CAP = 2
 
 
-def run_cmd(cmd: list[str], cwd: str | None = None, timeout: int = 30) -> tuple[int, str, str]:
+def run_cmd(
+    cmd: list[str], cwd: str | None = None, timeout: int = 30
+) -> tuple[int, str, str]:
     try:
         proc = subprocess.run(
             cmd,
@@ -101,7 +111,9 @@ def load_jobs() -> dict[str, dict]:
 def save_jobs(jobs: dict[str, dict]) -> None:
     STATE_DIR.mkdir(parents=True, exist_ok=True)
     tmp = JOBS_FILE.with_suffix(".tmp")
-    tmp.write_text(json.dumps(jobs, indent=2, sort_keys=True), encoding="utf-8")
+    tmp.write_text(
+        json.dumps(jobs, indent=2, sort_keys=True), encoding="utf-8"
+    )
     tmp.replace(JOBS_FILE)
 
 
@@ -154,7 +166,9 @@ def auto_discover_jobs(
             continue
         if partition in ignore_partitions:
             continue
-        if jname.lower() in INTERACTIVE_JOB_NAMES or jname.startswith("sys/dashboard/"):
+        if jname.lower() in INTERACTIVE_JOB_NAMES or jname.startswith(
+            "sys/dashboard/"
+        ):
             continue
         meta = query_scontrol(jid)
         # Skip interactive allocations that have no batch script (BatchFlag=0).
@@ -177,7 +191,10 @@ def auto_discover_jobs(
             "added_at": datetime.now(timezone.utc).isoformat(),
             "auto_discovered": True,
         }
-        print(f"[slurm_watch] Auto-registered [{cluster}] job {jid} ({jname}, partition={partition})")
+        print(
+            f"[slurm_watch] Auto-registered [{cluster}] job {jid} ({jname}, "
+            f"partition={partition})"
+        )
         added = True
     return added
 
@@ -218,7 +235,11 @@ def query_job_status(job_id: str) -> tuple[str, str, dict[str, str]]:
             if len(parts) < 3:
                 continue
             raw_id = parts[0].strip()
-            if raw_id == job_id or raw_id.split(".")[0] == job_id and "." not in raw_id:
+            if (
+                raw_id == job_id
+                or raw_id.split(".")[0] == job_id
+                and "." not in raw_id
+            ):
                 state = parts[1].strip().split()[0].upper()
                 exit_code = parts[2].strip()
                 meta = {
@@ -244,7 +265,9 @@ def tail_file(path_str: str, lines: int = 80) -> str:
         return f"(could not read {path_str}: {exc})"
 
 
-def build_agent_prompt(job_id: str, job: dict, state: str, exit_code: str) -> str:
+def build_agent_prompt(
+    job_id: str, job: dict, state: str, exit_code: str
+) -> str:
     stdout_tail = tail_file(job.get("stdout", ""), 80)
     stderr_tail = tail_file(job.get("stderr", ""), 80)
     autofix = bool(job.get("autofix", False))
@@ -271,54 +294,68 @@ def build_agent_prompt(job_id: str, job: dict, state: str, exit_code: str) -> st
             return (
                 header
                 + "Task (smoke-run verification + authorized promotion):\n"
-                "1. Inspect the smoke-run logs and outputs to confirm it actually "
+                "1. Inspect the smoke-run logs and outputs to confirm it "
+                "actually "
                 "succeeded cleanly (zero NaNs, no silent exceptions, expected "
                 "checkpoint/output written).\n"
                 "2. If the smoke run is healthy, execute this user-authorized "
-                f"command in WorkDir to launch the real job:\n   {promote_cmd}\n"
-                "   Then include a standalone line at the very end of your response:\n"
+                f"command in WorkDir to launch the real job:\n   "
+                f"{promote_cmd}\n"
+                "   Then include a standalone line at the very end of your "
+                "response:\n"
                 "   NEW_JOB_ID: <numeric_job_id>\n"
-                "3. If the smoke run shows NaNs, errors, or suspicious outputs, DO NOT "
+                "3. If the smoke run shows NaNs, errors, or suspicious "
+                "outputs, DO NOT "
                 "submit the real job — explain what went wrong instead.\n"
-                "4. Provide a concise summary of smoke-run metrics and the promoted "
+                "4. Provide a concise summary of smoke-run metrics and the "
+                "promoted "
                 "job ID (or why promotion was withheld).\n"
             )
         return (
-            header
-            + "Task:\n"
-            "1. Summarize the completed run concisely (key final metrics, output paths, "
+            header + "Task:\n"
+            "1. Summarize the completed run concisely (key final metrics, "
+            "output paths, "
             "and any warnings in the logs).\n"
             "2. Do NOT edit files or submit new jobs.\n"
         )
 
     if not can_fix:
         return (
-            header
-            + "Task:\n"
+            header + "Task:\n"
             "1. Diagnose why this job failed from the logs and repo context.\n"
-            "2. State the likely root cause and the exact next fix the user should take.\n"
-            "3. Do NOT edit files or resubmit (autofix disabled or retry cap reached).\n"
+            "2. State the likely root cause and the exact next fix the user "
+            "should take.\n"
+            "3. Do NOT edit files or resubmit (autofix disabled or retry cap "
+            "reached).\n"
         )
 
     return (
-        header
-        + "Task (autofix enabled):\n"
+        header + "Task (autofix enabled):\n"
         "1. Diagnose the failure from the logs.\n"
         "2. Decide whether it is safe to auto-fix and resubmit:\n"
-        f"   - TIMEOUT: bump #SBATCH --time (up to ceiling {max_time}), confirm "
+        f"   - TIMEOUT: bump #SBATCH --time (up to ceiling {max_time}), "
+        f"confirm "
         "checkpoint resume is enabled, and resubmit.\n"
-        "   - OUT_OF_MEMORY: bump --mem modestly or halve batch size + double grad "
-        "accum (preserving effective batch size), commit the change on the current "
+        "   - OUT_OF_MEMORY: bump --mem modestly or halve batch size + double "
+        "grad "
+        "accum (preserving effective batch size), commit the change on the "
+        "current "
         "branch, and resubmit.\n"
-        "   - Clear code bug (missing dir, typo, import/path error): fix minimally, "
-        "run a fast local/CPU sanity check, commit on the current branch, and resubmit.\n"
-        "   - DO NOT resubmit on NaN loss, scientific divergence, missing datasets, "
+        "   - Clear code bug (missing dir, typo, import/path error): fix "
+        "minimally, "
+        "run a fast local/CPU sanity check, commit on the current branch, and "
+        "resubmit.\n"
+        "   - DO NOT resubmit on NaN loss, scientific divergence, missing "
+        "datasets, "
         "or anything requiring a GPU/time increase beyond the ceiling.\n"
-        "3. Never edit files if another Slurm job is currently running in this checkout.\n"
-        "4. If you submit a replacement job via sbatch, include a standalone line at "
+        "3. Never edit files if another Slurm job is currently running in "
+        "this checkout.\n"
+        "4. If you submit a replacement job via sbatch, include a standalone "
+        "line at "
         "the very end of your response in exact format:\n"
         "   NEW_JOB_ID: <numeric_job_id>\n"
-        "5. Provide a concise summary of diagnosis, action taken, and any new job ID.\n"
+        "5. Provide a concise summary of diagnosis, action taken, and any new "
+        "job ID.\n"
     )
 
 
@@ -327,7 +364,8 @@ def invoke_agent(prompt: str, workdir: str) -> str:
     agent_cmd = shlex.split(agent_cmd_str)
     if not shutil.which(agent_cmd[0]):
         return (
-            f"(Agent CLI {agent_cmd[0]!r} not found on PATH; set SLURM_WATCH_AGENT_CMD "
+            f"(Agent CLI {agent_cmd[0]!r} not found on PATH; set "
+            f"SLURM_WATCH_AGENT_CMD "
             "or install the CLI. Raw prompt/logs saved in report.)\n\n"
             + prompt[:3000]
         )
@@ -343,7 +381,11 @@ def send_email(recipient: str, subject: str, body: str) -> None:
         return
     mail_bin = shutil.which("mail") or shutil.which("mailx")
     if not mail_bin:
-        print(f"[slurm_watch] No `mail`/`mailx` binary found; skipped email to {recipient}", file=sys.stderr)
+        print(
+            f"[slurm_watch] No `mail`/`mailx` binary found; skipped email to "
+            f"{recipient}",
+            file=sys.stderr,
+        )
         return
     subprocess.run(
         [mail_bin, "-s", subject, recipient],
@@ -360,7 +402,12 @@ def cmd_add(args: argparse.Namespace) -> None:
     job_id = str(args.job_id).strip()
     meta = query_scontrol(job_id)
     state, _, sacct_meta = query_job_status(job_id)
-    workdir = args.workdir or meta.get("WorkDir") or sacct_meta.get("WorkDir") or os.getcwd()
+    workdir = (
+        args.workdir
+        or meta.get("WorkDir")
+        or sacct_meta.get("WorkDir")
+        or os.getcwd()
+    )
     stdout_path = args.stdout or meta.get("StdOut", "")
     stderr_path = args.stderr or meta.get("StdErr", "") or stdout_path
     job_name = meta.get("JobName") or sacct_meta.get("JobName") or job_id
@@ -383,9 +430,18 @@ def cmd_add(args: argparse.Namespace) -> None:
         "added_at": datetime.now(timezone.utc).isoformat(),
     }
     save_jobs(jobs)
-    mode = f"autofix (max {max_retries} retries, ceiling {args.max_time})" if args.autofix else "notify-only"
-    promo = f", promote='{args.promote_cmd.strip()}'" if args.promote_cmd else ""
-    print(f"Watching [{cluster}] job {job_id} ({job_name}, state={state}, {mode}{promo}) in {workdir}")
+    mode = (
+        f"autofix (max {max_retries} retries, ceiling {args.max_time})"
+        if args.autofix
+        else "notify-only"
+    )
+    promo = (
+        f", promote='{args.promote_cmd.strip()}'" if args.promote_cmd else ""
+    )
+    print(
+        f"Watching [{cluster}] job {job_id} ({job_name}, state={state}, "
+        f"{mode}{promo}) in {workdir}"
+    )
 
 
 def cmd_list(_args: argparse.Namespace) -> None:
@@ -395,9 +451,14 @@ def cmd_list(_args: argparse.Namespace) -> None:
         return
     for jid, info in jobs.items():
         state, exit_code, _ = query_job_status(jid)
-        mode = f"autofix {info.get('retries', 0)}/{info.get('max_retries', 2)}" if info.get("autofix") else "notify"
+        mode = (
+            f"autofix {info.get('retries', 0)}/{info.get('max_retries', 2)}"
+            if info.get("autofix")
+            else "notify"
+        )
         print(
-            f"{jid}  [{info.get('cluster', '?')}]  {state} ({exit_code or '-'})  "
+            f"{jid}  [{info.get('cluster', '?')}]  {state} "
+            f"({exit_code or '-'})  "
             f"{mode}  {info.get('job_name', '')}  {info.get('workdir', '')}"
         )
 
@@ -434,7 +495,11 @@ def prune_old_files(
             entries = []
         for path in entries:
             try:
-                if path.suffix != ".md" or path.is_symlink() or not path.is_file():
+                if (
+                    path.suffix != ".md"
+                    or path.is_symlink()
+                    or not path.is_file()
+                ):
                     continue
                 if path.stat().st_mtime < cutoff:
                     path.unlink()
@@ -491,8 +556,14 @@ def poll_once(
         seen = load_seen()
         changed = False
         if auto:
-            ign = ignore_partitions if ignore_partitions is not None else DEFAULT_IGNORE_PARTITIONS
-            if auto_discover_jobs(jobs, seen, ign, autofix, max_retries, max_time, email):
+            ign = (
+                ignore_partitions
+                if ignore_partitions is not None
+                else DEFAULT_IGNORE_PARTITIONS
+            )
+            if auto_discover_jobs(
+                jobs, seen, ign, autofix, max_retries, max_time, email
+            ):
                 changed = True
         if not jobs:
             if changed:
@@ -515,7 +586,8 @@ def poll_once(
             REPORTS_DIR.mkdir(parents=True, exist_ok=True)
             report_path = REPORTS_DIR / f"{jid}_{state.lower()}.md"
             report_body = (
-                f"# [{info.get('cluster', 'slurm')}] Slurm Job {jid} — {state}\n\n"
+                f"# [{info.get('cluster', 'slurm')}] Slurm Job {jid} — "
+                f"{state}\n\n"
                 f"- **Job name:** {info.get('job_name', '')}\n"
                 f"- **WorkDir:** `{info.get('workdir', '')}`\n"
                 f"- **ExitCode:** `{exit_code or 'n/a'}`\n\n"
@@ -523,31 +595,58 @@ def poll_once(
             )
             report_path.write_text(report_body, encoding="utf-8")
 
-            subject = f"[{info.get('cluster', 'slurm')}] Job {jid} ({info.get('job_name', '')}) {state}"
-            send_email(info.get("email") or default_email(), subject, report_body)
+            subject = (
+                f"[{info.get('cluster', 'slurm')}] Job {jid} "
+                f"({info.get('job_name', '')}) {state}"
+            )
+            send_email(
+                info.get("email") or default_email(), subject, report_body
+            )
 
-            match = re.search(r"^\s*NEW_JOB_ID:\s*(\d+)\s*$", summary, re.MULTILINE)
-            promoted = bool(match and state in TERMINAL_OK and info.get("promote_cmd"))
-            resubmitted = bool(match and state not in TERMINAL_OK and info.get("autofix"))
+            match = re.search(
+                r"^\s*NEW_JOB_ID:\s*(\d+)\s*$", summary, re.MULTILINE
+            )
+            promoted = bool(
+                match and state in TERMINAL_OK and info.get("promote_cmd")
+            )
+            resubmitted = bool(
+                match and state not in TERMINAL_OK and info.get("autofix")
+            )
             if promoted or resubmitted:
                 new_jid = match.group(1)
                 new_meta = query_scontrol(new_jid)
                 new_jobs[new_jid] = {
                     **info,
-                    "job_name": new_meta.get("JobName") or info.get("job_name", new_jid),
+                    "job_name": new_meta.get("JobName")
+                    or info.get("job_name", new_jid),
                     "stdout": new_meta.get("StdOut") or info.get("stdout", ""),
-                    "stderr": new_meta.get("StdErr") or new_meta.get("StdOut") or info.get("stderr", ""),
-                    "retries": 0 if promoted else int(info.get("retries", 0)) + 1,
-                    "promote_cmd": "" if promoted else info.get("promote_cmd", ""),
+                    "stderr": new_meta.get("StdErr")
+                    or new_meta.get("StdOut")
+                    or info.get("stderr", ""),
+                    "retries": 0
+                    if promoted
+                    else int(info.get("retries", 0)) + 1,
+                    "promote_cmd": ""
+                    if promoted
+                    else info.get("promote_cmd", ""),
                     "parent_job_id": jid,
                     "added_at": datetime.now(timezone.utc).isoformat(),
                 }
                 if promoted:
-                    print(f"[slurm_watch] Smoke job {jid} PASSED -> promoted to real job {new_jid}")
+                    print(
+                        f"[slurm_watch] Smoke job {jid} PASSED -> promoted to "
+                        f"real job {new_jid}"
+                    )
                 else:
-                    print(f"[slurm_watch] Job {jid} -> resubmitted as {new_jid} (retry {new_jobs[new_jid]['retries']})")
+                    print(
+                        f"[slurm_watch] Job {jid} -> resubmitted as {new_jid} "
+                        f"(retry {new_jobs[new_jid]['retries']})"
+                    )
             else:
-                print(f"[slurm_watch] Job {jid} finished ({state}); report saved to {report_path}")
+                print(
+                    f"[slurm_watch] Job {jid} finished ({state}); report "
+                    f"saved to {report_path}"
+                )
 
             to_remove.append(jid)
             seen.add(jid)
@@ -581,7 +680,10 @@ def cmd_poll(args: argparse.Namespace) -> None:
 
 def cmd_daemon(args: argparse.Namespace) -> None:
     mode = "auto-discovery" if args.auto else "manual-only"
-    print(f"[slurm_watch] Daemon polling every {args.interval}s ({mode}, Ctrl-C to stop)...")
+    print(
+        f"[slurm_watch] Daemon polling every {args.interval}s ({mode}, Ctrl-C "
+        f"to stop)..."
+    )
     ign = parse_ignore_partitions(args.ignore_partitions)
     while True:
         poll_once(
@@ -602,35 +704,87 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_add = sub.add_parser("add", help="Register a Slurm job ID to watch")
     p_add.add_argument("job_id", help="Slurm job ID")
-    p_add.add_argument("--autofix", action="store_true", help="Allow agent to debug/resubmit (capped)")
-    p_add.add_argument("--max-retries", type=int, default=2, help="Max autofix retries (cap: 2)")
-    p_add.add_argument("--max-time", default="24:00:00", help="Max walltime ceiling for TIMEOUT bumps")
+    p_add.add_argument(
+        "--autofix",
+        action="store_true",
+        help="Allow agent to debug/resubmit (capped)",
+    )
+    p_add.add_argument(
+        "--max-retries",
+        type=int,
+        default=2,
+        help="Max autofix retries (cap: 2)",
+    )
+    p_add.add_argument(
+        "--max-time",
+        default="24:00:00",
+        help="Max walltime ceiling for TIMEOUT bumps",
+    )
     p_add.add_argument(
         "--promote-cmd",
         default="",
-        help="Command to run (e.g. 'sbatch cli/exp/run_real.sh') once a devel/gpu_devel smoke job completes cleanly",
+        help=(
+            "Command to run (e.g. 'sbatch cli/exp/run_real.sh') once a "
+            "devel/gpu_devel smoke job completes cleanly"
+        ),
     )
-    p_add.add_argument("--email", default="", help="Override SLURM_WATCH_EMAIL for notifications")
-    p_add.add_argument("--workdir", default="", help="Override auto-detected WorkDir")
-    p_add.add_argument("--stdout", default="", help="Override auto-detected StdOut log path")
-    p_add.add_argument("--stderr", default="", help="Override auto-detected StdErr log path")
+    p_add.add_argument(
+        "--email",
+        default="",
+        help="Override SLURM_WATCH_EMAIL for notifications",
+    )
+    p_add.add_argument(
+        "--workdir", default="", help="Override auto-detected WorkDir"
+    )
+    p_add.add_argument(
+        "--stdout", default="", help="Override auto-detected StdOut log path"
+    )
+    p_add.add_argument(
+        "--stderr", default="", help="Override auto-detected StdErr log path"
+    )
 
     sub.add_parser("list", help="List currently watched Slurm jobs")
 
     p_rm = sub.add_parser("remove", help="Stop watching a Slurm job ID")
     p_rm.add_argument("job_id", help="Slurm job ID")
 
-    p_poll = sub.add_parser("poll", help="Run one poll pass (intended for crontab)")
-    p_poll.add_argument("--auto", action="store_true", help="Auto-discover new batch jobs from squeue -u $USER")
-    p_poll.add_argument("--autofix", action="store_true", help="Enable bounded autofix for auto-discovered jobs")
-    p_poll.add_argument("--max-retries", type=int, default=2, help="Max autofix retries (cap: 2)")
-    p_poll.add_argument("--max-time", default="24:00:00", help="Max walltime ceiling for TIMEOUT bumps")
+    p_poll = sub.add_parser(
+        "poll", help="Run one poll pass (intended for crontab)"
+    )
+    p_poll.add_argument(
+        "--auto",
+        action="store_true",
+        help="Auto-discover new batch jobs from squeue -u $USER",
+    )
+    p_poll.add_argument(
+        "--autofix",
+        action="store_true",
+        help="Enable bounded autofix for auto-discovered jobs",
+    )
+    p_poll.add_argument(
+        "--max-retries",
+        type=int,
+        default=2,
+        help="Max autofix retries (cap: 2)",
+    )
+    p_poll.add_argument(
+        "--max-time",
+        default="24:00:00",
+        help="Max walltime ceiling for TIMEOUT bumps",
+    )
     p_poll.add_argument(
         "--ignore-partitions",
         default="interactive",
-        help="Comma-separated partitions to skip in --auto mode (default: interactive; watches devel/gpu_devel)",
+        help=(
+            "Comma-separated partitions to skip in --auto mode (default: "
+            "interactive; watches devel/gpu_devel)"
+        ),
     )
-    p_poll.add_argument("--email", default="", help="Override SLURM_WATCH_EMAIL for auto-discovered jobs")
+    p_poll.add_argument(
+        "--email",
+        default="",
+        help="Override SLURM_WATCH_EMAIL for auto-discovered jobs",
+    )
     p_poll.add_argument(
         "--report-max-age-days",
         type=int,
@@ -639,17 +793,46 @@ def build_parser() -> argparse.ArgumentParser:
     )
 
     p_daemon = sub.add_parser("daemon", help="Poll continuously inside tmux")
-    p_daemon.add_argument("--interval", type=int, default=900, help="Seconds between polls (default: 900)")
-    p_daemon.add_argument("--auto", action="store_true", help="Auto-discover new batch jobs from squeue -u $USER")
-    p_daemon.add_argument("--autofix", action="store_true", help="Enable bounded autofix for auto-discovered jobs")
-    p_daemon.add_argument("--max-retries", type=int, default=2, help="Max autofix retries (cap: 2)")
-    p_daemon.add_argument("--max-time", default="24:00:00", help="Max walltime ceiling for TIMEOUT bumps")
+    p_daemon.add_argument(
+        "--interval",
+        type=int,
+        default=900,
+        help="Seconds between polls (default: 900)",
+    )
+    p_daemon.add_argument(
+        "--auto",
+        action="store_true",
+        help="Auto-discover new batch jobs from squeue -u $USER",
+    )
+    p_daemon.add_argument(
+        "--autofix",
+        action="store_true",
+        help="Enable bounded autofix for auto-discovered jobs",
+    )
+    p_daemon.add_argument(
+        "--max-retries",
+        type=int,
+        default=2,
+        help="Max autofix retries (cap: 2)",
+    )
+    p_daemon.add_argument(
+        "--max-time",
+        default="24:00:00",
+        help="Max walltime ceiling for TIMEOUT bumps",
+    )
     p_daemon.add_argument(
         "--ignore-partitions",
         default="interactive",
-        help="Comma-separated partitions to skip in --auto mode (default: interactive; watches devel/gpu_devel)",
+        help=(
+            "Comma-separated partitions to skip in --auto mode (default: "
+            "interactive; watches devel/gpu_devel)"
+        ),
     )
-    p_daemon.add_argument("--email", default="", help="Override SLURM_WATCH_EMAIL for auto-discovered jobs")
+    p_daemon.add_argument(
+        "--email",
+        default="",
+        help="Override SLURM_WATCH_EMAIL for auto-discovered jobs",
+    )
     p_daemon.add_argument(
         "--report-max-age-days",
         type=int,

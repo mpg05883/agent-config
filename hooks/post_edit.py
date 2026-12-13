@@ -38,7 +38,9 @@ def extract_target(payload: dict) -> tuple[bool, Path | None, Path]:
 
     if "toolCall" in payload:
         args = (payload.get("toolCall") or {}).get("args") or {}
-        raw_path = args.get("Path") or args.get("path") or args.get("file_path")
+        raw_path = (
+            args.get("Path") or args.get("path") or args.get("file_path")
+        )
         return True, (Path(raw_path) if raw_path else None), cwd
 
     tool_input = payload.get("tool_input") or {}
@@ -81,7 +83,9 @@ def main() -> int:
     try:
         wrap_comments.wrap_file(path)
     except (OSError, UnicodeDecodeError) as exc:
-        print(f"post_edit: wrap_comments skipped {path}: {exc}", file=sys.stderr)
+        print(
+            f"post_edit: wrap_comments skipped {path}: {exc}", file=sys.stderr
+        )
 
     # 3. Check 79-char line-length rules
     if not ruff:

@@ -22,7 +22,8 @@ DESLOP_SKILL_PATH = str(
 )
 REASON = (
     "Pre-PR deslop gate (autonomous): before opening a PR, read "
-    f"{DESLOP_SKILL_PATH} and run it on the current branch diff (clean AI slop, "
+    f"{DESLOP_SKILL_PATH} and run it on the current branch diff (clean AI "
+    f"slop, "
     "preserve behavior, and re-verify tests). Once done, retry `gh pr create`."
 )
 
@@ -79,11 +80,13 @@ def split_unquoted_segments(cmd: str) -> list[str]:
 
 
 def is_pr_create_command(cmd: str) -> bool:
-    return any(SEGMENT_PR_RE.match(seg) for seg in split_unquoted_segments(cmd))
+    return any(
+        SEGMENT_PR_RE.match(seg) for seg in split_unquoted_segments(cmd)
+    )
 
 
 def marker_path(session_key: str, cwd: str) -> Path:
-    digest = hashlib.sha256(f"{session_key}|{cwd}".encode("utf-8")).hexdigest()[:20]
+    digest = hashlib.sha256(f"{session_key}|{cwd}".encode()).hexdigest()[:20]
     marker_dir = Path(tempfile.gettempdir()) / "pre_pr_deslop_markers"
     marker_dir.mkdir(parents=True, exist_ok=True)
     return marker_dir / f"{digest}.seen"
@@ -121,7 +124,9 @@ def main() -> int:
         args = tool_call.get("args") or {}
         cmd = str(args.get("CommandLine", ""))
         session_key = str(payload.get("conversationId") or "agy-default")
-        if is_pr_create_command(cmd) and check_and_mark_first_attempt(session_key, cwd):
+        if is_pr_create_command(cmd) and check_and_mark_first_attempt(
+            session_key, cwd
+        ):
             print(json.dumps({"decision": "deny", "reason": REASON}))
         else:
             print(json.dumps({"decision": "allow"}))
@@ -132,7 +137,9 @@ def main() -> int:
     tool_input = payload.get("tool_input") or {}
     cmd = str(tool_input.get("command", ""))
     session_key = str(payload.get("session_id") or "claude-default")
-    if is_pr_create_command(cmd) and check_and_mark_first_attempt(session_key, cwd):
+    if is_pr_create_command(cmd) and check_and_mark_first_attempt(
+        session_key, cwd
+    ):
         print(
             json.dumps(
                 {

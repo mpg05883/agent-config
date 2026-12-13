@@ -96,7 +96,9 @@ class SlurmWatchPruningTest(unittest.TestCase):
 
         self.mod.prune_old_files(report_max_age_days=90, max_log_bytes=1024)
 
-        self.assertEqual(self.mod.CRON_LOG_FILE.read_text(encoding="utf-8"), content)
+        self.assertEqual(
+            self.mod.CRON_LOG_FILE.read_text(encoding="utf-8"), content
+        )
 
     def test_poll_once_prunes_even_with_no_active_jobs(self):
         old_report = self.reports_dir / "99_completed.md"
@@ -113,11 +115,15 @@ class SlurmWatchPruningTest(unittest.TestCase):
         parser = self.mod.build_parser()
         poll_default = parser.parse_args(["poll"])
         self.assertEqual(poll_default.report_max_age_days, 90)
-        poll_custom = parser.parse_args(["poll", "--report-max-age-days", "30"])
+        poll_custom = parser.parse_args(
+            ["poll", "--report-max-age-days", "30"]
+        )
         self.assertEqual(poll_custom.report_max_age_days, 30)
         daemon_default = parser.parse_args(["daemon"])
         self.assertEqual(daemon_default.report_max_age_days, 90)
-        daemon_custom = parser.parse_args(["daemon", "--report-max-age-days", "0"])
+        daemon_custom = parser.parse_args(
+            ["daemon", "--report-max-age-days", "0"]
+        )
         self.assertEqual(daemon_custom.report_max_age_days, 0)
 
 

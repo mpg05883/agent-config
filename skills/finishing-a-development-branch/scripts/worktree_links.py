@@ -25,8 +25,12 @@ from pathlib import Path
 IS_WINDOWS = sys.platform == "win32"
 
 FILE_ATTRIBUTE_DIRECTORY = getattr(stat, "FILE_ATTRIBUTE_DIRECTORY", 0x10)
-FILE_ATTRIBUTE_REPARSE_POINT = getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x0400)
-IO_REPARSE_TAG_MOUNT_POINT = getattr(stat, "IO_REPARSE_TAG_MOUNT_POINT", 0xA0000003)
+FILE_ATTRIBUTE_REPARSE_POINT = getattr(
+    stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x0400
+)
+IO_REPARSE_TAG_MOUNT_POINT = getattr(
+    stat, "IO_REPARSE_TAG_MOUNT_POINT", 0xA0000003
+)
 IO_REPARSE_TAG_SYMLINK = getattr(stat, "IO_REPARSE_TAG_SYMLINK", 0xA000000C)
 
 
@@ -73,14 +77,24 @@ def verify_linked_worktree(worktree_path: str) -> str:
     if not os.path.exists(worktree_path):
         raise RuntimeError(f"Worktree path does not exist: {worktree_path}")
     if not os.path.isdir(worktree_path):
-        raise RuntimeError(f"Worktree path is not a directory: {worktree_path}")
+        raise RuntimeError(
+            f"Worktree path is not a directory: {worktree_path}"
+        )
 
     resolved_target = os.path.realpath(worktree_path)
     norm_target = os.path.normcase(resolved_target)
 
     try:
         proc = subprocess.run(
-            ["git", "-C", resolved_target, "worktree", "list", "--porcelain", "-z"],
+            [
+                "git",
+                "-C",
+                resolved_target,
+                "worktree",
+                "list",
+                "--porcelain",
+                "-z",
+            ],
             capture_output=True,
             check=False,
         )
@@ -90,13 +104,14 @@ def verify_linked_worktree(worktree_path: str) -> str:
     if proc.returncode != 0:
         stderr = proc.stderr.decode("utf-8", errors="replace").strip()
         raise RuntimeError(
-            f"git worktree list failed (exit {proc.returncode}) for {resolved_target}: {stderr}"
+            f"git worktree list failed (exit {proc.returncode}) for "
+            f"{resolved_target}: {stderr}"
         )
 
     worktrees: list[str] = []
     for record in proc.stdout.split(b"\x00"):
         if record.startswith(b"worktree "):
-            raw_path = os.fsdecode(record[len(b"worktree "):])
+            raw_path = os.fsdecode(record[len(b"worktree ") :])
             worktrees.append(raw_path)
 
     if not worktrees:
@@ -105,7 +120,8 @@ def verify_linked_worktree(worktree_path: str) -> str:
     main_root = _norm_resolved(worktrees[0])
     if norm_target == main_root:
         raise RuntimeError(
-            f"Refusing to operate on main worktree (MAIN_ROOT): {resolved_target}"
+            f"Refusing to operate on main worktree (MAIN_ROOT): "
+            f"{resolved_target}"
         )
 
     linked_roots = {_norm_resolved(wt) for wt in worktrees[1:]}
@@ -117,7 +133,9 @@ def verify_linked_worktree(worktree_path: str) -> str:
     return resolved_target
 
 
-def _classify_windows_lstat(path: str, st: os.stat_result) -> tuple[LinkEntry | None, int | None, bool]:
+def _classify_windows_lstat(
+    path: str, st: os.stat_result
+) -> tuple[LinkEntry | None, int | None, bool]:
     """Classify a Windows path from os.lstat().
 
     Returns (link_entry, unknown_reparse_tag, should_descend).
@@ -128,10 +146,18 @@ def _classify_windows_lstat(path: str, st: os.stat_result) -> tuple[LinkEntry | 
         tag = getattr(st, "st_reparse_tag", 0)
         is_dir = bool(attrs & FILE_ATTRIBUTE_DIRECTORY)
         if tag == IO_REPARSE_TAG_MOUNT_POINT:
-            return LinkEntry(path=path, kind="junction", is_dir_link=True), None, False
+            return (
+                LinkEntry(path=path, kind="junction", is_dir_link=True),
+                None,
+                False,
+            )
         if tag == IO_REPARSE_TAG_SYMLINK:
             kind = "dir_symlink" if is_dir else "symlink"
-            return LinkEntry(path=path, kind=kind, is_dir_link=is_dir), None, False
+            return (
+                LinkEntry(path=path, kind=kind, is_dir_link=is_dir),
+                None,
+                False,
+            )
         return None, tag, False
 
     if stat.S_ISLNK(st.st_mode):
@@ -168,7 +194,9 @@ def scan_worktree(worktree_root: str) -> ScanResult:
                 continue
 
             if IS_WINDOWS:
-                link_entry, unknown_tag, should_descend = _classify_windows_lstat(entry_path, st)
+                link_entry, unknown_tag, should_descend = (
+                    _classify_windows_lstat(entry_path, st)
+                )
                 if link_entry is not None:
                     links.append(link_entry)
                 elif unknown_tag is not None:
@@ -177,13 +205,19 @@ def scan_worktree(worktree_root: str) -> ScanResult:
                     stack.append(entry_path)
             else:
                 if entry.is_symlink() or stat.S_ISLNK(st.st_mode):
-                    links.append(LinkEntry(path=entry_path, kind="symlink", is_dir_link=False))
+                    links.append(
+                        LinkEntry(
+                            path=entry_path, kind="symlink", is_dir_link=False
+                        )
+                    )
                 elif stat.S_ISDIR(st.st_mode) and entry.name != ".git":
                     stack.append(entry_path)
 
     links.sort(key=lambda item: item.path)
     unknown_reparse.sort(key=lambda item: item[0])
-    return ScanResult(links=links, unknown_reparse=unknown_reparse, errors=errors)
+    return ScanResult(
+        links=links, unknown_reparse=unknown_reparse, errors=errors
+    )
 
 
 def _unlink_entry(worktree_root: str, item: LinkEntry) -> str | None:
@@ -202,7 +236,10 @@ def _unlink_entry(worktree_root: str, item: LinkEntry) -> str | None:
     if IS_WINDOWS:
         rechecked, unknown_tag, _ = _classify_windows_lstat(item.path, st)
         if unknown_tag is not None:
-            return f"Refusing to unlink unknown reparse point (0x{unknown_tag:08X}): {item.path}"
+            return (
+                f"Refusing to unlink unknown reparse point "
+                f"(0x{unknown_tag:08X}): {item.path}"
+            )
         if rechecked is None:
             return f"Refusing to unlink non-link path: {item.path}"
         try:
@@ -228,7 +265,8 @@ def _report_scan(result: ScanResult) -> None:
         print(f"{item.kind}\t{item.path}")
     for path, tag in result.unknown_reparse:
         print(
-            f"ERROR: unknown reparse point (tag=0x{tag:08X}), not descending: {path}",
+            f"ERROR: unknown reparse point (tag=0x{tag:08X}), not descending: "
+            f"{path}",
             file=sys.stderr,
         )
     for err in result.errors:
@@ -293,7 +331,11 @@ def cmd_unlink(worktree_path: str) -> int:
             )
         for err in verify.errors:
             print(f"ERROR: {err}", file=sys.stderr)
-        return 1 if (unlink_errors or verify.errors or verify.unknown_reparse) else 2
+        return (
+            1
+            if (unlink_errors or verify.errors or verify.unknown_reparse)
+            else 2
+        )
 
     if unlink_errors:
         return 1
@@ -302,17 +344,29 @@ def cmd_unlink(worktree_path: str) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        description="Safely scan or unlink symlinks and Windows junctions inside a linked git worktree."
+        description=(
+            "Safely scan or unlink symlinks and Windows junctions inside a "
+            "linked git worktree."
+        )
     )
     sub = parser.add_subparsers(dest="command", required=True)
 
-    p_scan = sub.add_parser("scan", help="Scan a linked worktree for symlinks/junctions.")
-    p_scan.add_argument("worktree_path", help="Path to the registered linked worktree root.")
+    p_scan = sub.add_parser(
+        "scan", help="Scan a linked worktree for symlinks/junctions."
+    )
+    p_scan.add_argument(
+        "worktree_path", help="Path to the registered linked worktree root."
+    )
 
     p_unlink = sub.add_parser(
-        "unlink", help="Unlink all symlinks/junctions in a linked worktree and re-verify."
+        "unlink",
+        help=(
+            "Unlink all symlinks/junctions in a linked worktree and re-verify."
+        ),
     )
-    p_unlink.add_argument("worktree_path", help="Path to the registered linked worktree root.")
+    p_unlink.add_argument(
+        "worktree_path", help="Path to the registered linked worktree root."
+    )
 
     args = parser.parse_args(argv)
     if args.command == "scan":

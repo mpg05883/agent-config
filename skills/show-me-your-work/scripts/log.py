@@ -9,14 +9,14 @@ Usage:
 
 from __future__ import annotations
 
-from contextlib import contextmanager
-from datetime import datetime, timezone
 import json
 import os
-from pathlib import Path
 import sys
 import time
-from typing import Iterator
+from collections.abc import Iterator
+from contextlib import contextmanager
+from datetime import datetime, timezone
+from pathlib import Path
 
 HEADER = "ts\tphase\tdecision\twhy\tevidence\tresult\n"
 FORMULA_PREFIXES = ("=", "+", "-", "@", '"')
@@ -62,7 +62,9 @@ def _exclusive_lock(fd: int, timeout_s: float = 10.0) -> Iterator[None]:
                 break
             except OSError:
                 if time.monotonic() >= deadline:
-                    raise TimeoutError("log.py: timed out waiting for file lock")
+                    raise TimeoutError(
+                        "log.py: timed out waiting for file lock"
+                    ) from None
                 time.sleep(0.02)
         try:
             yield
@@ -82,7 +84,9 @@ def _exclusive_lock(fd: int, timeout_s: float = 10.0) -> Iterator[None]:
                 break
             except BlockingIOError:
                 if time.monotonic() >= deadline:
-                    raise TimeoutError("log.py: timed out waiting for file lock")
+                    raise TimeoutError(
+                        "log.py: timed out waiting for file lock"
+                    ) from None
                 time.sleep(0.02)
         try:
             yield
@@ -108,7 +112,8 @@ def _parse_json_payload(raw: str, source: str) -> list[str]:
         val = obj[k]
         if not isinstance(val, (str, int, float, bool)):
             raise ValueError(
-                f"log.py: JSON field '{k}' must be a string or scalar, got {type(val).__name__}"
+                f"log.py: JSON field '{k}' must be a string or scalar, got "
+                f"{type(val).__name__}"
             )
         values.append(str(val))
     return values
@@ -126,14 +131,17 @@ def _parse_args(argv: list[str]) -> tuple[Path, list[str]]:
         try:
             raw = json_path.read_bytes().decode("utf-8-sig", errors="replace")
         except OSError as exc:
-            raise ValueError(f"log.py: could not read JSON file '{json_path}': {exc}") from exc
+            raise ValueError(
+                f"log.py: could not read JSON file '{json_path}': {exc}"
+            ) from exc
         return logfile, _parse_json_payload(raw, str(json_path))
 
     if len(argv) == 7 and argv[1] not in ("--json", "--json-file"):
         return Path(argv[1]), list(argv[2:7])
 
     raise ValueError(
-        "usage: log.py <logfile> <phase> <decision> <why> <evidence> <result>\n"
+        "usage: log.py <logfile> <phase> <decision> <why> <evidence> "
+        "<result>\n"
         "   or: log.py --json <logfile>\n"
         "   or: log.py --json-file <json_path> <logfile>"
     )

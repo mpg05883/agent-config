@@ -6,10 +6,10 @@ are cut out of the source instead of importing the modules.
 
 import ast
 import json
-from pathlib import Path
 import random
 import shutil
 import subprocess
+from pathlib import Path
 
 import pytest
 
@@ -148,7 +148,9 @@ def test_js_recheck_prompt_keeps_verifier_rules():
         "  n => reviewPrompt(n, { commands: [] }, []))))\n"
     )
     prompts = run_node(script, list(RECHECK_RULES))
-    for (name, rule), prompt in zip(RECHECK_RULES.items(), prompts):
+    for (name, rule), prompt in zip(
+        RECHECK_RULES.items(), prompts, strict=False
+    ):
         assert rule in prompt
         assert f"{name}/SKILL.md" in prompt
 
@@ -161,7 +163,9 @@ def test_js_merge_matches_python():
         "const pairs = JSON.parse(require('fs').readFileSync(0, 'utf8'))\n"
         "console.log(JSON.stringify(pairs.map(p => mergeRecheck(...p))))\n"
     )
-    for (before, after), got in zip(pairs, run_node(script, pairs)):
+    for (before, after), got in zip(
+        pairs, run_node(script, pairs), strict=False
+    ):
         want = merge(before, after)
         # JSON.stringify drops an undefined proposed_tests.
         got.setdefault("proposed_tests", [])

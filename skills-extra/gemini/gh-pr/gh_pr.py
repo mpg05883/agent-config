@@ -76,7 +76,7 @@ def gh_api(
     except urllib.error.HTTPError as exc:
         body = exc.read().decode("utf-8", errors="replace")
         print(f"GitHub API HTTP {exc.code}: {body}", file=sys.stderr)
-        raise SystemExit(1)
+        raise SystemExit(1) from exc
 
 
 def wait_for_checks(

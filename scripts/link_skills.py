@@ -19,7 +19,9 @@ from pathlib import Path
 
 TMP_SUFFIX = ".symlink-tmp"  # new symlink, before it takes the link's name
 OLD_SUFFIX = ".junction-old"  # old junction, set aside during the swap
-ERROR_PRIVILEGE_NOT_HELD = 1314  # Windows refused the symlink: no Developer Mode
+ERROR_PRIVILEGE_NOT_HELD = (
+    1314  # Windows refused the symlink: no Developer Mode
+)
 
 
 def _is_junction(path):
@@ -112,7 +114,10 @@ def link_skills(source, dest):
 
 
 if __name__ == "__main__":
-    defaults = (Path.home() / ".agents" / "skills", Path.home() / ".claude" / "skills")
+    defaults = (
+        Path.home() / ".agents" / "skills",
+        Path.home() / ".claude" / "skills",
+    )
     try:
         link_skills(*map(Path, sys.argv[1:] or defaults))
     except OSError:

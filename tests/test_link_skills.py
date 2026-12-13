@@ -16,7 +16,9 @@ _spec = importlib.util.spec_from_file_location("link_skills", SCRIPT)
 link_skills = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(link_skills)
 
-windows_only = pytest.mark.skipif(os.name != "nt", reason="junctions are Windows-only")
+windows_only = pytest.mark.skipif(
+    os.name != "nt", reason="junctions are Windows-only"
+)
 
 
 def _symlinks_allowed(tmp_path: Path) -> bool:
@@ -32,7 +34,9 @@ def _symlinks_allowed(tmp_path: Path) -> bool:
 def _make_skill(source: Path, name: str) -> Path:
     skill = source / name
     skill.mkdir(parents=True)
-    (skill / "SKILL.md").write_text(f"---\nname: {name}\n---\n", encoding="utf-8")
+    (skill / "SKILL.md").write_text(
+        f"---\nname: {name}\n---\n", encoding="utf-8"
+    )
     return skill
 
 
@@ -129,7 +133,11 @@ def test_killed_swap_leftovers_are_recovered(dirs, symlinks):
     dest.mkdir()
     # State after a run killed between setting the junction aside and the final
     # rename.
-    os.symlink(skill, dest / ("alpha" + link_skills.TMP_SUFFIX), target_is_directory=True)
+    os.symlink(
+        skill,
+        dest / ("alpha" + link_skills.TMP_SUFFIX),
+        target_is_directory=True,
+    )
     _junction(skill, dest / ("alpha" + link_skills.OLD_SUFFIX))
 
     link_skills.link_skills(source, dest)
@@ -210,9 +218,18 @@ def test_rerun_is_idempotent(dirs, symlinks):
 def test_script_prints_nothing_even_on_error(dirs, tmp_path):
     source, dest = dirs
     _make_skill(source, "alpha")
-    ok = subprocess.run([sys.executable, str(SCRIPT), str(source), str(dest)], capture_output=True, text=True)
+    ok = subprocess.run(
+        [sys.executable, str(SCRIPT), str(source), str(dest)],
+        capture_output=True,
+        text=True,
+    )
     missing = subprocess.run(
-        [sys.executable, str(SCRIPT), str(tmp_path / "no-such-source"), str(dest)],
+        [
+            sys.executable,
+            str(SCRIPT),
+            str(tmp_path / "no-such-source"),
+            str(dest),
+        ],
         capture_output=True,
         text=True,
     )

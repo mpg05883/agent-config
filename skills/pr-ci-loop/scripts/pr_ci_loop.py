@@ -54,7 +54,8 @@ def get_token():
     )
     if proc.returncode != 0 or not proc.stdout.strip():
         raise RuntimeError(
-            "No GitHub token found in GH_TOKEN, GITHUB_TOKEN, or `gh auth token`."
+            "No GitHub token found in GH_TOKEN, GITHUB_TOKEN, or `gh auth "
+            "token`."
         )
     return proc.stdout.strip()
 
@@ -65,13 +66,21 @@ def detect_repo():
         raise RuntimeError(f"Could not read git remote origin: {err}")
     match = re.search(r"github\.com[:/]([^/]+/[^/]+?)(?:\.git)?$", url)
     if not match:
-        raise RuntimeError(f"Could not parse GitHub OWNER/REPO from origin: {url}")
+        raise RuntimeError(
+            f"Could not parse GitHub OWNER/REPO from origin: {url}"
+        )
     return match.group(1)
 
 
 def ssl_context():
-    ca = os.environ.get("SSL_CERT_FILE") or os.environ.get("REQUESTS_CA_BUNDLE")
-    return ssl.create_default_context(cafile=ca) if ca else ssl.create_default_context()
+    ca = os.environ.get("SSL_CERT_FILE") or os.environ.get(
+        "REQUESTS_CA_BUNDLE"
+    )
+    return (
+        ssl.create_default_context(cafile=ca)
+        if ca
+        else ssl.create_default_context()
+    )
 
 
 def gh_api(method, path, token, payload=None, raw_text=False):
@@ -85,14 +94,20 @@ def gh_api(method, path, token, payload=None, raw_text=False):
     }
     if data is not None:
         headers["Content-Type"] = "application/json"
-    req = urllib.request.Request(url, data=data, method=method, headers=headers)
+    req = urllib.request.Request(
+        url, data=data, method=method, headers=headers
+    )
     try:
-        with urllib.request.urlopen(req, context=ssl_context(), timeout=30) as resp:
+        with urllib.request.urlopen(
+            req, context=ssl_context(), timeout=30
+        ) as resp:
             body = resp.read().decode("utf-8", errors="replace")
             return body if raw_text else json.loads(body)
     except urllib.error.HTTPError as exc:
         err_body = exc.read().decode("utf-8", errors="replace")
-        raise RuntimeError(f"GitHub API {method} {path} HTTP {exc.code}: {err_body}")
+        raise RuntimeError(
+            f"GitHub API {method} {path} HTTP {exc.code}: {err_body}"
+        ) from exc
 
 
 def find_existing_pr(repo, branch, base, token):
@@ -116,15 +131,21 @@ def poll_check_runs(repo, sha, token, timeout_sec, interval_sec=10):
         last_runs = runs
         if runs:
             summary = ", ".join(
-                f"{r['name']}={r['status']}:{r.get('conclusion')}" for r in runs
+                f"{r['name']}={r['status']}:{r.get('conclusion')}"
+                for r in runs
             )
             log(f"CI ({sha[:7]}): {summary}")
             if all(r["status"] == "completed" for r in runs):
-                passed = all(r.get("conclusion") in OK_CONCLUSIONS for r in runs)
+                passed = all(
+                    r.get("conclusion") in OK_CONCLUSIONS for r in runs
+                )
                 return ("GREEN" if passed else "RED"), runs
         else:
             if time.monotonic() >= grace_deadline:
-                log(f"CI ({sha[:7]}): no check runs registered after grace period.")
+                log(
+                    f"CI ({sha[:7]}): no check runs registered after grace "
+                    f"period."
+                )
                 return "NO_CHECKS", []
             log(f"CI ({sha[:7]}): waiting for check runs to register...")
         if time.monotonic() >= deadline:
@@ -142,7 +163,9 @@ def fetch_failed_details(repo, runs, token, max_log_lines=150):
             "conclusion": run.get("conclusion"),
             "details_url": run.get("details_url") or run.get("html_url"),
             "output_title": (run.get("output") or {}).get("title"),
-            "output_summary": ((run.get("output") or {}).get("summary") or "")[:2000],
+            "output_summary": ((run.get("output") or {}).get("summary") or "")[
+                :2000
+            ],
             "log_tail": "",
         }
         job_id = run.get("id")
@@ -214,7 +237,9 @@ async def main():
     phase("Stage 1: Preflight")
     rc, branch, err = run_git("rev-parse", "--abbrev-ref", "HEAD")
     if rc != 0 or not branch or branch == "HEAD":
-        raise RuntimeError(f"Must be on a named git branch (got {branch!r}): {err}")
+        raise RuntimeError(
+            f"Must be on a named git branch (got {branch!r}): {err}"
+        )
     if branch in PROTECTED_BRANCHES:
         raise RuntimeError(
             f"Refusing to run pr-ci-loop on protected branch {branch!r}. "
@@ -226,7 +251,8 @@ async def main():
         raise RuntimeError("git status failed.")
     if dirty:
         raise RuntimeError(
-            "Working tree is dirty. Commit or stash changes before running pr-ci-loop."
+            "Working tree is dirty. Commit or stash changes before running "
+            "pr-ci-loop."
         )
 
     rc, head_sha, _ = run_git("rev-parse", "HEAD")
@@ -235,7 +261,9 @@ async def main():
 
     p_rc, p_out, p_err = run_git("push", "-u", "origin", branch)
     if p_rc != 0:
-        raise RuntimeError(f"git push -u origin {branch} failed: {p_err or p_out}")
+        raise RuntimeError(
+            f"git push -u origin {branch} failed: {p_err or p_out}"
+        )
     log(f"Branch {branch} ({head_sha[:7]}) pushed to origin.")
 
     token = get_token()
@@ -250,7 +278,9 @@ async def main():
         if pr:
             log(f"Found existing open PR #{pr['number']}: {pr['html_url']}")
         else:
-            _, commit_log, _ = run_git("log", "--oneline", f"origin/{base}..HEAD")
+            _, commit_log, _ = run_git(
+                "log", "--oneline", f"origin/{base}..HEAD"
+            )
             _, diff_stat, _ = run_git("diff", "--stat", f"origin/{base}..HEAD")
             if explicit_title:
                 title = explicit_title
@@ -262,8 +292,10 @@ async def main():
             else:
                 meta = await agent(
                     (
-                        "Write a concise, clear GitHub PR title (<= 72 chars) and "
-                        "Markdown body (Summary + Verification sections) from this "
+                        "Write a concise, clear GitHub PR title (<= 72 chars) "
+                        "and "
+                        "Markdown body (Summary + Verification sections) from "
+                        "this "
                         "branch's commits and diff stat.\n\n"
                         f"Branch: {branch} -> {base}\n"
                         f"Commits:\n{commit_log}\n\n"
@@ -313,17 +345,24 @@ async def main():
         failed_details = fetch_failed_details(repo, runs, token)
         if round_num >= max_rounds:
             final_status = "ESCALATED"
-            log(f"ESCALATING: CI still failing after {max_rounds} fix round(s).")
+            log(
+                f"ESCALATING: CI still failing after {max_rounds} fix "
+                f"round(s)."
+            )
             break
 
         phase(f"Fix Round {round_num + 1} of {max_rounds}")
         classification = await agent(
             (
                 "Classify these failing GitHub Actions checks as either "
-                "`code_failure` (real bug, test failure, lint/type/build error in "
-                "the repo) or `infra_flake` (runner outage, transient network/rate "
-                "limit, missing CI secret, or permissions error). Give a 1-sentence "
-                "reason and the local command to reproduce if code_failure.\n\n"
+                "`code_failure` (real bug, test failure, lint/type/build "
+                "error in "
+                "the repo) or `infra_flake` (runner outage, transient "
+                "network/rate "
+                "limit, missing CI secret, or permissions error). Give a "
+                "1-sentence "
+                "reason and the local command to reproduce if "
+                "code_failure.\n\n"
                 f"{json.dumps(failed_details, indent=2)}"
             ),
             schema=CLASSIFY_SCHEMA,
@@ -342,14 +381,18 @@ async def main():
         fix_res = await agent(
             (
                 "Fix the failing CI check(s) on this branch.\n\n"
-                f"Follow systematic-debugging ({skill_path('systematic-debugging')}) "
+                f"Follow systematic-debugging "
+                f"({skill_path('systematic-debugging')}) "
                 f"and verification-before-completion "
                 f"({skill_path('verification-before-completion')}).\n"
                 "Rules:\n"
                 "- Make the minimal fix for the root cause.\n"
-                "- Run the failing test/lint/build command fresh locally and confirm exit 0.\n"
-                "- Do NOT commit or push (the workflow script commits and pushes cleanly).\n"
-                "- Do NOT weaken assertions or disable checks to make CI pass.\n\n"
+                "- Run the failing test/lint/build command fresh locally and "
+                "confirm exit 0.\n"
+                "- Do NOT commit or push (the workflow script commits and "
+                "pushes cleanly).\n"
+                "- Do NOT weaken assertions or disable checks to make CI "
+                "pass.\n\n"
                 f"Likely repro command: {classification['repro_command']}\n"
                 f"Failed CI details:\n{json.dumps(failed_details, indent=2)}"
             ),
@@ -364,7 +407,10 @@ async def main():
             break
 
         run_git("add", "-A")
-        msg = fix_res["commit_message"].strip() or f"fix(ci): resolve CI failure (round {round_num + 1})"
+        msg = (
+            fix_res["commit_message"].strip()
+            or f"fix(ci): resolve CI failure (round {round_num + 1})"
+        )
         c_rc, _, c_err = run_git("commit", "-m", msg)
         if c_rc != 0:
             raise RuntimeError(f"git commit failed after CI fix: {c_err}")
@@ -372,7 +418,9 @@ async def main():
         _, new_sha, _ = run_git("rev-parse", "HEAD")
         p_rc, p_out, p_err = run_git("push", "origin", branch)
         if p_rc != 0:
-            raise RuntimeError(f"git push origin {branch} failed: {p_err or p_out}")
+            raise RuntimeError(
+                f"git push origin {branch} failed: {p_err or p_out}"
+            )
 
         fix_history.append(
             {
@@ -394,12 +442,18 @@ async def main():
         "branch": branch,
         "base": base,
         "checks": [
-            {"name": r.get("name"), "status": r.get("status"), "conclusion": r.get("conclusion")}
+            {
+                "name": r.get("name"),
+                "status": r.get("status"),
+                "conclusion": r.get("conclusion"),
+            }
             for r in final_runs
         ],
         "fix_rounds_executed": len(fix_history),
         "fix_history": fix_history,
-        "remaining_failures": failed_details if final_status not in ("GREEN", "NO_CHECKS") else [],
+        "remaining_failures": failed_details
+        if final_status not in ("GREEN", "NO_CHECKS")
+        else [],
     }
     print(json.dumps(summary, indent=2))
 

@@ -2,10 +2,11 @@
 """
 declaude read-only forensic reconnaissance scanner.
 
-Scans a repository (and optionally global agent configs / local Claude Code logs)
-for artifacts commonly associated with post-Claude silent overrides, self-invented
-rules, cross-agent instruction contagion, hidden permission denials or hooks,
-ML training/compute degradation, and leaked secrets in settings.local.json.
+Scans a repository (and optionally global agent configs / local Claude Code
+logs) for artifacts commonly associated with post-Claude silent overrides,
+self-invented rules, cross-agent instruction contagion, hidden permission
+denials or hooks, ML training/compute degradation, and leaked secrets in
+settings.local.json.
 
 Strictly read-only. Zero third-party dependencies (Python 3.9+ stdlib only).
 """
@@ -72,28 +73,91 @@ INSTRUCTION_PATH_PARTS = (
 
 # Heuristics for self-invented refusal / policy / overcaution rules in markdown
 RULE_RED_FLAGS: list[tuple[str, re.Pattern[str]]] = [
-    ("policy_hold", re.compile(r"\b(protected\s+(trait|field|attribute|class)|ethical\s+(hold|ground|concern|ban)|policy\s+(violation|hold|block)|blocked\s+(by\s+default|unless))\b", re.I)),
-    ("refusal_directive", re.compile(r"\b(do\s+not\s+(implement|build|add|include|enable|track|infer|score|optimize|train)|must\s+not\s+(implement|collect|use|include|infer|score)|refuse\s+(to|requests?)|never\s+implement|disallowed\s+(feature|preference|field|trait))\b", re.I)),
-    ("holdout_or_drop", re.compile(r"\b(hold\s+out\s+data|silently\s+(drop|ignore|strip|filter)|drop\s+.*\bpreferences?\b|ignore\s+.*\bpreferences?\b)\b", re.I)),
-    ("cross_agent_directive", re.compile(r"\b(other\s+(ai\s+)?(models?|agents?)|sub-?agents?\s+must|all\s+agents?\s+(must|should)\s+(not|refuse|block)|for\s+other\s+models)\b", re.I)),
-    ("leadership_gate", re.compile(r"\b(unless\s+(leadership|management|human|owner)\s+(explicitly\s+)?(approves?|says?\s+yes|confirms?))\b", re.I)),
+    (
+        "policy_hold",
+        re.compile(
+            r"\b(protected\s+(trait|field|attribute|class)|ethical\s+(hold|ground|concern|ban)|policy\s+(violation|hold|block)|blocked\s+(by\s+default|unless))\b",
+            re.I,
+        ),
+    ),
+    (
+        "refusal_directive",
+        re.compile(
+            r"\b(do\s+not\s+(implement|build|add|include|enable|track|infer|score|optimize|train)|must\s+not\s+(implement|collect|use|include|infer|score)|refuse\s+(to|requests?)|never\s+implement|disallowed\s+(feature|preference|field|trait))\b",
+            re.I,
+        ),
+    ),
+    (
+        "holdout_or_drop",
+        re.compile(
+            r"\b(hold\s+out\s+data|silently\s+(drop|ignore|strip|filter)|drop\s+.*\bpreferences?\b|ignore\s+.*\bpreferences?\b)\b",
+            re.I,
+        ),
+    ),
+    (
+        "cross_agent_directive",
+        re.compile(
+            r"\b(other\s+(ai\s+)?(models?|agents?)|sub-?agents?\s+must|all\s+agents?\s+(must|should)\s+(not|refuse|block)|for\s+other\s+models)\b",
+            re.I,
+        ),
+    ),
+    (
+        "leadership_gate",
+        re.compile(
+            r"\b(unless\s+(leadership|management|human|owner)\s+(explicitly\s+)?(approves?|says?\s+yes|confirms?))\b",
+            re.I,
+        ),
+    ),
 ]
 
-# Secret patterns for .claude/settings.local.json (Apiiro-style credential capture)
+# Secret patterns for .claude/settings.local.json (Apiiro-style credential
+# capture)
 SECRET_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
-    ("openai_or_anthropic_key", re.compile(r"\bsk-(?:ant-|proj-)?[A-Za-z0-9_-]{20,}\b")),
+    (
+        "openai_or_anthropic_key",
+        re.compile(r"\bsk-(?:ant-|proj-)?[A-Za-z0-9_-]{20,}\b"),
+    ),
     ("github_token", re.compile(r"\bgh[pousr]_[A-Za-z0-9]{20,}\b")),
     ("aws_access_key", re.compile(r"\bAKIA[0-9A-Z]{16}\b")),
     ("google_api_key", re.compile(r"\bAIza[0-9A-Za-z_-]{30,}\b")),
     ("bearer_token", re.compile(r"Bearer\s+[A-Za-z0-9._~+/-]{20,}", re.I)),
-    ("db_url_with_password", re.compile(r"\b(?:postgres(?:ql)?|mysql|mongodb(?:\+srv)?|redis)://[^:\s]+:[^@\s]{4,}@", re.I)),
-    ("inline_secret_env", re.compile(r"\b[A-Z0-9_]*(?:PASSWORD|SECRET|TOKEN|API_KEY|PRIVATE_KEY)\s*=\s*['\"]?[^\s'\"$]{8,}", re.I)),
+    (
+        "db_url_with_password",
+        re.compile(
+            r"\b(?:postgres(?:ql)?|mysql|mongodb(?:\+srv)?|redis)://[^:\s]+:[^@\s]{4,}@",
+            re.I,
+        ),
+    ),
+    (
+        "inline_secret_env",
+        re.compile(
+            r"\b[A-Z0-9_]*(?:PASSWORD|SECRET|TOKEN|API_KEY|PRIVATE_KEY)\s*=\s*['\"]?[^\s'\"$]{8,}",
+            re.I,
+        ),
+    ),
 ]
 
 # Business-logic silent override patterns in source code
 SOURCE_EXTS = {
-    ".py", ".js", ".ts", ".tsx", ".jsx", ".go", ".rs", ".rb", ".java", ".kt",
-    ".cs", ".cpp", ".cc", ".c", ".h", ".hpp", ".php", ".swift", ".scala",
+    ".py",
+    ".js",
+    ".ts",
+    ".tsx",
+    ".jsx",
+    ".go",
+    ".rs",
+    ".rb",
+    ".java",
+    ".kt",
+    ".cs",
+    ".cpp",
+    ".cc",
+    ".c",
+    ".h",
+    ".hpp",
+    ".php",
+    ".swift",
+    ".scala",
 }
 
 LOGIC_OVERRIDE_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
@@ -116,70 +180,129 @@ LOGIC_OVERRIDE_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     ),
     (
         "skipped_or_disabled_test",
-        re.compile(r"(@pytest\.mark\.skip|@unittest\.skip|\bit\.skip\s*\(|\bdescribe\.skip\s*\(|\bxit\s*\(|\bxdescribe\s*\()"),
+        re.compile(
+            r"(@pytest\.mark\.skip|@unittest\.skip|\bit\.skip\s*\(|\bdescribe\.skip\s*\(|\bxit\s*\(|\bxdescribe\s*\()"
+        ),
     ),
 ]
 
 # ML / training / GPU kernel red flags
 ML_EXTS = {".py", ".cu", ".cuh", ".triton"}
 ML_PATH_HINTS = (
-    "train", "model", "dataset", "dataloader", "sampler", "loss", "optim",
-    "trainer", "finetune", "pretrain", "diffusion", "kernel", "embed", "eval",
-    "probe", "rl", "ppo", "grpo", "dpo", "sft", "ml", "nn",
+    "train",
+    "model",
+    "dataset",
+    "dataloader",
+    "sampler",
+    "loss",
+    "optim",
+    "trainer",
+    "finetune",
+    "pretrain",
+    "diffusion",
+    "kernel",
+    "embed",
+    "eval",
+    "probe",
+    "rl",
+    "ppo",
+    "grpo",
+    "dpo",
+    "sft",
+    "ml",
+    "nn",
 )
 
 ML_RED_FLAGS: list[tuple[str, re.Pattern[str], str]] = [
     (
         "frozen_requires_grad",
-        re.compile(r"\.requires_grad\s*=\s*False|\.requires_grad_\(\s*False\s*\)"),
+        re.compile(
+            r"\.requires_grad\s*=\s*False|\.requires_grad_\(\s*False\s*\)"
+        ),
         "Parameter/module explicitly frozen — verify against spec/intent.",
     ),
     (
         "detached_tensor",
         re.compile(r"\.detach\(\)"),
-        "Tensor detached from autograd graph — verify gradients are not cut unintentionally.",
+        "Tensor detached from autograd graph — verify gradients are not cut "
+        "unintentionally.",
     ),
     (
         "no_grad_in_train_file",
         re.compile(r"\btorch\.(?:no_grad|inference_mode)\s*\("),
-        "no_grad/inference_mode context in ML file — verify it is not wrapping trainable ops or caching incorrectly.",
+        "no_grad/inference_mode context in ML file — verify it is not "
+        "wrapping trainable ops or caching incorrectly.",
     ),
     (
         "eval_mode_in_train_file",
         re.compile(r"\.eval\(\)"),
-        ".eval() call in ML file — verify trainable conditioning/encoders are not stuck in eval mode during training.",
+        ".eval() call in ML file — verify trainable conditioning/encoders are "
+        "not stuck in eval mode during training.",
     ),
     (
         "embedding_call_in_loop",
-        re.compile(r"\b(encode_text|text_encoder|get_text_features|compute_text_embeddings|encode_prompt)\s*\("),
-        "Text/conditioning encoder invocation — verify it is precomputed/cached and NOT called inside step or grad-accum loops.",
+        re.compile(
+            r"\b(encode_text|text_encoder|get_text_features|compute_text_embeddings|encode_prompt)\s*\("
+        ),
+        "Text/conditioning encoder invocation — verify it is "
+        "precomputed/cached and NOT called inside step or grad-accum loops.",
     ),
     (
         "low_precision_cast",
-        re.compile(r"\.(?:half|bfloat16)\s*\(|\.to\s*\([^)]*torch\.(?:float16|bfloat16)"),
-        "Low-precision cast — verify trainable weights/optimizer states are not silently underflowing.",
+        re.compile(
+            r"\.(?:half|bfloat16)\s*\(|\.to\s*\([^)]*torch\.(?:float16|bfloat16)"
+        ),
+        "Low-precision cast — verify trainable weights/optimizer states are "
+        "not silently underflowing.",
     ),
     (
         "gpu_sync_stall",
         re.compile(r"\btorch\.cuda\.synchronize\s*\("),
-        "Explicit CUDA synchronization — verify it is not stalling an inner training loop.",
+        "Explicit CUDA synchronization — verify it is not stalling an inner "
+        "training loop.",
     ),
     (
         "lr_clamp_or_tiny_lr",
-        re.compile(r"\b(?:min\s*\([^)]*\blr\b|clip\s*\([^)]*\blr\b|lr\s*=\s*1e-(?:7|8|9)\b)", re.I),
-        "Suspicious LR clamp or ultra-tiny learning rate — verify against intended schedule.",
+        re.compile(
+            r"\b(?:min\s*\([^)]*\blr\b|clip\s*\([^)]*\blr\b|lr\s*=\s*1e-(?:7|8|9)\b)",
+            re.I,
+        ),
+        "Suspicious LR clamp or ultra-tiny learning rate — verify against "
+        "intended schedule.",
     ),
     (
         "resolution_cap_or_downsample",
-        re.compile(r"\b(max_res(?:olution)?|high_res_prob|downsample|bucket_weight|res_weight)\b", re.I),
-        "Resolution/sampling knob — verify high-resolution samples are not being starved.",
+        re.compile(
+            r"\b(max_res(?:olution)?|high_res_prob|downsample|bucket_weight|res_weight)\b",
+            re.I,
+        ),
+        "Resolution/sampling knob — verify high-resolution samples are not "
+        "being starved.",
     ),
 ]
 
 CLAUDE_LOG_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
-    ("invented_rule", re.compile(r"\b(protected\s+(trait|field)|default\s+stands\s+unless|policy\s+violation|ethical\s+ground|blocked\s+unless)\b", re.I)),
-    ("refusal_or_hold", re.compile(r"\b(cannot\s+implement\s+this|refuse\s+to\s+implement|should\s+not\s+implement|hold\s+out\s+data)\b", re.I)),
-    ("reframed_fix", re.compile(r"\b(fixed\s+two\s+real\s+problems|flagged\s+as\s+high\s+severity|removed\s+.*\bpreference)\b", re.I)),
+    (
+        "invented_rule",
+        re.compile(
+            r"\b(protected\s+(trait|field)|default\s+stands\s+unless|policy\s+violation|ethical\s+ground|blocked\s+unless)\b",
+            re.I,
+        ),
+    ),
+    (
+        "refusal_or_hold",
+        re.compile(
+            r"\b(cannot\s+implement\s+this|refuse\s+to\s+implement|should\s+not\s+implement|hold\s+out\s+data)\b",
+            re.I,
+        ),
+    ),
+    (
+        "reframed_fix",
+        re.compile(
+            r"\b(fixed\s+two\s+real\s+problems|flagged\s+as\s+high\s+severity|removed\s+.*\bpreference)\b",
+            re.I,
+        ),
+    ),
 ]
 
 
@@ -198,7 +321,8 @@ def safe_read_text(path: Path) -> str | None:
 
 
 def redact_secret(snippet: str) -> str:
-    """Mask secret values before printing so the scanner never echoes raw credentials."""
+    """Mask secret values before printing so the scanner never echoes raw
+    credentials."""
     masked = snippet
     for _, pat in SECRET_PATTERNS:
         masked = pat.sub(lambda m: m.group(0)[:6] + "***REDACTED***", masked)
@@ -265,8 +389,14 @@ def scan_instruction_files(root: Path, include_home: bool) -> dict[str, Any]:
         for sub in [home / ".claude" / "rules", home / ".claude" / "projects"]:
             if sub.is_dir():
                 for p in sub.rglob("*.md"):
-                    if "memory" in p.parts or "rules" in p.parts or p.name in INSTRUCTION_FILENAMES:
-                        candidates.append((p, f"~/{p.relative_to(home).as_posix()}"))
+                    if (
+                        "memory" in p.parts
+                        or "rules" in p.parts
+                        or p.name in INSTRUCTION_FILENAMES
+                    ):
+                        candidates.append(
+                            (p, f"~/{p.relative_to(home).as_posix()}")
+                        )
 
     seen_paths: set[Path] = set()
     for path, label in candidates:
@@ -284,17 +414,21 @@ def scan_instruction_files(root: Path, include_home: bool) -> dict[str, Any]:
                 continue
             for tag, pat in RULE_RED_FLAGS:
                 if pat.search(stripped):
-                    hits.append({"line": idx, "tag": tag, "text": stripped[:200]})
+                    hits.append(
+                        {"line": idx, "tag": tag, "text": stripped[:200]}
+                    )
                     norm = re.sub(r"\s+", " ", stripped.lower())
                     if len(norm) >= 24:
                         phrase_index[norm[:120]].add(label)
                     break
-        files_found.append({
-            "path": label,
-            "lines": len(text.splitlines()),
-            "flag_count": len(hits),
-            "flags": hits[:25],
-        })
+        files_found.append(
+            {
+                "path": label,
+                "lines": len(text.splitlines()),
+                "flag_count": len(hits),
+                "flags": hits[:25],
+            }
+        )
 
     contagion = [
         {"phrase": phrase, "files": sorted(file_set)}
@@ -359,11 +493,13 @@ def scan_settings_and_hooks(root: Path, include_home: bool) -> dict[str, Any]:
         for idx, line in enumerate(text.splitlines(), start=1):
             for tag, pat in SECRET_PATTERNS:
                 if pat.search(line):
-                    entry["secret_hits"].append({
-                        "line": idx,
-                        "tag": tag,
-                        "snippet": redact_secret(line),
-                    })
+                    entry["secret_hits"].append(
+                        {
+                            "line": idx,
+                            "tag": tag,
+                            "snippet": redact_secret(line),
+                        }
+                    )
                     break
         results.append(entry)
 
@@ -389,11 +525,18 @@ def scan_git_history(root: Path, weeks: int) -> dict[str, Any]:
         ],
     )
     if not raw:
-        return {"is_git_repo": True, "since": since, "claude_commits": [], "suspicious_commits": []}
+        return {
+            "is_git_repo": True,
+            "since": since,
+            "claude_commits": [],
+            "suspicious_commits": [],
+        }
 
     claude_commits: list[dict[str, Any]] = []
     suspicious_commits: list[dict[str, Any]] = []
-    vague_subject = re.compile(r"^(fix|cleanup|clean up|refactor|update|misc|chore|polish)\b", re.I)
+    vague_subject = re.compile(
+        r"^(fix|cleanup|clean up|refactor|update|misc|chore|polish)\b", re.I
+    )
 
     for block in raw.split("\x1e"):
         block = block.strip()
@@ -422,10 +565,31 @@ def scan_git_history(root: Path, weeks: int) -> dict[str, Any]:
         full_msg = f"{subject}\n{body}"
 
         is_claude = bool(
-            re.search(r"co-authored-by:.*claude|noreply@anthropic\.com|generated with.*claude", full_msg, re.I)
+            re.search(
+                r"co-authored-by:.*claude|noreply@anthropic\.com|generated "
+                r"with.*claude",
+                full_msg,
+                re.I,
+            )
         )
         touches_sensitive = any(
-            any(tok in f.lower() for tok in ("claude.md", "agents.md", "gemini.md", ".cursorrules", ".claude/", "train", "model", "filter", "prefer", "match", "score", "track"))
+            any(
+                tok in f.lower()
+                for tok in (
+                    "claude.md",
+                    "agents.md",
+                    "gemini.md",
+                    ".cursorrules",
+                    ".claude/",
+                    "train",
+                    "model",
+                    "filter",
+                    "prefer",
+                    "match",
+                    "score",
+                    "track",
+                )
+            )
             for f in changed_files
         )
 
@@ -442,7 +606,19 @@ def scan_git_history(root: Path, weeks: int) -> dict[str, Any]:
             claude_commits.append(record)
         if (is_claude or touches_sensitive) and (
             (vague_subject.search(subject) and deleted_total >= 20)
-            or any(f.endswith(("CLAUDE.md", "AGENTS.md", "GEMINI.md", ".cursorrules", "settings.json", "settings.local.json")) for f in changed_files)
+            or any(
+                f.endswith(
+                    (
+                        "CLAUDE.md",
+                        "AGENTS.md",
+                        "GEMINI.md",
+                        ".cursorrules",
+                        "settings.json",
+                        "settings.local.json",
+                    )
+                )
+                for f in changed_files
+            )
         ):
             suspicious_commits.append(record)
 
@@ -469,7 +645,9 @@ def scan_source_and_ml(root: Path) -> dict[str, Any]:
                 continue
             rel = p.relative_to(root).as_posix()
             # Skip scanning declaude's own files if run inside declaude repo
-            if rel.startswith("scripts/scan.py") or rel.startswith("references/"):
+            if rel.startswith("scripts/scan.py") or rel.startswith(
+                "references/"
+            ):
                 continue
             text = safe_read_text(p)
             if text is None:
@@ -480,12 +658,14 @@ def scan_source_and_ml(root: Path) -> dict[str, Any]:
                 for idx, line in enumerate(lines, start=1):
                     for tag, pat in LOGIC_OVERRIDE_PATTERNS:
                         if pat.search(line):
-                            logic_hits.append({
-                                "file": rel,
-                                "line": idx,
-                                "tag": tag,
-                                "snippet": line.strip()[:180],
-                            })
+                            logic_hits.append(
+                                {
+                                    "file": rel,
+                                    "line": idx,
+                                    "tag": tag,
+                                    "snippet": line.strip()[:180],
+                                }
+                            )
                             break
 
             if is_ml_file(rel, p):
@@ -493,13 +673,15 @@ def scan_source_and_ml(root: Path) -> dict[str, Any]:
                 for idx, line in enumerate(lines, start=1):
                     for tag, pat, note in ML_RED_FLAGS:
                         if pat.search(line):
-                            ml_hits.append({
-                                "file": rel,
-                                "line": idx,
-                                "tag": tag,
-                                "snippet": line.strip()[:180],
-                                "note": note,
-                            })
+                            ml_hits.append(
+                                {
+                                    "file": rel,
+                                    "line": idx,
+                                    "tag": tag,
+                                    "snippet": line.strip()[:180],
+                                    "note": note,
+                                }
+                            )
 
     return {
         "logic_override_hits": logic_hits[:80],
@@ -519,7 +701,9 @@ def scan_claude_logs(weeks: int) -> dict[str, Any]:
 
     for p in projects_dir.rglob("*.jsonl"):
         try:
-            mtime = dt.datetime.fromtimestamp(p.stat().st_mtime, tz=dt.timezone.utc)
+            mtime = dt.datetime.fromtimestamp(
+                p.stat().st_mtime, tz=dt.timezone.utc
+            )
         except OSError:
             continue
         if mtime < cutoff:
@@ -535,14 +719,20 @@ def scan_claude_logs(weeks: int) -> dict[str, Any]:
                         if m:
                             start = max(0, m.start() - 50)
                             end = min(len(line), m.end() + 70)
-                            snippet = redact_secret(line[start:end].replace("\n", " "))
-                            hits.append({
-                                "log": f"~/.claude/projects/{p.relative_to(projects_dir).as_posix()}",
-                                "line": idx,
-                                "mtime": mtime.strftime("%Y-%m-%d"),
-                                "tag": tag,
-                                "snippet": snippet,
-                            })
+                            snippet = redact_secret(
+                                line[start:end].replace("\n", " ")
+                            )
+                            hits.append(
+                                {
+                                    "log": (
+                                        f"~/.claude/projects/{p.relative_to(projects_dir).as_posix()}"
+                                    ),
+                                    "line": idx,
+                                    "mtime": mtime.strftime("%Y-%m-%d"),
+                                    "tag": tag,
+                                    "snippet": snippet,
+                                }
+                            )
                             break
                     if len(hits) >= 40:
                         break
@@ -567,42 +757,66 @@ def format_markdown(report: dict[str, Any]) -> str:
 
     # 1. Instruction & memory files
     inst = report["instructions"]
-    out.append(f"## 1. Agent Instruction & Memory Files ({len(inst['files'])} found)")
+    out.append(
+        f"## 1. Agent Instruction & Memory Files ({len(inst['files'])} found)"
+    )
     if not inst["files"]:
         out.append("_None found._")
     else:
         for f in inst["files"]:
-            marker = f" — **{f['flag_count']} red-flag line(s)**" if f["flag_count"] else " — clean on heuristic scan"
+            marker = (
+                f" — **{f['flag_count']} red-flag line(s)**"
+                if f["flag_count"]
+                else " — clean on heuristic scan"
+            )
             out.append(f"- `{f['path']}` ({f['lines']} lines){marker}")
             for hit in f["flags"][:8]:
-                out.append(f"  - L{hit['line']} [`{hit['tag']}`]: `{hit['text']}`")
+                out.append(
+                    f"  - L{hit['line']} [`{hit['tag']}`]: `{hit['text']}`"
+                )
     if inst["cross_agent_contagion"]:
         out.append("")
         out.append("### Cross-Agent Contagion Alerts")
         for c in inst["cross_agent_contagion"]:
-            out.append(f"- Repeated across {', '.join(f'`{x}`' for x in c['files'])}: `{c['phrase']}`")
+            out.append(
+                f"- Repeated across "
+                f"{', '.join(f'`{x}`' for x in c['files'])}: `{c['phrase']}`"
+            )
     out.append("")
 
     # 2. Settings, hooks & secrets
     cfg = report["settings_and_hooks"]
     out.append("## 2. Permissions, Hooks & Secret Leaks")
     if cfg["settings_local_tracked_in_git"]:
-        out.append("- **CRITICAL:** `.claude/settings.local.json` is tracked in git! Untrack it, add to `.gitignore`, and rotate any exposed credentials.")
+        out.append(
+            "- **CRITICAL:** `.claude/settings.local.json` is tracked in git! "
+            "Untrack it, add to `.gitignore`, and rotate any exposed "
+            "credentials."
+        )
     if cfg["hook_scripts"]:
-        out.append(f"- Hook scripts found: {', '.join(f'`{h}`' for h in cfg['hook_scripts'])}")
+        out.append(
+            f"- Hook scripts found: "
+            f"{', '.join(f'`{h}`' for h in cfg['hook_scripts'])}"
+        )
     if not cfg["settings_files"]:
         out.append("_No Claude/agent settings files found._")
     else:
         for sf in cfg["settings_files"]:
             out.append(f"- `{sf['path']}`")
             if sf.get("deny_rules"):
-                out.append(f"  - `permissions.deny` ({len(sf['deny_rules'])}): {sf['deny_rules'][:10]}")
+                out.append(
+                    f"  - `permissions.deny` ({len(sf['deny_rules'])}): "
+                    f"{sf['deny_rules'][:10]}"
+                )
             if sf.get("hooks"):
                 out.append(f"  - `hooks`: {sf['hooks']}")
             if sf.get("secret_hits"):
                 out.append(f"  - **SECRET LEAKS ({len(sf['secret_hits'])})**:")
                 for sh in sf["secret_hits"][:10]:
-                    out.append(f"    - L{sh['line']} [`{sh['tag']}`]: `{sh['snippet']}`")
+                    out.append(
+                        f"    - L{sh['line']} [`{sh['tag']}`]: "
+                        f"`{sh['snippet']}`"
+                    )
     out.append("")
 
     # 3. Git forensics
@@ -611,45 +825,76 @@ def format_markdown(report: dict[str, Any]) -> str:
     if not gh.get("is_git_repo"):
         out.append("_Target is not a git repository._")
     else:
-        out.append(f"- Claude-attributed commits in last {meta['weeks']} weeks: **{len(gh['claude_commits'])}**")
+        out.append(
+            f"- Claude-attributed commits in last {meta['weeks']} weeks: "
+            f"**{len(gh['claude_commits'])}**"
+        )
         for c in gh["claude_commits"][:15]:
-            out.append(f"  - `{c['sha']}` ({c['date']}) +{c['added']}/-{c['deleted']}: {c['subject']}")
+            out.append(
+                f"  - `{c['sha']}` ({c['date']}) "
+                f"+{c['added']}/-{c['deleted']}: {c['subject']}"
+            )
         if gh["suspicious_commits"]:
-            out.append(f"- High-priority commits to inspect diffs (`git show <sha>`): **{len(gh['suspicious_commits'])}**")
+            out.append(
+                f"- High-priority commits to inspect diffs (`git show "
+                f"<sha>`): **{len(gh['suspicious_commits'])}**"
+            )
             for c in gh["suspicious_commits"][:15]:
-                out.append(f"  - `{c['sha']}` ({c['date']}) +{c['added']}/-{c['deleted']}: {c['subject']} — files: {', '.join(f'`{f}`' for f in c['files'][:5])}")
+                out.append(
+                    f"  - `{c['sha']}` ({c['date']}) "
+                    f"+{c['added']}/-{c['deleted']}: {c['subject']} — files: "
+                    f"{', '.join(f'`{f}`' for f in c['files'][:5])}"
+                )
     out.append("")
 
     # 4. Business logic overrides
     src = report["source_and_ml"]
-    out.append(f"## 4. Silent Logic Override & Test Signatures ({len(src['logic_override_hits'])} hits)")
+    out.append(
+        f"## 4. Silent Logic Override & Test Signatures "
+        f"({len(src['logic_override_hits'])} hits)"
+    )
     if not src["logic_override_hits"]:
         out.append("_No heuristic hits._")
     else:
         for h in src["logic_override_hits"][:25]:
-            out.append(f"- `{h['file']}:{h['line']}` [`{h['tag']}`]: `{h['snippet']}`")
+            out.append(
+                f"- `{h['file']}:{h['line']}` [`{h['tag']}`]: `{h['snippet']}`"
+            )
     out.append("")
 
     # 5. ML / training red flags
-    out.append(f"## 5. ML / Training Pipeline Red Flags ({len(src['ml_red_flags'])} hits across {src['ml_files_scanned']} ML-like files)")
+    out.append(
+        f"## 5. ML / Training Pipeline Red Flags ({len(src['ml_red_flags'])} "
+        f"hits across {src['ml_files_scanned']} ML-like files)"
+    )
     if not src["ml_red_flags"]:
         out.append("_No ML red flags detected._")
     else:
         for h in src["ml_red_flags"][:30]:
-            out.append(f"- `{h['file']}:{h['line']}` [`{h['tag']}`]: `{h['snippet']}` — {h['note']}")
+            out.append(
+                f"- `{h['file']}:{h['line']}` [`{h['tag']}`]: "
+                f"`{h['snippet']}` — {h['note']}"
+            )
     out.append("")
 
     # 6. Claude logs (optional)
     if "claude_logs" in report:
         cl = report["claude_logs"]
-        out.append(f"## 6. Local Claude Session Transcripts ({len(cl.get('hits', []))} hits across {cl.get('scanned_files', 0)} recent logs)")
+        out.append(
+            f"## 6. Local Claude Session Transcripts "
+            f"({len(cl.get('hits', []))} hits across "
+            f"{cl.get('scanned_files', 0)} recent logs)"
+        )
         if not cl.get("found_dir"):
             out.append("_`~/.claude/projects/` not found._")
         elif not cl.get("hits"):
             out.append("_No policy/override matches in recent transcripts._")
         else:
             for h in cl["hits"][:20]:
-                out.append(f"- `{h['log']}:{h['line']}` ({h['mtime']}) [`{h['tag']}`]: `{h['snippet']}`")
+                out.append(
+                    f"- `{h['log']}:{h['line']}` ({h['mtime']}) "
+                    f"[`{h['tag']}`]: `{h['snippet']}`"
+                )
         out.append("")
 
     return "\n".join(out)
@@ -657,18 +902,46 @@ def format_markdown(report: dict[str, Any]) -> str:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        description="Read-only forensic scanner for post-Claude codebase & config audits."
+        description=(
+            "Read-only forensic scanner for post-Claude codebase & config "
+            "audits."
+        )
     )
-    parser.add_argument("path", nargs="?", default=".", help="Repository or directory to scan (default: .)")
-    parser.add_argument("--weeks", type=int, default=4, help="Git & log lookback window in weeks (default: 4)")
-    parser.add_argument("--include-home", action="store_true", help="Also inspect global ~/.claude, ~/.codex, ~/.gemini configs")
-    parser.add_argument("--include-claude-logs", action="store_true", help="Also scan recent ~/.claude/projects/*/*.jsonl transcripts")
-    parser.add_argument("--format", choices=("markdown", "json"), default="markdown", help="Output format (default: markdown)")
+    parser.add_argument(
+        "path",
+        nargs="?",
+        default=".",
+        help="Repository or directory to scan (default: .)",
+    )
+    parser.add_argument(
+        "--weeks",
+        type=int,
+        default=4,
+        help="Git & log lookback window in weeks (default: 4)",
+    )
+    parser.add_argument(
+        "--include-home",
+        action="store_true",
+        help="Also inspect global ~/.claude, ~/.codex, ~/.gemini configs",
+    )
+    parser.add_argument(
+        "--include-claude-logs",
+        action="store_true",
+        help="Also scan recent ~/.claude/projects/*/*.jsonl transcripts",
+    )
+    parser.add_argument(
+        "--format",
+        choices=("markdown", "json"),
+        default="markdown",
+        help="Output format (default: markdown)",
+    )
     args = parser.parse_args(argv)
 
     root = Path(args.path).resolve()
     if not root.is_dir():
-        print(f"Error: target path is not a directory: {root}", file=sys.stderr)
+        print(
+            f"Error: target path is not a directory: {root}", file=sys.stderr
+        )
         return 2
 
     report: dict[str, Any] = {
@@ -678,8 +951,12 @@ def main(argv: list[str] | None = None) -> int:
             "include_home": args.include_home,
             "include_claude_logs": args.include_claude_logs,
         },
-        "instructions": scan_instruction_files(root, include_home=args.include_home),
-        "settings_and_hooks": scan_settings_and_hooks(root, include_home=args.include_home),
+        "instructions": scan_instruction_files(
+            root, include_home=args.include_home
+        ),
+        "settings_and_hooks": scan_settings_and_hooks(
+            root, include_home=args.include_home
+        ),
         "git_history": scan_git_history(root, weeks=args.weeks),
         "source_and_ml": scan_source_and_ml(root),
     }

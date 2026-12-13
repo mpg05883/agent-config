@@ -56,7 +56,8 @@ def claude_usage(name, usage):
     entries = [
         entry
         for key, entry in usage.items()
-        if key in (name, f"anthropic-skills:{name}") or key.startswith(f"{name}:")
+        if key in (name, f"anthropic-skills:{name}")
+        or key.startswith(f"{name}:")
     ]
     count = sum(entry["usageCount"] for entry in entries)
     last = max((entry["lastUsedAt"] / 1000 for entry in entries), default=0)
@@ -80,7 +81,9 @@ def codex_usage(names, sessions_dir, since):
         used = set()
         with path.open(encoding="utf-8", errors="replace") as lines:
             for line in lines:
-                if not any(k in line for k in ("SKILL.md", "<skill>", "session_meta")):
+                if not any(
+                    k in line for k in ("SKILL.md", "<skill>", "session_meta")
+                ):
                     continue
                 try:
                     record = json.loads(line)
@@ -97,7 +100,9 @@ def codex_usage(names, sessions_dir, since):
                     if cwd.is_relative_to(REPO):
                         break
                 elif kind in ("function_call", "custom_tool_call"):
-                    call = payload.get("arguments") or payload.get("input") or ""
+                    call = (
+                        payload.get("arguments") or payload.get("input") or ""
+                    )
                     used.update(opened.findall(str(call)))
                 elif kind == "message" and payload.get("role") == "user":
                     for part in payload.get("content") or []:
@@ -126,9 +131,18 @@ def added_at(path, repo):
     """Epoch seconds of the first commit of a skill, or its folder timestamp if
     uncommitted."""
     log = subprocess.run(
-        ["git", "log", "--diff-filter=A", "--format=%at", "--",
-         str(path / "SKILL.md")],
-        cwd=repo, capture_output=True, text=True, check=True,
+        [
+            "git",
+            "log",
+            "--diff-filter=A",
+            "--format=%at",
+            "--",
+            str(path / "SKILL.md"),
+        ],
+        cwd=repo,
+        capture_output=True,
+        text=True,
+        check=True,
     ).stdout.split()
     return int(log[-1]) if log else path.stat().st_ctime
 
@@ -148,7 +162,9 @@ def is_user_only(path):
     return bool(
         match
         and re.search(
-            r"^disable-model-invocation:\s*true\s*$", match.group(1), re.MULTILINE
+            r"^disable-model-invocation:\s*true\s*$",
+            match.group(1),
+            re.MULTILINE,
         )
     )
 
@@ -177,7 +193,9 @@ def main():
     config = HOME / ".claude.json"
     usage = {}
     if config.is_file():
-        usage = json.loads(config.read_text(encoding="utf-8")).get("skillUsage", {})
+        usage = json.loads(config.read_text(encoding="utf-8")).get(
+            "skillUsage", {}
+        )
     skills = find_skills(REPO)
     codex = codex_usage(skills, HOME / ".codex" / "sessions", since)
 
@@ -186,10 +204,15 @@ def main():
     for name, path in skills.items():
         count, last = claude_usage(name, usage)
         refs = referrers(name, skills, REPO)
-        if path.parent == REPO / "skills" and not (HOME / ".claude/skills" / name).exists():
+        if (
+            path.parent == REPO / "skills"
+            and not (HOME / ".claude/skills" / name).exists()
+        ):
             refs.insert(0, "not linked in Claude")
         result = verdict(
-            last >= since or codex[name] > 0, added_at(path, REPO) >= since, refs
+            last >= since or codex[name] > 0,
+            added_at(path, REPO) >= since,
+            refs,
         )
         recent_claude = count if last >= since else 0
         advice = suggest(
@@ -197,24 +220,41 @@ def main():
         )
         if advice:
             suggestions.append((name, *advice))
-        last_text = time.strftime("%Y-%m-%d", time.localtime(last)) if last else "never"
+        last_text = (
+            time.strftime("%Y-%m-%d", time.localtime(last))
+            if last
+            else "never"
+        )
         more = f" +{len(refs) - 2}" if len(refs) > 2 else ""
-        rows.append((VERDICTS.index(result), name, result, count, last_text,
-                     codex[name], ", ".join(refs[:2]) + more or "-"))
+        rows.append(
+            (
+                VERDICTS.index(result),
+                name,
+                result,
+                count,
+                last_text,
+                codex[name],
+                ", ".join(refs[:2]) + more or "-",
+            )
+        )
 
     print(f"# Skill usage, last {days} days ({time.strftime('%Y-%m-%d')})\n")
     print("This machine's Claude Code and Codex only.\n")
     totals = [f"{sum(r[2] == v for r in rows)} {v}" for v in VERDICTS]
     print(f"{len(rows)} skills: {', '.join(totals)}\n")
-    print("| Skill | Verdict | Claude (lifetime) | Claude last used "
-          f"| Codex sessions ({days}d) | Referenced by |")
+    print(
+        "| Skill | Verdict | Claude (lifetime) | Claude last used "
+        f"| Codex sessions ({days}d) | Referenced by |"
+    )
     print("|---|---|---|---|---|---|")
     for row in sorted(rows):
         print("| " + " | ".join(map(str, row[1:])) + " |")
 
     if suggestions:
         print("\n## Suggestions (not applied)\n")
-        for name, action, reason in sorted(suggestions, key=lambda x: (x[1], x[0])):
+        for name, action, reason in sorted(
+            suggestions, key=lambda x: (x[1], x[0])
+        ):
             print(f"- {action} `{name}`: {reason}")
 
 

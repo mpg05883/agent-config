@@ -15,7 +15,9 @@ class SuggestTest(unittest.TestCase):
             skill_usage.suggest("REMOVE?", True, 0, 30)[0], "DELETE"
         )
 
-    def test_unused_referenced_agent_invocable_skill_is_disable_candidate(self):
+    def test_unused_referenced_agent_invocable_skill_is_disable_candidate(
+        self,
+    ):
         self.assertEqual(
             skill_usage.suggest("CHECK", False, 0, 30)[0], "DISABLE"
         )
