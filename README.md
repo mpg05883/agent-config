@@ -11,7 +11,7 @@ Shared `AGENTS.md`, skills, and Linux setup script for Antigravity, Claude Code,
 | :--- | :--- |
 | `AGENTS.md` | Global rules meant for all coding agents. |
 | `skills/` | Skills meant for all coding agents. Read natively by Antigravity, Codex, and Grok Build CLIs. Linked into Claude Code CLI by `setup.sh`. `skills/archify/` is a vendored third-party bundle (about 500 files, pinned in `.skill-lock.json`), so do not edit it by hand. |
-| `hooks/` | Shared hook scripts for Antigravity and Claude Code. Registered automatically into `~/.gemini/config/hooks.json` and `~/.claude/settings.json` by `setup.sh` (includes the Claude Code Stop hook reinforcing `verification-before-completion`; keep both the hook and the global `AGENTS.md` gate). |
+| `hooks/` | Shared hook scripts for Claude Code, Antigravity and Codex. See [Agent hooks](#agent-hooks). |
 | `mods/` | Claude Code mods (plugins with a hooks module), one folder each, e.g. `mods/message-queue/` (queue messages that send when the agent finishes a turn). Not linked by `setup.sh`: load one with `claude --plugin-dir <folder>` or list it in `CLAUDE_CODE_PLUGIN_DIRS`. |
 | `scripts/` | Cluster-agnostic utility scripts (including `slurm_watch.py` for watching and optionally auto-debugging Slurm jobs on any Yale or Slurm HPC cluster). |
 | `skills-extra/non-claude/` | Skills meant only for coding agents that are not Claude Code CLI (e.g., `declaude`). Linked into Antigravity, Codex, and Grok Build CLIs by `setup.sh` (never Claude Code CLI). |
@@ -22,6 +22,34 @@ Shared `AGENTS.md`, skills, and Linux setup script for Antigravity, Claude Code,
 | `notes/` | This repo's `backlog.md` (managed by the `backlog` skill). |
 | `tests/` | Pytest tests for `scripts/` and `cli/`. Run with `bash cli/tests.sh` (all files) or `bash cli/tests.sh test_sync` (one file). |
 | `cli/` | Shell entry points. `setup.sh` creates all symlinks (per-skill symlinks into `~/.claude/skills/` so Claude Code CLI-only dirs like `synced/` stay isolated), installs missing agent CLIs, and configures default `agy` git permissions. Run it when setting up your coding agents on a new cluster. `sync.sh` safely pulls the repo and relinks skills, hourly via cron. `tests.sh` runs the tests: `bash cli/tests.sh [test_file ...]`, or no argument for all of them. |
+
+## Agent hooks
+
+| Hook | Runs | What it does |
+| :--- | :--- | :--- |
+| `post_edit.py` | after an edit | Formats Python, wraps comments, reports lines over 79 characters. |
+| `pre_shell.py` | before a shell command or PR tool | Denies `git commit --no-verify`, and opening a pull request until deslop has run on the current code. |
+| `done_check.py` | when the agent stops | Runs ruff on the changed `.py` files, plus the repo's tests if it sets them. Sends failures back up to 3 times. |
+
+A repo opts its tests into the done check in `pyproject.toml`:
+
+```toml
+[tool.agent-hooks]
+done_test_command = "uv run pytest -q"
+```
+
+Commit checks are each repo's git hook, not an agent hook. This repo's is `.githooks/pre-commit`.
+
+**Install only the hooks** (keeps your own `AGENTS.md` and `CLAUDE.md`):
+
+```bash
+git clone git@github.com:mpg05883/agent-config.git ~/.agents
+bash ~/.agents/cli/setup.sh --hooks-only
+```
+
+- **Codex:** trust the new hooks with `/hooks`.
+- **Update:** add `--install-cron` to pull and re-register every hour. It uses cron on Linux and Task Scheduler on Windows. That runs whatever is pushed to this repo, so skip it if you want to review updates.
+- **Sync log:** `~/.agents/.sync.log`.
 
 ## Adding a New Skill
 

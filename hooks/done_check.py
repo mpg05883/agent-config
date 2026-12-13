@@ -1,0 +1,185 @@
+#!/usr/bin/env python3
+"""Stop hook for Claude Code, Antigravity and Codex.
+
+Runs ruff on the .py files changed since its last pass, and the repo's test
+command if ``pyproject.toml`` sets one::
+
+    [tool.agent-hooks]
+    done_test_command = "uv run pytest -q"
+
+A failure goes back to the agent up to 3 times. After that the user is told
+what still fails. Files stay in the set until a run passes. The first run
+compares with ``origin/main``.
+"""
+
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import hook_io  # noqa: E402
+
+try:
+    import tomllib
+except ModuleNotFoundError:  # Python 3.10 and older
+    tomllib = None
+
+MAX_ATTEMPTS = 3
+TEST_TIMEOUT = 120
+STATE_NAME = "agent-done-check.json"
+BASE_REFS = ("origin/main", "origin/HEAD", "main", "HEAD")
+
+
+def load_state(path: Path) -> dict:
+    try:
+        state = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return state if isinstance(state, dict) else {}
+
+
+def find_base(root: Path, state: dict) -> str | None:
+    """Return what to compare with: the last pass, else the main branch."""
+    passed = state.get("passed_tree")
+    if passed and hook_io.run_git(root, "cat-file", "-e", passed) is not None:
+        return passed
+    for ref in BASE_REFS:
+        base = hook_io.run_git(root, "merge-base", ref, "HEAD")
+        if base:
+            return base
+    return None
+
+
+def list_changed_files(root: Path, base: str, tree: str) -> list[str]:
+    output = hook_io.run_git(
+        root,
+        "-c",
+        "core.quotePath=false",
+        "diff",
+        "--name-only",
+        "--diff-filter=ACMR",
+        base,
+        tree,
+        "--",
+        "*.py",
+    )
+    return [n for n in (output or "").splitlines() if (root / n).is_file()]
+
+
+def read_test_command(root: Path) -> str | None:
+    """Return the repo's done_test_command, if it sets one."""
+    if tomllib is None:
+        return None
+    try:
+        with (root / "pyproject.toml").open("rb") as handle:
+            config = tomllib.load(handle)
+    except (OSError, ValueError):
+        return None
+    command = config.get("tool", {}).get("agent-hooks", {})
+    return command.get("done_test_command") or None
+
+
+def run_checks(root: Path, files: list[str]) -> list[str]:
+    """Return one report per failing check."""
+    problems = []
+    ruff = hook_io.find_ruff(root)
+    checks = []
+    if ruff:
+        checks = [
+            [*ruff, "check", "--force-exclude", *files],
+            [*ruff, "format", "--check", "--force-exclude", *files],
+        ]
+    test_command = read_test_command(root)
+    if test_command:
+        checks.append(test_command)
+    for command in checks:
+        is_shell = isinstance(command, str)
+        label = command if is_shell else " ".join(command)
+        try:
+            result = subprocess.run(
+                command,
+                shell=is_shell,
+                cwd=root,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=TEST_TIMEOUT,
+            )
+        except subprocess.TimeoutExpired:
+            problems.append(f"$ {label}\nTimed out after {TEST_TIMEOUT} s.")
+            continue
+        except OSError:
+            continue
+        # A ruff exit of 2 or more is a setup error, not a finding.
+        failed = result.returncode != 0 if is_shell else result.returncode == 1
+        if failed:
+            output = (result.stdout + result.stderr).strip()[-3000:]
+            problems.append(f"$ {label}\n{output}")
+    return problems
+
+
+def main(argv: list[str]) -> int:
+    payload = hook_io.read_payload()
+    if not payload:
+        return 0
+    is_agy = "executionNum" in payload or "terminationReason" in payload
+    if is_agy and payload.get("terminationReason") not in (
+        None,
+        "NO_TOOL_CALL",
+        "TERMINAL_STEP_TYPE",
+    ):
+        return 0  # The user cancelled, or the run hit an error or a limit.
+    cwd = payload.get("cwd") or (payload.get("workspacePaths") or [None])[0]
+    root = hook_io.find_repo_root(Path(str(cwd or Path.cwd())))
+    if root is None:
+        return 0
+    state_path = hook_io.find_git_path(root, STATE_NAME)
+    tree = hook_io.snapshot_tree(root)
+    if state_path is None or tree is None:
+        return 0
+    state = load_state(state_path)
+    base = find_base(root, state)
+    if base is None:
+        return 0
+
+    continuing = bool(
+        payload.get("continuationActive" if is_agy else "stop_hook_active")
+    )
+    attempts = state.get("attempts", 0) if continuing else 0
+    files = list_changed_files(root, base, tree)
+    problems = run_checks(root, files) if files else []
+    if not problems:
+        state_path.write_text(json.dumps({"passed_tree": tree}))
+        return 0
+
+    attempts += 1
+    report = "\n\n".join(problems)
+    give_up = attempts > MAX_ATTEMPTS
+    # Antigravity has no way to message the user, so it gets one more turn
+    # to pass the failure on, and nothing after that.
+    if give_up and is_agy and attempts == MAX_ATTEMPTS + 1:
+        reason = f"Stop fixing. Tell the user these checks fail:\n\n{report}"
+        print(json.dumps({"decision": "continue", "reason": reason}))
+    elif give_up and not is_agy:
+        message = f"Checks still fail after {MAX_ATTEMPTS} tries:\n\n{report}"
+        print(json.dumps({"systemMessage": message}))
+    elif not give_up:
+        reason = (
+            f"Checks fail on the files you changed (try {attempts} of "
+            f"{MAX_ATTEMPTS}). Fix them:\n\n{report}"
+        )
+        decision = "continue" if is_agy else "block"
+        print(json.dumps({"decision": decision, "reason": reason}))
+    kept = {"passed_tree": state.get("passed_tree")}
+    if not give_up or (is_agy and attempts == MAX_ATTEMPTS + 1):
+        kept["attempts"] = attempts
+    state_path.write_text(json.dumps(kept))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv[1:]))

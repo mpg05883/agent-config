@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
-# Pull the latest origin/main into ~/.agents and relink skills. Run hourly by
-# the cron job that `cli/setup.sh --install-cron` adds.
+# Pull the latest origin/main into ~/.agents, relink skills and re-register the
+# hooks. Run hourly by the job that `cli/setup.sh --install-cron` adds.
 #
 # Skips quietly when already up to date. Skips with an error when tracked files
 # have local changes, and never merges: the pull is fast-forward only. Set
-# AGENTS_SYNC_SKIP_LINKS=1 to skip the `cli/setup.sh --links-only` run after a pull.
+# AGENTS_SYNC_SKIP_LINKS=1 to skip the `cli/setup.sh` runs after a pull. Skills are
+# relinked only where ~/.claude/CLAUDE.md is this repo's AGENTS.md, so a
+# `--hooks-only` install keeps its own rules.
 # Overrides: AGENTS_DIR (default ~/.agents), AGENTS_SYNC_BRANCH (default main).
 set -euo pipefail
 
@@ -48,5 +50,8 @@ fi
 echo "[$(timestamp)] Updated ${LOCAL_SHA:0:7} -> ${REMOTE_SHA:0:7}"
 
 if [[ "${AGENTS_SYNC_SKIP_LINKS:-0}" != "1" && -f "${AGENTS_DIR}/cli/setup.sh" ]]; then
-  bash "${AGENTS_DIR}/cli/setup.sh" --links-only
+  if [[ "${HOME}/.claude/CLAUDE.md" -ef "${AGENTS_DIR}/AGENTS.md" ]]; then
+    bash "${AGENTS_DIR}/cli/setup.sh" --links-only
+  fi
+  bash "${AGENTS_DIR}/cli/setup.sh" --hooks-only
 fi

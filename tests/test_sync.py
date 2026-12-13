@@ -215,3 +215,29 @@ def test_install_cron_idempotent_and_replaces_legacy(tmp_path: Path) -> None:
     sync_lines = [ln for ln in lines if "cli/sync.sh" in ln]
     assert len(sync_lines) == 1
     assert sync_lines[0].startswith("0 * * * * ")
+
+
+@pytest.mark.parametrize("linked", (True, False))
+def test_sync_relinks_only_a_linked_install(
+    linked: bool, tmp_path: Path
+) -> None:
+    _, upstream, local = _init_remote_and_local(tmp_path)
+    home = tmp_path / "home"
+    (home / ".claude").mkdir(parents=True)
+    (upstream / "cli").mkdir()
+    (upstream / "cli" / "setup.sh").write_text(
+        'echo "$1" >> "${HOME}/calls"\n', encoding="utf-8", newline="\n"
+    )
+    _git(upstream, "add", "cli")
+    _git(upstream, "commit", "-m", "add setup")
+    _git(upstream, "push", "origin", "main")
+    if linked:
+        os.link(local / "AGENTS.md", home / ".claude" / "CLAUDE.md")
+
+    res = _run_sync(
+        local, {"HOME": home.as_posix(), "AGENTS_SYNC_SKIP_LINKS": "0"}
+    )
+
+    assert res.returncode == 0, res.stderr
+    calls = (home / "calls").read_text(encoding="utf-8").split()
+    assert calls == (["--links-only"] if linked else []) + ["--hooks-only"]

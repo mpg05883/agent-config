@@ -28,5 +28,6 @@ Remove AI-generated code slop introduced in the current branch diff while strict
 - **Strictly behavior-preserving.** If you discover a real bug, do not fix it silently here — report it and route it through `systematic-debugging` separately.
 - **Minimal edits.** Avoid broad refactors or touching lines outside the branch diff.
 - **Safe revert.** If a check regresses due to your cleanup, revert **only your own hunks** via inverse edit. Never run `git checkout` or `git restore`, which can wipe pre-existing uncommitted work.
+- **Receipt, last.** After the final edit and check, run `python ~/.agents/hooks/deslop_receipt.py` from the repository. Opening a pull request is blocked without it, and any later edit voids it.
 - **Review handoff.** Hand the final diff and verification output to `code-review` when the independent review gate applies.
 - **Summary:** End with a concise 1–3 sentence summary of what was cleaned and the verification results.

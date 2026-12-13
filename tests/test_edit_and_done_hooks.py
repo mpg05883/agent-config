@@ -1,0 +1,162 @@
+"""Tests for post_edit.py, done_check.py and setup.sh --hooks-only."""
+
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+from test_sync import BASH
+
+ROOT = Path(__file__).resolve().parents[1]
+LONG_LINE = 'A = "' + "x" * 90 + '"\n'
+PASS_COMMAND = f'"{Path(sys.executable).as_posix()}" check.py'
+
+
+def run_hook(script, payload):
+    result = subprocess.run(
+        [sys.executable, str(ROOT / "hooks" / script)],
+        input=json.dumps(payload),
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+    )
+    return result
+
+
+def git(repo, *args):
+    subprocess.run(
+        ["git", "-C", str(repo), *args], check=True, capture_output=True
+    )
+
+
+@pytest.fixture
+def repo(tmp_path):
+    path = tmp_path / "repo"
+    path.mkdir()
+    git(path, "init", "-q", "-b", "main")
+    git(path, "config", "user.name", "Test")
+    git(path, "config", "user.email", "test@example.com")
+    # check.py fails while a file named "broken" exists.
+    (path / "check.py").write_text(
+        "import pathlib\nimport sys\n\n"
+        'sys.exit(pathlib.Path("broken").exists())\n',
+        encoding="utf-8",
+    )
+    (path / "pyproject.toml").write_text(
+        f"[tool.agent-hooks]\ndone_test_command = '{PASS_COMMAND}'\n",
+        encoding="utf-8",
+    )
+    git(path, "add", "-A")
+    git(path, "commit", "-qm", "first")
+    return path
+
+
+@pytest.mark.parametrize(
+    "build_payload",
+    (
+        lambda p: {"tool_input": {"file_path": str(p)}},
+        lambda p: {"tool_input": {"command": f"*** Update File: {p.name}"}},
+        lambda p: {"toolCall": {"args": {"Path": json.dumps(str(p))}}},
+    ),
+    ids=("claude", "codex", "agy"),
+)
+def test_long_line_is_reported_by_each_agent(build_payload, tmp_path):
+    target = tmp_path / "long.py"
+    target.write_text(LONG_LINE, encoding="utf-8")
+    payload = {**build_payload(target), "cwd": str(tmp_path)}
+    result = run_hook("post_edit.py", payload)
+    assert "E501" in result.stdout + result.stderr
+
+
+def test_files_under_data_are_left_alone(tmp_path):
+    target = tmp_path / "data" / "raw.py"
+    target.parent.mkdir()
+    target.write_text("A=1\n", encoding="utf-8")
+    payload = {"cwd": str(tmp_path), "tool_input": {"file_path": str(target)}}
+    run_hook("post_edit.py", payload)
+    assert target.read_text(encoding="utf-8") == "A=1\n"
+
+
+def stop(repo, continuing=False):
+    payload = {"cwd": str(repo), "stop_hook_active": continuing}
+    result = run_hook("done_check.py", payload)
+    assert result.returncode == 0, result.stderr
+    return json.loads(result.stdout) if result.stdout.strip() else {}
+
+
+def test_clean_repo_stops_quietly(repo):
+    assert stop(repo) == {}
+
+
+def test_failure_goes_back_three_times_then_tells_the_user(repo):
+    (repo / "new.py").write_text("import os\n", encoding="utf-8")
+    for continuing in (False, True, True):
+        assert stop(repo, continuing)["decision"] == "block"
+    assert "new.py" in stop(repo, True)["systemMessage"]
+    assert stop(repo)["decision"] == "block"
+
+
+def test_pass_ends_the_set_until_the_next_change(repo):
+    (repo / "new.py").write_text("import os\n", encoding="utf-8")
+    assert stop(repo)["decision"] == "block"
+    (repo / "new.py").write_text("A = 1\n", encoding="utf-8")
+    assert stop(repo, True) == {}
+    (repo / "broken").write_text("", encoding="utf-8")
+    assert stop(repo) == {}  # No .py file changed since the pass.
+    (repo / "new.py").write_text("A = 2\n", encoding="utf-8")
+    assert "check.py" in stop(repo)["reason"]
+
+
+def test_agy_gets_one_report_turn_then_nothing(repo):
+    (repo / "new.py").write_text("import os\n", encoding="utf-8")
+    payload = {
+        "workspacePaths": [str(repo)],
+        "executionNum": 1,
+        "terminationReason": "NO_TOOL_CALL",
+    }
+    outputs = []
+    for index in range(5):
+        result = run_hook(
+            "done_check.py", {**payload, "continuationActive": index > 0}
+        )
+        outputs.append(result.stdout)
+    assert all('"continue"' in out for out in outputs[:4])
+    assert "Stop fixing" in outputs[3]
+    assert outputs[4] == ""
+
+
+def test_agy_cancel_is_not_checked(repo):
+    (repo / "new.py").write_text("import os\n", encoding="utf-8")
+    payload = {
+        "workspacePaths": [str(repo)],
+        "terminationReason": "USER_CANCELED",
+    }
+    assert run_hook("done_check.py", payload).stdout == ""
+
+
+@pytest.mark.skipif(BASH is None, reason="No runnable bash found")
+def test_hooks_only_touches_only_hook_files(tmp_path):
+    home = tmp_path / "home"
+    home.mkdir()
+    agents = tmp_path / "agents"
+    (agents / "cli").mkdir(parents=True)
+    for name in ("setup.sh", "register_hooks.py"):
+        (agents / "cli" / name).write_bytes((ROOT / "cli" / name).read_bytes())
+    env = {**os.environ, "HOME": home.as_posix()}
+    env["AGENTS_DIR"] = agents.as_posix()
+    subprocess.run(
+        [BASH, (agents / "cli" / "setup.sh").as_posix(), "--hooks-only"],
+        check=True,
+        capture_output=True,
+        env=env,
+    )
+    written = sorted(
+        p.relative_to(home).as_posix() for p in home.rglob("*") if p.is_file()
+    )
+    assert written == [
+        ".claude/settings.json",
+        ".codex/hooks.json",
+        ".gemini/config/hooks.json",
+    ]

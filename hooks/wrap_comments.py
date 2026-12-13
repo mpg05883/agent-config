@@ -1,8 +1,7 @@
 """Rewrap docstrings and # comments in Python files to 79 characters.
 
-Claude Code runs this as a PostToolUse hook and passes the tool call as
-JSON on stdin. It can also run by hand on files:
-``python .claude/hooks/wrap_comments.py path/to/file.py``.
+post_edit.py calls wrap_file after an edit. It can also run by hand on
+files: ``python wrap_comments.py path/to/file.py``.
 
 The width counts the indentation, the ``#`` marker and the quotes. Only
 paragraphs with a line over the limit are rewrapped. Code, inline
@@ -14,7 +13,6 @@ broken hook never blocks an edit.
 
 import ast
 import io
-import json
 import re
 import sys
 import tokenize
@@ -323,25 +321,8 @@ def wrap_file(path: Path) -> bool:
     return True
 
 
-def hook_file() -> Path | None:
-    """Return the edited .py file named in the hook's stdin JSON."""
-    try:
-        payload = json.load(sys.stdin)
-        file_path = (payload.get("tool_input") or {}).get("file_path")
-    except (json.JSONDecodeError, AttributeError) as exc:
-        print(f"wrap_comments: ignoring bad input: {exc}", file=sys.stderr)
-        return None
-    if not file_path or not file_path.endswith(".py"):
-        return None
-    path = Path(file_path)
-    return path if path.is_file() else None
-
-
 def main(argv: list[str]) -> int:
-    paths = [Path(a) for a in argv] if argv else [hook_file()]
-    for path in paths:
-        if path is None:
-            continue
+    for path in map(Path, argv):
         try:
             wrap_file(path)
         except (OSError, UnicodeDecodeError) as exc:

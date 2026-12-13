@@ -14,6 +14,7 @@ import os
 import re
 import ssl
 import subprocess
+import sys
 import time
 import urllib.error
 import urllib.request
@@ -58,6 +59,21 @@ def get_token():
             "token`."
         )
     return proc.stdout.strip()
+
+
+def require_deslop():
+    """Stop unless deslop has run on the current code.
+
+    This script calls GitHub directly, so no agent hook sees it open the PR.
+    """
+    script = Path.home() / ".agents" / "hooks" / "deslop_receipt.py"
+    proc = subprocess.run(
+        [sys.executable, str(script), "--check"],
+        capture_output=True,
+        text=True,
+    )
+    if proc.returncode != 0:
+        raise RuntimeError(proc.stderr.strip())
 
 
 def detect_repo():
@@ -278,6 +294,7 @@ async def main():
         if pr:
             log(f"Found existing open PR #{pr['number']}: {pr['html_url']}")
         else:
+            require_deslop()
             _, commit_log, _ = run_git(
                 "log", "--oneline", f"origin/{base}..HEAD"
             )
