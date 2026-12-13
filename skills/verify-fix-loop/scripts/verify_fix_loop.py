@@ -379,11 +379,22 @@ def build_baseline_prompt(label):
 
 def build_recheck_task(name, commit_1, findings):
     """Narrow task for a verifier that runs again after a fix."""
+    # The re-check replaces the task, so it has to restate each verifier's limits.
+    rules = {
+        "code-review": "You are read-only. Do not edit any files.",
+        "blast-radius": "Edit no repo files. Leave the working tree clean.",
+        "property-based-testing": "Add no dependencies.",
+        "interrogate": (
+            "Report only findings reproduced by a failing command, with the "
+            "command and its output in evidence."
+        ),
+    }[name]
     return (
         f"This is a re-check after a fix, not a new {name} run. Do not repeat your full check.\n"
         "1. Confirm each finding below is resolved, rerunning its evidence where it has any.\n"
         f"2. Check that the fix itself (`git diff {commit_1}`) broke nothing.\n"
         "Report only findings that are still open or that the fix introduced.\n"
+        f"{rules} The method is in `{skill_path(name)}`.\n"
         f"Findings to re-check:\n{compact_json(findings)}"
     )
 

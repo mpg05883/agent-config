@@ -153,12 +153,20 @@ Report real bugs as Critical/High. Return each passing test file worth keeping i
     'interrogate': `Adversarially stress-test the change following ${skillFile('interrogate')}.
 Report only findings reproduced by a failing command, with the command and its output in evidence.`,
   }[name]
+  // The re-check replaces the task, so it has to restate each verifier's limits.
+  const rules = {
+    'code-review': 'You are read-only.',
+    'blast-radius': 'Edit no repo files.',
+    'property-based-testing': 'Add no dependencies.',
+    'interrogate': 'Report only findings reproduced by a failing command, with the command and its output in evidence.',
+  }[name]
   // After a fix, look only at what was raised and at the fix, not the whole change again.
   const scope = recheck
     ? `This is a re-check after a fix, not a new ${name} run. Do not repeat your full check.
 1. Confirm each finding below is resolved, rerunning its evidence where it has any.
 2. Check that the fix itself (\`git diff ${commit1}\`) broke nothing.
 Report only findings that are still open or that the fix introduced.
+${rules} The method is in ${skillFile(name)}.
 Findings to re-check: ${JSON.stringify(recheck)}`
     : task
   const writes = name === 'property-based-testing' || name === 'interrogate'
