@@ -341,3 +341,92 @@ def test_old_hook_name_still_works(repo):
         check=True,
     )
     assert is_denied(json.loads(result.stdout))
+
+
+@pytest.mark.parametrize(
+    "tool, command",
+    (
+        ("Bash", "# don't forget\ngh pr create --fill"),
+        ("Bash", "gh pr \\\ncreate --fill"),
+        ("Bash", "echo it\\'s && gh pr create"),
+        ("Bash", "url=$(gh pr create --fill)"),
+        ("Bash", 'echo "url: $(gh pr create --fill)"'),
+        ("Bash", "url=`gh pr create --fill`"),
+        ("Bash", "(gh pr create --fill)"),
+        ("Bash", "if true; then gh pr create; fi"),
+        ("Bash", "{ gh pr create; }"),
+        ("Bash", "! gh pr create"),
+        ("Bash", "sleep 1 & gh pr create"),
+        ("Bash", 'GH_TOKEN="a b" gh pr create'),
+        ("PowerShell", "$url = gh pr create --fill"),
+        ("PowerShell", "if ($true) {gh pr create}"),
+        ("PowerShell", "<# don't #>\ngh pr create"),
+        ("PowerShell", "gh pr `\ncreate"),
+        ("Bash", "# don't\ngit commit -n -m x"),
+        ("Bash", "git commit -m x \\\n --no-verify"),
+        ("PowerShell", "git commit -m x `\n --no-verify"),
+        ("Bash", "git commit -m x `\n --no-verify"),
+        ("PowerShell", 'cd "C:\\repo\\"; git commit -n -m x'),
+        ("Bash", 'cd "C:\\repo\\"; git commit -n -m x'),
+        ("Bash", "git commit -m x 2>&1 --no-verify"),
+        ("Bash", "if true; then git commit -n -m x; fi"),
+    ),
+)
+def test_shell_syntax_does_not_hide_a_gated_command(tool, command, repo):
+    payload = build_claude_payload(tool, {"command": command})
+    assert is_denied(run_hook(payload, repo))
+
+
+@pytest.mark.parametrize(
+    "tool, command",
+    (
+        ("Bash", "git status # then: gh pr create"),
+        ("Bash", "echo '$(gh pr create)'"),
+        ("Bash", 'git commit -m "say \\"a; gh pr create\\""'),
+        ("Bash", "git commit -m x # -n"),
+        ("PowerShell", 'git commit -m "use `"; gh pr create`" later"'),
+    ),
+)
+def test_shell_text_that_does_not_run_passes(tool, command, repo):
+    payload = build_claude_payload(tool, {"command": command})
+    assert run_hook(payload, repo) == {}
+
+
+def spell_for_git_bash(path):
+    """Return path the way Git Bash writes it, /c/... on Windows."""
+    posix = path.as_posix()
+    if path.drive:
+        return f"/{path.drive[0].lower()}{posix[2:]}"
+    return posix
+
+
+@pytest.mark.parametrize("spell", (spell_for_git_bash, lambda _: '"$TARGET"'))
+def test_cd_spellings_pick_the_repo_that_is_checked(
+    spell, repo, tmp_path, monkeypatch
+):
+    monkeypatch.setenv("TARGET", str(repo))
+    write_receipt(repo)
+    command = f"cd {spell(repo)} && gh pr create"
+    payload = build_claude_payload("Bash", {"command": command})
+    assert run_hook(payload, tmp_path) == {}
+
+
+def test_cd_that_cannot_be_followed_is_denied(repo):
+    write_receipt(repo)
+    command = 'cd "$NOT_SET_ANYWHERE" && gh pr create'
+    payload = build_claude_payload("Bash", {"command": command})
+    reason = run_hook(payload, repo)["hookSpecificOutput"]
+    assert "$NOT_SET_ANYWHERE" in reason["permissionDecisionReason"]
+
+
+def test_cd_in_a_subshell_does_not_move_the_check(repo, tmp_path):
+    write_receipt(repo)
+    command = f"(cd '{tmp_path.as_posix()}') && gh pr create"
+    payload = build_claude_payload("Bash", {"command": command})
+    assert run_hook(payload, repo) == {}
+
+
+def test_denial_names_the_checked_folder(repo):
+    payload = build_claude_payload("Bash", {"command": "gh pr create"})
+    reason = run_hook(payload, repo)["hookSpecificOutput"]
+    assert str(repo) in reason["permissionDecisionReason"]

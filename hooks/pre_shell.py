@@ -15,6 +15,7 @@ Codex is registered with ``--agent codex``.
 from __future__ import annotations
 
 import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -32,17 +33,24 @@ NO_VERIFY_REASON = (
     "and fix what the hooks report."
 )
 
-# Matches a command segment whose executable is `gh pr create` (with optional
-# leading env assignments or PowerShell call operator `&`).
+# What may come before a command's executable: shell keywords, a PowerShell
+# assignment and env assignments.
+PREFIX = (
+    r"^\s*(?:(?:if|then|elif|else|do|while|until|time|exec|command|nohup|env|!)"
+    r"\s+|\$[\w:]+\s*=\s*"
+    r"""|[A-Za-z_]\w*=(?:"(?:\\.|[^"\\])*"|'[^']*'|[^\s"'])*\s+)*"""
+)
+PREFIX_RE = re.compile(PREFIX)
+
+# Matches a command segment whose executable is `gh pr create`.
 SEGMENT_PR_RE = re.compile(
-    r"^\s*(?:&\s+)?(?:[A-Za-z_][A-Za-z0-9_]*=\S+\s+)*(?:gh(?:\.exe)?)\s+pr\s+create(?:\s|$)",
+    PREFIX + r"(?:gh(?:\.exe)?)\s+pr\s+create(?:\s|$)",
     re.IGNORECASE,
 )
 
 # Matches Python running the gh-pr skill's `gh_pr.py create`.
 SEGMENT_SCRIPT_RE = re.compile(
-    r"^\s*(?:&\s+)?(?:[A-Za-z_][A-Za-z0-9_]*=\S+\s+)*"
-    r"(?:uv\s+run\s+(?:--\S+\s+)*)?"
+    PREFIX + r"(?:uv\s+run\s+(?:--\S+\s+)*)?"
     r"(?:(?:\"[^\"]*|'[^']*|\S*)(?:python[\d.]*|py)(?:\.exe)?[\"']?\s+"
     r"(?:-\S+\s+)*)?"
     r"(?:\"[^\"]*gh_pr\.py\"|'[^']*gh_pr\.py'|\S*gh_pr\.py)\s+"
@@ -60,6 +68,7 @@ HEREDOC_RE = re.compile(
 HERE_STRING_RE = re.compile(r"@(['\"])[ \t]*\r?\n.*?\r?\n\1@", re.DOTALL)
 WORD_RE = re.compile(r"""(?:"(?:\\.|[^"\\])*"|'[^']*'|[^\s"'])+""")
 CD_COMMANDS = ("cd", "set-location", "pushd")
+DIALECTS = ("posix", "powershell")
 GIT_VALUE_OPTIONS = ("-C", "-c", "--git-dir", "--work-tree", "--namespace")
 COMMIT_VALUE_OPTIONS = (
     "--message",
@@ -80,53 +89,128 @@ def strip_data_blocks(cmd: str) -> str:
     return HERE_STRING_RE.sub("''", HEREDOC_RE.sub(r"\1", cmd))
 
 
-def split_unquoted_segments(cmd: str) -> list[str]:
-    """Split a shell command on ;, &&, ||, |, and newlines outside quotes."""
+def split_shell(cmd: str, dialect: str) -> tuple[list[str], bool]:
+    """Split a shell line into the commands it runs.
+
+    Comments and line continuations are dropped. A command substitution or
+    subshell becomes its own commands, between a "(" and a ")" entry.
+
+    Args:
+        cmd: The shell line, without heredoc bodies.
+        dialect: "posix" or "powershell".
+
+    Returns:
+        The commands, and False if a quote or backtick was left open, which
+        means the line is not valid in this dialect.
+    """
+    powershell = dialect == "powershell"
+    escape = "`" if powershell else "\\"
     segments: list[str] = []
     buf: list[str] = []
-    quote: str | None = None
+    outer: list[tuple[list[str], str, str]] = []  # Around a nested command.
+    quote = ""
+    closer = ""
     i = 0
-    n = len(cmd)
-    while i < n:
+
+    def end_segment() -> None:
+        segments.append("".join(buf))
+        buf.clear()
+
+    while i < len(cmd):
         ch = cmd[i]
-        if quote is not None:
+        pair = cmd[i : i + 2]
+        if quote == "'":
             buf.append(ch)
-            if ch == "\\" and quote == '"' and i + 1 < n:
-                buf.append(cmd[i + 1])
-                i += 2
+            if ch == "'":
+                quote = ""
+        elif ch == escape and i + 1 < len(cmd):
+            if cmd[i + 1] in "\r\n":  # Line continuation.
+                i += 3 if cmd[i + 1 : i + 3] == "\r\n" else 2
+                if powershell:
+                    buf.append(" ")
                 continue
-            if ch == quote:
-                quote = None
-            i += 1
-            continue
-        if ch in ("'", '"'):
-            quote = ch
-            buf.append(ch)
-            i += 1
-            continue
-        if ch in (";", "\n", "|"):
-            segments.append("".join(buf))
-            buf = []
-            if ch == "|" and i + 1 < n and cmd[i + 1] == "|":
-                i += 2
-            else:
-                i += 1
-            continue
-        if ch == "&" and i + 1 < n and cmd[i + 1] == "&":
-            segments.append("".join(buf))
-            buf = []
+            buf.append(pair)
             i += 2
             continue
-        buf.append(ch)
+        elif not quote and ch == closer:
+            end_segment()
+            segments.append(")")
+            buf, quote, closer = outer.pop()
+            buf.append(ch)
+        elif pair == "$(" or (ch == "(" and not quote):
+            opened = "$(" if pair == "$(" else "("
+            buf.append(opened)
+            outer.append((buf, quote, closer))
+            segments.append("(")
+            buf, quote, closer = [], "", ")"
+            i += len(opened)
+            continue
+        elif ch == "`" and not powershell:
+            buf.append(ch)
+            outer.append((buf, quote, closer))
+            segments.append("(")
+            buf, quote, closer = [], "", "`"
+        elif quote:
+            buf.append(ch)
+            if ch == quote:
+                quote = ""
+        elif ch in "'\"":
+            quote = ch
+            buf.append(ch)
+        elif pair == "${":
+            end = cmd.find("}", i)
+            end = len(cmd) - 1 if end < 0 else end
+            buf.append(cmd[i : end + 1])
+            i = end + 1
+            continue
+        elif powershell and pair == "<#":
+            end = cmd.find("#>", i + 2)
+            i = len(cmd) if end < 0 else end + 2
+            continue
+        elif ch == "#" and (not buf or buf[-1][-1] in " \t"):
+            end = cmd.find("\n", i)
+            i = len(cmd) if end < 0 else end
+            continue
+        elif ch in ";\n|)":
+            end_segment()
+        elif ch == "&":
+            # Not the & of a redirection such as 2>&1.
+            if cmd[i - 1 : i] in ("<", ">") or pair == "&>":
+                buf.append(ch)
+            else:
+                end_segment()
+        elif ch in "{}" and (
+            powershell
+            or (
+                (not buf or buf[-1][-1] in " \t")
+                and cmd[i + 1 : i + 2] in ("", " ", "\t", "\r", "\n", ";")
+            )
+        ):
+            end_segment()
+        else:
+            buf.append(ch)
         i += 1
-    if buf:
-        segments.append("".join(buf))
-    return segments
+
+    closed = not quote and closer != "`"
+    end_segment()
+    while outer:
+        buf, _, _ = outer.pop()
+        end_segment()
+    return segments, closed
 
 
-def split_commands(cmd: str) -> list[str]:
-    """Return the separate commands in a shell line, without its data."""
-    return split_unquoted_segments(strip_data_blocks(cmd))
+def parse_commands(cmd: str, dialect: str | None = None) -> list[list[str]]:
+    """Return the readings of a shell line, each a list of its commands.
+
+    A known dialect gives one reading. An unknown one, or a line that is not
+    valid in the known one, is read both ways so a gated command is not missed.
+    """
+    text = strip_data_blocks(cmd)
+    if dialect:
+        segments, closed = split_shell(text, dialect)
+        if closed:
+            return [segments]
+    return [split_shell(text, each)[0] for each in DIALECTS]
 
 
 def is_pr_create_segment(segment: str) -> bool:
@@ -135,15 +219,18 @@ def is_pr_create_segment(segment: str) -> bool:
     )
 
 
-def is_pr_create_command(cmd: str) -> bool:
-    return any(is_pr_create_segment(seg) for seg in split_commands(cmd))
+def is_pr_create_command(cmd: str, dialect: str | None = None) -> bool:
+    return any(
+        is_pr_create_segment(segment)
+        for segments in parse_commands(cmd, dialect)
+        for segment in segments
+    )
 
 
 def skips_commit_hooks(segment: str) -> bool:
     """Return True if a command is ``git commit --no-verify`` (or -n)."""
-    words = [w.strip("\"'") for w in WORD_RE.findall(segment)]
-    while words and (words[0] == "&" or re.match(r"[A-Za-z_]\w*=", words[0])):
-        words = words[1:]
+    command = PREFIX_RE.sub("", segment, count=1)
+    words = [w.strip("\"'") for w in WORD_RE.findall(command)]
     if not words or Path(words[0]).name.lower() not in ("git", "git.exe"):
         return False
     rest = iter(words[1:])
@@ -186,17 +273,62 @@ def is_pr_create_tool(tool: str, args: dict) -> bool:
     )
 
 
-def find_command_dir(cmd: str, cwd: Path) -> Path:
-    """Return the folder the PR command runs in, following any ``cd``."""
-    for segment in split_commands(cmd):
-        if is_pr_create_segment(segment):
-            break
-        words = [w.strip("\"'") for w in WORD_RE.findall(segment)]
-        if len(words) > 1 and words[0].lower() in CD_COMMANDS:
-            target = cwd / Path(words[-1]).expanduser()
-            if target.is_dir():
-                cwd = target
-    return cwd
+def resolve_cd_target(target: str, cwd: Path) -> Path | None:
+    """Return the folder that ``cd target`` enters, or None if unknown."""
+    if target == "-":
+        return None
+    known = {"HOME": str(Path.home()), **os.environ, "PWD": str(cwd)}
+    expanded = re.sub(
+        r"\$(?:env:)?(?:\{(\w+)\}|(\w+))",
+        lambda match: known.get(match[1] or match[2], match[0]),
+        target,
+    )
+    if os.name == "nt":  # Git Bash writes C:/x as /c/x.
+        expanded = re.sub(r"^/([A-Za-z])(?=/|$)", r"\1:/", expanded)
+    path = cwd / Path(expanded).expanduser()
+    return path if path.is_dir() else None
+
+
+def find_command_dir(
+    cmd: str, cwd: Path, dialect: str | None = None
+) -> tuple[Path, str | None]:
+    """Find the folder the PR command runs in, following any ``cd``.
+
+    Args:
+        cmd: The shell line that holds the PR command.
+        cwd: The folder the line starts in.
+        dialect: "posix", "powershell" or None if unknown.
+
+    Returns:
+        The folder, and the first ``cd`` target that could not be followed,
+        or None if all were.
+    """
+    for segments in parse_commands(cmd, dialect):
+        current, unknown = cwd, None
+        outer: list[tuple[Path, str | None]] = []
+        for segment in segments:
+            if is_pr_create_segment(segment):
+                return current, unknown
+            if segment == "(":
+                outer.append((current, unknown))
+            elif segment == ")":
+                current, unknown = outer.pop()
+            command = PREFIX_RE.sub("", segment, count=1)
+            words = [w.strip("\"'") for w in WORD_RE.findall(command)]
+            if not words or words[0].lower() not in CD_COMMANDS:
+                continue
+            targets = [
+                word
+                for word in words[1:]
+                if word == "-" or not (word.startswith("-") or word == "/d")
+            ]
+            target = targets[0] if targets else "~"
+            entered = resolve_cd_target(target, current)
+            if entered is None:
+                unknown = unknown or target
+            else:
+                current = entered
+    return cwd, None
 
 
 def read_entries(path: Path):
@@ -292,7 +424,7 @@ def find_deslop_problem(
     if root is None:
         missing = f"{repo_dir} is not in a git repository"
     elif not deslop_receipt.has_receipt(root):
-        missing = "no deslop receipt matches the current code"
+        missing = f"no deslop receipt matches the current code in {repo_dir}"
     elif agent != "codex" and not transcript_shows_deslop(agent, transcript):
         missing = "this session does not show the deslop skill running"
     else:
@@ -348,13 +480,30 @@ def main(argv: list[str]) -> int:
         command = str(args.get("command", ""))
         transcript = str(payload.get("transcript_path") or "")
 
+    # Claude names its shell tool. The other agents can run either shell.
+    dialect = None
+    if agent == "claude":
+        dialect = "powershell" if tool == "PowerShell" else "posix"
+
     reason = None
-    if any(skips_commit_hooks(seg) for seg in split_commands(command)):
+    if any(
+        skips_commit_hooks(segment)
+        for segments in parse_commands(command, dialect)
+        for segment in segments
+    ):
         reason = NO_VERIFY_REASON
-    elif is_pr_create_tool(tool, args) or is_pr_create_command(command):
-        reason = find_deslop_problem(
-            agent, find_command_dir(command, cwd), transcript
-        )
+    elif is_pr_create_tool(tool, args) or is_pr_create_command(
+        command, dialect
+    ):
+        repo_dir, unknown = find_command_dir(command, cwd, dialect)
+        if unknown:
+            reason = (
+                f"Pre-PR deslop gate: cannot follow `cd {unknown}` from "
+                f"{cwd}, so the repository to check is unknown. Use a literal "
+                "path and retry."
+            )
+        else:
+            reason = find_deslop_problem(agent, repo_dir, transcript)
     # Other calls get no output. Antigravity documents "allow" as
     # auto-approving, while empty output keeps its own permission check.
     if reason:
