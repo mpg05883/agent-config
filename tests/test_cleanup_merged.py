@@ -1,0 +1,224 @@
+"""Tests for cleanup_merged.py on real temporary repos, with a fake gh."""
+
+import importlib.util
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+HOOK = ROOT / "hooks" / "cleanup_merged.py"
+
+spec = importlib.util.spec_from_file_location("cleanup_merged", HOOK)
+cleanup = importlib.util.module_from_spec(spec)
+sys.modules[spec.name] = cleanup
+spec.loader.exec_module(cleanup)
+
+
+def git(repo, *args):
+    return subprocess.run(
+        ["git", "-C", str(repo), *args],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+
+
+def commit(repo, name):
+    (repo / name).write_text("1\n", encoding="utf-8")
+    git(repo, "add", name)
+    git(repo, "commit", "-qm", name)
+
+
+def make_repo(path):
+    path.mkdir()
+    git(path, "init", "-q", "-b", "main")
+    git(path, "config", "user.name", "Test")
+    git(path, "config", "user.email", "test@example.com")
+    (path / ".gitignore").write_text(
+        "data/\nresults/\n.venv/\n", encoding="utf-8"
+    )
+    git(path, "add", ".gitignore")
+    git(path, "commit", "-qm", "first")
+    return path
+
+
+def make_branch(repo, name):
+    """Make a branch with one commit, and return to main."""
+    git(repo, "switch", "-qc", name)
+    commit(repo, name.replace("/", "-"))
+    git(repo, "switch", "-q", "main")
+    return git(repo, "rev-parse", name)
+
+
+def merged_pull(branch, tip, base="main"):
+    return {
+        "headRefName": branch,
+        "headRefOid": tip,
+        "baseRefName": base,
+        "state": "MERGED",
+    }
+
+
+def list_branches(repo):
+    return set(git(repo, "branch", "--format=%(refname:short)").split())
+
+
+@pytest.fixture
+def repo(tmp_path):
+    return make_repo(tmp_path / "project")
+
+
+@pytest.fixture(autouse=True)
+def pulls(monkeypatch, tmp_path):
+    """The repo's pull requests, as the fake gh reports them."""
+    found = []
+    monkeypatch.setenv("AGENTS_CLEANUP_CONFIG", str(tmp_path / "config.json"))
+    monkeypatch.setattr(cleanup, "read_pull_requests", lambda root: found)
+    monkeypatch.setattr(cleanup, "is_in_use", lambda folder: None)
+    return found
+
+
+def test_merged_pr_branch_is_deleted(repo, pulls):
+    pulls.append(merged_pull("fix/a", make_branch(repo, "fix/a")))
+    report = cleanup.clean_repo(repo, preview=False)
+    assert list_branches(repo) == {"main"}
+    assert report == ["deleted       fix/a   PR merged"]
+
+
+def test_preview_deletes_nothing(repo, pulls):
+    pulls.append(merged_pull("fix/a", make_branch(repo, "fix/a")))
+    report = cleanup.clean_repo(repo, preview=True)
+    assert "would delete  fix/a   PR merged" in report
+    assert "fix/a" in list_branches(repo)
+
+
+def test_new_commit_after_the_merge_keeps_the_branch(repo, pulls):
+    pulls.append(merged_pull("fix/a", make_branch(repo, "fix/a")))
+    git(repo, "switch", "-q", "fix/a")
+    commit(repo, "later")
+    git(repo, "switch", "-q", "main")
+    cleanup.clean_repo(repo, preview=False)
+    assert "fix/a" in list_branches(repo)
+
+
+def test_new_empty_branch_is_kept(repo):
+    git(repo, "branch", "feat/new")
+    cleanup.clean_repo(repo, preview=False)
+    assert "feat/new" in list_branches(repo)
+
+
+def test_local_merge_commit_counts_but_fast_forward_does_not(repo):
+    make_branch(repo, "feat/merged")
+    git(repo, "merge", "-q", "--no-ff", "-m", "merge", "feat/merged")
+    make_branch(repo, "feat/ff")
+    git(repo, "merge", "-q", "--ff-only", "feat/ff")
+    report = cleanup.clean_repo(repo, preview=False)
+    assert list_branches(repo) == {"main", "feat/ff"}
+    assert any("feat/ff" in line and "no merge" in line for line in report)
+
+
+@pytest.mark.parametrize("field", ("headRefName", "baseRefName"))
+def test_branch_with_an_open_pr_is_kept(repo, pulls, field):
+    pulls.append(merged_pull("fix/a", make_branch(repo, "fix/a")))
+    pulls.append(
+        {"headRefName": "x", "baseRefName": "y", "state": "OPEN"}
+        | {field: "fix/a"}
+    )
+    cleanup.clean_repo(repo, preview=False)
+    assert "fix/a" in list_branches(repo)
+
+
+def test_pr_merged_into_another_base_counts(repo, pulls):
+    tip = make_branch(repo, "fix/a")
+    pulls.append(merged_pull("fix/a", tip, base="feat/stack"))
+    cleanup.clean_repo(repo, preview=False)
+    assert "fix/a" not in list_branches(repo)
+
+
+def add_worktree(repo, pulls, tmp_path):
+    """Make a merged branch that is checked out in its own worktree."""
+    pulls.append(merged_pull("exp/a", make_branch(repo, "exp/a")))
+    tree = tmp_path / "tree"
+    git(repo, "worktree", "add", "-q", str(tree), "exp/a")
+    return tree
+
+
+def test_clean_worktree_is_removed_and_linked_data_survives(
+    repo, pulls, tmp_path
+):
+    tree = add_worktree(repo, pulls, tmp_path)
+    (repo / "data").mkdir()
+    (repo / "data" / "x.csv").write_text("1\n", encoding="utf-8")
+    if sys.platform == "win32":
+        subprocess.run(
+            ["cmd", "/c", "mklink", "/J", str(tree / "data"),
+             str(repo / "data")],
+            check=True,
+            capture_output=True,
+        )  # fmt: skip
+    else:
+        (tree / "data").symlink_to(repo / "data", target_is_directory=True)
+    (tree / ".venv").mkdir()
+    (tree / ".venv" / "pyvenv.cfg").write_text("x", encoding="utf-8")
+
+    report = cleanup.clean_repo(repo, preview=False)
+
+    assert report == ["deleted       exp/a   PR merged and its worktree"]
+    assert not tree.exists()
+    assert (repo / "data" / "x.csv").is_file()
+
+
+@pytest.mark.parametrize("name", ("results/model.pt", "notes.txt", ".env"))
+def test_worktree_with_files_at_risk_is_kept(repo, pulls, tmp_path, name):
+    tree = add_worktree(repo, pulls, tmp_path)
+    (tree / name).parent.mkdir(exist_ok=True)
+    (tree / name).write_text("1\n", encoding="utf-8")
+    report = cleanup.clean_repo(repo, preview=False)
+    assert (tree / name).is_file()
+    assert "exp/a" in list_branches(repo)
+    assert any("but has an" in line for line in report)
+
+
+def test_current_worktree_is_kept(repo, pulls, tmp_path):
+    tree = add_worktree(repo, pulls, tmp_path)
+    cleanup.clean_repo(tree, preview=False)
+    assert tree.is_dir()
+
+
+def test_excluded_repo_is_left_alone(tmp_path, pulls):
+    repo = make_repo(tmp_path / "cpsc5800project")
+    pulls.append(merged_pull("fix/a", make_branch(repo, "fix/a")))
+    cleanup.clean_repo(repo, preview=False)
+    assert "fix/a" in list_branches(repo)
+
+
+def test_first_run_keeps_what_already_exists(tmp_path, pulls):
+    repo = make_repo(tmp_path / "MTBench")
+    pulls.append(merged_pull("fix/old", make_branch(repo, "fix/old")))
+    cleanup.clean_repo(repo, preview=True)
+    pulls.append(merged_pull("fix/new", make_branch(repo, "fix/new")))
+    cleanup.clean_repo(repo, preview=False)
+    assert list_branches(repo) == {"main", "fix/old"}
+
+
+def test_hook_does_nothing_until_enabled(repo, tmp_path):
+    make_branch(repo, "feat/merged")
+    git(repo, "merge", "-q", "--no-ff", "-m", "merge", "feat/merged")
+
+    def run_hook():
+        return subprocess.run(
+            [sys.executable, str(HOOK)],
+            input=json.dumps({"cwd": str(repo)}),
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout
+
+    assert run_hook() == ""
+    assert "feat/merged" in list_branches(repo)
+    cleanup.set_enabled(True)
+    assert "deleted       feat/merged" in run_hook()
+    assert "feat/merged" not in list_branches(repo)
