@@ -97,6 +97,17 @@ def is_pr_create_command(cmd: str) -> bool:
     )
 
 
+def decode_quoted(value: str) -> str:
+    """Return value without the JSON quoting Antigravity may wrap it in."""
+    if not value.startswith('"'):
+        return value
+    try:
+        decoded = json.loads(value)
+    except json.JSONDecodeError:
+        return value
+    return decoded if isinstance(decoded, str) else value
+
+
 def is_pr_create_call(tool: str, args: dict, command_key: str) -> bool:
     """Return True if a tool call would open a pull request."""
     if tool.endswith("create_pull_request"):
@@ -150,13 +161,14 @@ def main() -> int:
         args = tool_call.get("args") or {}
         session_key = str(payload.get("conversationId") or "agy-default")
         tool = str(tool_call.get("name", ""))
+        if "CommandLine" in args:
+            command = decode_quoted(str(args["CommandLine"]))
+            args = {**args, "CommandLine": command}
         if is_pr_create_call(tool, args, "CommandLine") and (
             check_and_mark_first_attempt(session_key, cwd)
         ):
             print(json.dumps({"decision": "deny", "reason": REASON}))
-        elif tool == "run_command":
-            print(json.dumps({"decision": "allow"}))
-        # MCP calls get no output: "allow" is documented as auto-approving,
+        # Other calls get no output: "allow" is documented as auto-approving,
         # while empty output keeps Antigravity's own permission check.
         return 0
 

@@ -122,9 +122,16 @@ def test_agy_mcp_call_gets_no_permission_decision(name, args, tmp_path):
     assert run_hook(payload, tmp_path) == {}
 
 
-def test_agy_shell_command_is_still_allowed(tmp_path):
+def test_agy_shell_command_gets_no_permission_decision(tmp_path):
     payload = build_agy_payload("run_command", {"CommandLine": "ls"})
-    assert run_hook(payload, tmp_path) == {"decision": "allow"}
+    assert run_hook(payload, tmp_path) == {}
+
+
+@pytest.mark.parametrize("command", PR_COMMANDS)
+def test_agy_quoted_pr_command_is_denied(command, tmp_path):
+    quoted = json.dumps(command)
+    payload = build_agy_payload("run_command", {"CommandLine": quoted})
+    assert is_denied(run_hook(payload, tmp_path))
 
 
 @pytest.mark.parametrize(
