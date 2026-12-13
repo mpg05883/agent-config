@@ -225,6 +225,10 @@ PAGE = """<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" \
 content="width=device-width,initial-scale=1">
 <title>Skill Cheat Sheet</title>
+<meta name="claude:search" content="A searchable \
+cheat sheet of agent skills, grouped by stage of work. Shows when to use each \
+slash command, what it does, and whether only the user can invoke it. Each \
+skill expands to show its Markdown file.">
 <style>
 :root{--bg:#f7f9fb;--fg:#17212b;--muted:#586776;--line:#d5dde5;--band:#e8eef4;--accent:#0b6e8a;--on:#fff}
 @media \

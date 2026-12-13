@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Your hooks</title>
+<meta name="claude:search" content="An overview of coding agent hooks: when each one fires, which agents run it and whether it can block. A table followed by the details of each hook.">
+<style>
+:root{--bg:#f7f9fb;--fg:#17212b;--muted:#586776;--line:#d5dde5;--band:#e8eef4}
+@media (prefers-color-scheme:dark){:root{--bg:#10161c;--fg:#e4ebf2;--muted:#98a8b8;--line:#2a3743;--band:#1a242e;color-scheme:dark}}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.45 system-ui,sans-serif}
+main{max-width:1000px;margin:auto;padding:24px 16px}
+h1{margin:0 0 4px;font-size:24px}h2{margin:28px 0 8px;font-size:17px}
+p{margin:0 0 16px;color:var(--muted)}
+.wrap{overflow-x:auto}table{border-collapse:collapse;width:100%;min-width:620px}
+th,td{text-align:left;vertical-align:top;padding:7px 10px;border-bottom:1px solid var(--line)}
+th{background:var(--band)}code,pre{font:13px/1.5 ui-monospace,Consolas,monospace}
+pre{margin:0;padding:10px;background:var(--band);border-radius:6px;white-space:pre-wrap;overflow-wrap:anywhere}
+</style></head><body><main>
+<h1>Your hooks</h1>
+<p>A hook is a command that runs by itself at a fixed moment.</p>
+<div class="wrap"><table><thead><tr><th>Hook</th><th>Fires</th><th>Agents</th><th>Can block</th><th>What it does</th></tr></thead><tbody>
+<tr><td><code>link_skills.py</code></td><td>Session starts</td><td>Claude Code</td><td>No</td><td>Links shared skills into Claude Code</td></tr>
+<tr><td><code>build_cheatsheet.py</code></td><td>Session starts</td><td>Claude Code</td><td>No</td><td>Rebuilds the skill cheat sheet</td></tr>
+<tr><td><code>build_hooks_page.py</code></td><td>Session starts</td><td>Claude Code</td><td>No</td><td>Rebuilds this page</td></tr>
+<tr><td><code>pre_shell.py</code></td><td>Before a tool call</td><td>Claude Code, Antigravity, Codex</td><td>Yes</td><td>Denies commit --no-verify. Holds a PR until deslop has run</td></tr>
+<tr><td><code>post_edit.py</code></td><td>After a tool call</td><td>Claude Code, Antigravity, Codex</td><td>Sends errors back</td><td>Formats Python, wraps comments, checks line length</td></tr>
+<tr><td><code>done_check.py</code></td><td>Agent stops</td><td>Claude Code, Antigravity, Codex</td><td>Yes, 3 tries</td><td>Runs ruff and the repo&#x27;s tests on changed code</td></tr>
+<tr><td><code>publish_check.py</code></td><td>Agent stops</td><td>Claude Code</td><td>Once per change</td><td>Asks Claude to republish a changed page</td></tr>
+</tbody></table></div>
+<h2>link_skills.py</h2>
+<pre>Link every skill in ~/.agents/skills into ~/.claude/skills.
+
+Run by a Claude Code SessionStart hook, and by setup.sh with explicit
+`SOURCE DEST` arguments. Adds missing links, replaces dangling ones, and
+upgrades a Windows junction that points at the same skill to a symbolic
+link. Anything else already at the destination is left alone.
+
+Links are symbolic links everywhere. Windows allows them without admin
+rights only in Developer Mode, so there the script falls back to a
+junction when the symlink is refused. Prints nothing and never raises,
+because SessionStart output enters the context: a skill that fails to
+link is skipped and retried on the next run.</pre>
+<h2>build_cheatsheet.py</h2>
+<pre>Build docs/skill-cheat-sheet.html from the skills in ~/.agents/skills.
+
+Run by a Claude Code SessionStart hook that setup.sh registers. Takes optional
+`SKILLS_DIR OUTPUT` arguments. Prints nothing, because SessionStart output
+enters the context. A skill missing from SUMMARIES is listed under the
+heading named by its `category:` front matter field, or under &quot;Uncategorized&quot;
+if it has none, with its own description. A SUMMARIES entry wins over
+`category:`.</pre>
+<h2>build_hooks_page.py</h2>
+<pre>Build docs/hooks.html from the hooks that cli/register_hooks.py installs.
+
+Run by a Claude Code SessionStart hook. Takes an optional `OUTPUT`
+argument. Prints nothing, because SessionStart output enters the context.
+Events and agents come from register_hooks.py, and each hook&#x27;s details come
+from its module docstring. The page holds no date, so it changes only when
+a hook does.</pre>
+<h2>pre_shell.py</h2>
+<pre>PreToolUse hook for Claude Code, Antigravity and Codex.
+
+Denies two kinds of call:
+
+- ``git commit --no-verify``, which would skip the repo&#x27;s git hooks.
+- A call that opens a pull request (``gh pr create``, ``gh_pr.py create``
+  or a ``create_pull_request`` MCP tool), until the deslop skill has run.
+  It has run when a receipt matches the current code and the transcript
+  shows the skill. Codex needs only the receipt.
+
+Codex is registered with ``--agent codex``.</pre>
+<h2>post_edit.py</h2>
+<pre>PostToolUse hook for Claude Code, Antigravity and Codex.
+
+Chains Python edit hygiene in order (no race conditions):
+  1. ruff format &lt;file&gt;
+  2. wrap_comments.wrap_file(&lt;file&gt;)  (79-char docstring/comment wrap)
+  3. ruff check --select E501,W505 &lt;file&gt;
+
+Skips non-.py files and anything under the top-level data/ folder. Passes
+if ruff is unavailable.</pre>
+<h2>done_check.py</h2>
+<pre>Stop hook for Claude Code, Antigravity and Codex.
+
+Runs ruff on the .py files changed since its last pass, and the repo&#x27;s test
+command if ``pyproject.toml`` sets one::
+
+    [tool.agent-hooks]
+    done_test_command = &quot;uv run pytest -q&quot;
+
+A failure goes back to the agent up to 3 times. After that the user is told
+what still fails. Files stay in the set until a run passes. The first run
+compares with ``origin/main``.</pre>
+<h2>publish_check.py</h2>
+<pre>Stop hook for Claude Code that keeps two claude.ai artifacts current.
+
+A hook cannot publish an artifact itself. When a generated page differs
+from the copy last published, this asks Claude to republish it, once per
+session for each new version. After publishing, Claude records it with::
+
+    python publish_check.py --mark NAME HASH
+
+The record lives in this repo&#x27;s git dir. Headless ``claude -p`` runs are
+skipped, because they have no publishing tool.</pre>
+<h2>Git pre-commit hook (~/.agents)</h2>
+<pre>uv run ruff check
+uv run ruff format --check
+uv run pytest -q</pre>
+</main></body></html>
