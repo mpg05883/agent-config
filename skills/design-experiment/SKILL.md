@@ -9,7 +9,7 @@ Two-phase workflow for planning and scaffolding experiments (or EDA). Never scaf
 
 ## Phase 1: Design Doc (Read → Ask → Draft → Approve)
 
-1. **Read existing repo context first.** Inspect `AGENTS.md`, `docs/datasets.md`, `docs/models.md`, and recent folders in `experiments/` before asking anything. Take splits, preprocessing, and baselines from existing docs and code — never re-derive splits or invent metrics. Ask only what is missing.
+1. **Read existing repo context first.** Inspect `AGENTS.md`, `docs/data/` (or dataset docs per `AGENTS.md`), `docs/models.md`, and recent folders in `experiments/` before asking anything. Take splits, preprocessing, and baselines from existing docs and code — never re-derive splits or invent metrics. Ask only what is missing.
 2. **Choose the branch:**
    - **EDA branch:** If the task is exploratory data analysis, skip Baselines, Treatments, and Metrics. Clarify only what is missing for: **Question/purpose**, **Dataset & slice**, **Planned plots**, and **Expected insight**.
    - **Experiment / ablation / sweep / baseline branch:** Ask only what is missing across these 7 items (in one concise batch):
@@ -37,5 +37,5 @@ Once the writeup is approved:
    - `run.sh` (supports `--real` to enable W&B)
    - `download_wandb.sh`
 3. **Register the experiment:** Add a 1-line entry to `experiments/README.md`.
-4. **Follow repo W&B conventions:** Off by default, `.env` identity, `group = <experiment>`, top-level `config.experiment`, `key:value` tags, `job_type`, no `:` in run/artifact names, and error fallback to `disabled`.
+4. **Follow repo W&B and status conventions in `AGENTS.md`** (and track experiment status only in `experiments/README.md`).
 5. **Offer a dev or timing run:** Before submitting real jobs (`--real`, which requires user confirmation), offer a quick local dev run or 1-epoch timing run to verify end-to-end execution and estimate walltime.
