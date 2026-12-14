@@ -15,7 +15,7 @@ from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "hooks"))
-sys.path.insert(0, str(ROOT / "cli"))
+sys.path.insert(0, str(ROOT / "scripts"))
 import publish_check  # noqa: E402
 import register_hooks  # noqa: E402
 
