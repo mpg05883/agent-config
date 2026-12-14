@@ -7,8 +7,10 @@ session for each new version. After publishing, Claude records it with::
 
     python publish_check.py --mark NAME HASH
 
-The record lives in this repo's git dir. Headless ``claude -p`` runs are
-skipped, because they have no publishing tool.
+The record lives in this repo's git dir. A clone with no record has never
+published, so it is never asked: it could overwrite the artifacts with
+older pages. Run ``--mark`` there once to turn it on. Headless
+``claude -p`` runs are skipped, because they have no publishing tool.
 """
 
 from __future__ import annotations
@@ -145,6 +147,8 @@ def main(argv: list[str]) -> int:
         return 0
     session = str(payload.get("session_id", ""))
     state = load_state(state_path)
+    if not state["published"]:
+        return 0
     stale = find_stale(args.agents_dir, state, session)
     if not stale:
         return 0

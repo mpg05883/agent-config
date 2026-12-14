@@ -18,6 +18,13 @@ class PublishCheckTest(unittest.TestCase):
         (self.root / "docs").mkdir()
         self.sheet = self.root / "docs" / "skill-cheat-sheet.html"
         self.sheet.write_text("one", encoding="utf-8")
+        # Only a clone that has published before is asked.
+        self.state = self.root / ".git" / "agent-publish.json"
+        self.run_hook("--mark", "skills", "older")
+
+    def test_clone_that_never_published_is_not_asked(self):
+        self.state.unlink()
+        self.assertIsNone(self.run_hook())
 
     def run_hook(self, *args, entrypoint="cli", attended="1", **payload):
         result = subprocess.run(

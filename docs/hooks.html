@@ -132,8 +132,10 @@ session for each new version. After publishing, Claude records it with::
 
     python publish_check.py --mark NAME HASH
 
-The record lives in this repo&#x27;s git dir. Headless ``claude -p`` runs are
-skipped, because they have no publishing tool.</pre>
+The record lives in this repo&#x27;s git dir. A clone with no record has never
+published, so it is never asked: it could overwrite the artifacts with
+older pages. Run ``--mark`` there once to turn it on. Headless
+``claude -p`` runs are skipped, because they have no publishing tool.</pre>
 <h2>approve_prompt.py</h2>
 <pre>UserPromptSubmit hook for Codex: record that the user replied approve.
 

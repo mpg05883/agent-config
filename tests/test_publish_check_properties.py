@@ -86,7 +86,10 @@ class PublishCheckPropertiesTest(unittest.TestCase):
                     due = {
                         (n, d)
                         for n, d in current.items()
-                        if marked.get(n) != d and (session, n, d) not in asked
+                        # A clone that never published is never asked.
+                        if marked
+                        and marked.get(n) != d
+                        and (session, n, d) not in asked
                     }
                     reason = json.loads(out)["reason"] if out else ""
                     got = {

@@ -34,7 +34,7 @@ Shared `AGENTS.md`, skills, and Linux setup script for Antigravity, Claude Code,
 | `protect_runs.py` | before a shell command | Asks before a `--real` run or a job array of more than 10 tasks. |
 | `cleanup_merged.py` | at session start | Deletes merged branches and worktrees when nothing would be lost. |
 | `build_hooks_page.py` | at session start | Claude Code only. Rebuilds `docs/hooks.html`. Lives in `scripts/`. |
-| `publish_check.py` | when the agent stops | Claude Code only. Asks Claude to republish the cheat sheet or hooks page when it has changed. |
+| `publish_check.py` | when the agent stops | Claude Code only. Asks Claude to republish the cheat sheet or hooks page when it has changed. Only in a clone that has published before. |
 
 A repo opts its tests into the done check in `pyproject.toml`:
 
