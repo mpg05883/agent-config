@@ -182,6 +182,36 @@ def test_worktree_with_files_at_risk_is_kept(repo, pulls, tmp_path, name):
     assert any("but has an" in line for line in report)
 
 
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows only")
+def test_worktree_that_holds_a_process_is_kept(repo, pulls, tmp_path):
+    tree = add_worktree(repo, pulls, tmp_path)
+    job = subprocess.Popen(
+        [sys.executable, "-c", "print(1, flush=True); input()"],
+        cwd=tree,
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+    )
+    try:
+        job.stdout.readline()
+        report = cleanup.clean_repo(repo, preview=False)
+        assert (tree / "exp-a").is_file()
+        assert "exp/a" in list_branches(repo)
+        assert any("running inside it" in line for line in report)
+    finally:
+        job.kill()
+        job.wait()
+
+
+@pytest.mark.parametrize("flag", ("--skip-worktree", "--assume-unchanged"))
+def test_worktree_with_hidden_edits_is_kept(repo, pulls, tmp_path, flag):
+    tree = add_worktree(repo, pulls, tmp_path)
+    git(tree, "update-index", flag, "exp-a")
+    (tree / "exp-a").write_text("local\n", encoding="utf-8")
+    cleanup.clean_repo(repo, preview=False)
+    assert (tree / "exp-a").read_text(encoding="utf-8") == "local\n"
+    assert "exp/a" in list_branches(repo)
+
+
 def test_current_worktree_is_kept(repo, pulls, tmp_path):
     tree = add_worktree(repo, pulls, tmp_path)
     cleanup.clean_repo(tree, preview=False)

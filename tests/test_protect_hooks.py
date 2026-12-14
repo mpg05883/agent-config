@@ -200,6 +200,124 @@ def test_expensive_runs_need_approval(command, asks):
     assert bool(protect_runs.check_segment(command)) == asks
 
 
+@pytest.mark.parametrize(
+    "command",
+    (
+        "rm -rf {data,checkpoints}",
+        "rm -rf data/{raw,missing}",
+        "rm -rf checkpoints/{model.pt,a}",
+        "mv -t elsewhere data",
+        "ls -d data | xargs rm -rf",
+        "find data -exec rm {} \\;",
+        "git mv data olddata",
+        "sudo rm -rf data",
+        "bash -c 'rm -rf data'",
+        "rm -rf data 2>/dev/null",
+    ),
+)
+def test_other_forms_of_deleting_data_ask(repo, command):
+    assert judge(repo, command) == "ask"
+
+
+@pytest.mark.parametrize(
+    "command",
+    (
+        "Move-Item -Destination old -Path checkpoints",
+        "Remove-Item -Path:data -Recurse",
+        "Get-ChildItem data | Remove-Item -Recurse",
+    ),
+)
+def test_other_powershell_deletes_ask(repo, command):
+    assert judge(repo, command, "powershell") == "ask"
+
+
+@pytest.mark.parametrize("target", ("/scratch/p/data", "/srv/p/checkpoints"))
+def test_paths_that_start_like_a_switch_are_checked(repo, monkeypatch, target):
+    monkeypatch.setattr(
+        protect_paths, "is_protected", lambda path, cwd: "p" in path.parts
+    )
+    assert judge(repo, f"rm -rf {target}") == "ask"
+
+
+@pytest.mark.parametrize(
+    "command",
+    (
+        "cp src/x.csv data/raw/x.csv 2>&1",
+        "cp src/x.csv data/raw/x.csv 2>/dev/null",
+        "cp src/x.csv data/raw/",
+        "cp src/x.csv data/raw",
+        "mv src/x.csv data/raw/",
+        "cp -r src/. data/raw",
+        "cp -r raw data",
+        "cp src/*.csv data/raw/",
+        "cp -t data/raw src/x.csv",
+        'echo "it\'s" > data/raw/x.csv',
+        "echo 'a \"q' > data/raw/x.csv",
+        "sed -i s/1/2/ data/raw/x.csv",
+        "truncate -s 0 data/raw/x.csv",
+    ),
+)
+def test_other_ways_of_writing_over_data_are_denied(repo, command):
+    for name in ("src/x.csv", "raw/x.csv"):
+        (repo / name).parent.mkdir(exist_ok=True)
+        (repo / name).write_text("2\n", encoding="utf-8")
+    assert judge(repo, command) == "deny"
+
+
+@pytest.mark.parametrize(
+    "command",
+    (
+        "Set-Content -Value 1 -Path data/raw/x.csv",
+        "'1' | Out-File data/raw/x.csv",
+        "Add-Content data/raw/x.csv 2",
+        "Clear-Content data/raw/x.csv",
+        "Copy-Item -Destination data/raw/x.csv -Path experiments/one/run.py",
+        "Copy-Item data\\raw\\x.csv -Destination data\\raw",
+    ),
+)
+def test_powershell_writes_over_data_are_denied(repo, command):
+    assert judge(repo, command, "powershell") == "deny"
+
+
+@pytest.mark.parametrize(
+    "command",
+    (
+        "cp experiments/one/run.py data/raw/",
+        "cp data/raw/x.csv copy.csv 2>&1",
+        'echo "a > data/raw/x.csv"',
+        "sed s/1/2/ data/raw/x.csv",
+        "ls src | xargs rm",
+        "bash -c 'echo hi'",
+        "rm -rf build/{a,b}",
+    ),
+)
+def test_more_ordinary_commands_run(repo, command):
+    assert judge(repo, command) is None
+
+
+@pytest.mark.parametrize(
+    "command, verdict",
+    (
+        ("rm -rf data/hf", "ask"),
+        ("rm -rf checkpoints/llama", "ask"),
+        ("rm data/hf/t.csv", "ask"),
+        ("cd data/hf && rm t.csv", "ask"),
+        ("echo 2 > data/hf/t.csv", "deny"),
+    ),
+)
+def test_nested_repos_stay_protected(repo, command, verdict):
+    for name in ("data/hf", "checkpoints/llama"):
+        (repo / name).mkdir(parents=True)
+        (repo / name / "t.csv").write_text("1\n", encoding="utf-8")
+        git(repo / name, "init", "-q")
+    assert judge(repo, command) == verdict
+
+
+@pytest.mark.parametrize("name", ("tree", "tree/"))
+def test_removing_a_linked_worktree_by_name_is_denied(repo, linked, name):
+    assert judge(repo, f"git worktree remove {name}") == "deny"
+
+
 def run_hook(script, payload, *args):
     result = subprocess.run(
         [sys.executable, str(HOOKS / script), *args],

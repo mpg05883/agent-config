@@ -32,41 +32,91 @@ import worktree_links  # noqa: E402
 
 DELETE_COMMANDS = ("rm", "rmdir", "rd", "del", "erase", "remove-item", "ri")
 MOVE_COMMANDS = ("mv", "move", "move-item", "mi", "ren", "rename-item")
-COPY_COMMANDS = ("cp", "copy", "copy-item", "cpi", "tee", "set-content")
+COPY_COMMANDS = ("cp", "copy", "copy-item", "cpi")
+# Commands that change the files they name.
+WRITE_COMMANDS = (
+    "ac",
+    "add-content",
+    "clc",
+    "clear-content",
+    "out-file",
+    "sed",
+    "set-content",
+    "tee",
+    "tee-object",
+    "truncate",
+)
+# Commands whose arguments a later command in a pipe may act on.
+LIST_COMMANDS = (
+    "dir",
+    "echo",
+    "find",
+    "gci",
+    "get-childitem",
+    "get-item",
+    "gi",
+    "ls",
+    "printf",
+)
+SHELLS = ("bash", "sh", "zsh", "pwsh", "powershell")
+# Options of sudo and xargs that take the next word as their value.
+WRAPPERS = {"sudo": ("-u", "-g"), "xargs": ("-I", "-n", "-P", "-d", "-L")}
+# Parameters that take a value. PowerShell accepts a prefix of each.
+VALUE_PARAMS = (
+    "destination",
+    "encoding",
+    "erroraction",
+    "exclude",
+    "filepath",
+    "filter",
+    "include",
+    "literalpath",
+    "newname",
+    "path",
+    "target-directory",
+    "value",
+)
+PATH_PARAMS = ("path", "literalpath", "filepath")
 PROTECTED_TOPS = ("data", "checkpoints")
-REDIRECT_RE = re.compile(r"(?<![<>=-])(?:\d|&)?>{1,2}(?!&)\s*")
+REDIRECT_RE = re.compile(r"(<{1,3}|>{1,2})([&|]?)[ \t]*")
+BRACE_RE = re.compile(r"(?<!\$)\{([^{}]*,[^{}]*)\}")
 RECURSE_RE = re.compile(r"^(-[a-z]*r[a-z]*|--recursive|-recurse|/s)$", re.I)
 
 
-def find_root(path: Path) -> Path | None:
-    """Return the closest folder above path that holds ``.git``.
+def find_roots(path: Path) -> list[Path]:
+    """Return every folder at or above path that holds ``.git``.
 
     The walk is over the written path, so a linked folder inside a worktree
     still counts as part of that worktree.
     """
-    for folder in (path, *path.parents):
-        if (folder / ".git").exists():
-            return folder
-    return None
+    return [
+        folder
+        for folder in (path, *path.parents)
+        if (folder / ".git").exists()
+    ]
 
 
-def split_parts(path: Path, cwd: Path) -> tuple[Path, tuple[str, ...]]:
-    """Return path's repo root, or cwd, and path's parts below it."""
+def split_parts(path: Path, cwd: Path) -> list[tuple[Path, tuple[str, ...]]]:
+    """Return each repo root above path, or cwd, and path's parts below it.
+
+    A dataset or model may be a git repo of its own, so every root counts.
+    """
     path = Path(os.path.abspath(path))  # noqa: PTH100 (keep links unresolved)
-    root = find_root(path) or Path(os.path.abspath(cwd))  # noqa: PTH100
-    if not path.is_relative_to(root):
-        return root, ()
-    return root, path.relative_to(root).parts
+    roots = find_roots(path) or [Path(os.path.abspath(cwd))]  # noqa: PTH100
+    return [
+        (root, path.relative_to(root).parts)
+        for root in roots
+        if path.is_relative_to(root)
+    ]
 
 
 def is_existing_data(path: Path, cwd: Path) -> bool:
     """Return True if path is a file already in the repo's data folder."""
-    _, parts = split_parts(path, cwd)
-    return (
+    return path.is_file() and any(
         len(parts) > 1
         and parts[0].lower() == "data"
         and parts[-1] != ".gitkeep"
-        and path.is_file()
+        for _, parts in split_parts(path, cwd)
     )
 
 
@@ -74,10 +124,17 @@ def is_protected(path: Path, cwd: Path) -> bool:
     """Return True if deleting path would lose data or results."""
     if not path.exists() and not path.is_symlink():
         return False
-    root, parts = split_parts(path, cwd)
-    lowered = [part.lower() for part in parts]
     if path.name == ".gitkeep":
         return False
+    return any(
+        is_protected_below(path, root, parts)
+        for root, parts in split_parts(path, cwd)
+    )
+
+
+def is_protected_below(path: Path, root: Path, parts: tuple[str, ...]) -> bool:
+    """Judge an existing path by its parts below one repo root."""
+    lowered = [part.lower() for part in parts]
     if lowered and lowered[0] in PROTECTED_TOPS:
         return True
     if "checkpoints" in lowered:
@@ -98,28 +155,103 @@ def is_protected(path: Path, cwd: Path) -> bool:
     return False
 
 
+def expand_braces(word: str) -> list[str]:
+    """Return the words a shell makes from a ``{a,b}`` list."""
+    match = BRACE_RE.search(word)
+    if not match:
+        return [word]
+    head, tail = word[: match.start()], word[match.end() :]
+    return [
+        expanded
+        for option in match[1].split(",")
+        for expanded in expand_braces(head + option + tail)
+    ]
+
+
+def expand_word(word: str) -> list[str]:
+    """Return the path texts one command word stands for."""
+    items = []
+    for braced in expand_braces(word):
+        for item in braced.split(","):
+            item = item.strip("\"'")
+            if not item:
+                continue
+            item = re.sub(
+                r"\$(?:env:)?(?:\{(\w+)\}|(\w+))",
+                lambda match: os.environ.get(match[1] or match[2], match[0]),
+                item,
+            )
+            if os.name == "nt":  # Git Bash writes C:/x as /c/x.
+                item = re.sub(r"^/([A-Za-z])(?=/|$)", r"\1:/", item)
+            if item.startswith("~"):
+                item = str(Path(item).expanduser())
+            items.append(item)
+    return items
+
+
 def resolve_words(word: str, cwd: Path) -> list[Path]:
     """Return the paths one command word names, cut at any wildcard."""
     paths = []
-    for item in word.split(","):
-        item = item.strip("\"'")
-        if not item:
-            continue
-        item = re.sub(
-            r"\$(?:env:)?(?:\{(\w+)\}|(\w+))",
-            lambda match: os.environ.get(match[1] or match[2], match[0]),
-            item,
-        )
-        if os.name == "nt":  # Git Bash writes C:/x as /c/x.
-            item = re.sub(r"^/([A-Za-z])(?=/|$)", r"\1:/", item)
-        parts = Path(item).expanduser().parts
+    for item in expand_word(word):
         kept = []
-        for part in parts:
-            if any(char in part for char in "*?["):
+        for part in Path(item).parts:
+            if any(char in part for char in "*?[") or re.search(
+                r"(?<!\$)\{", part
+            ):
                 break
             kept.append(part)
         paths.append(cwd / Path(*kept) if kept else cwd)
     return paths
+
+
+def find_sources(word: str, cwd: Path) -> list[tuple[Path, bool]]:
+    """Return what one source word copies, with wildcards expanded.
+
+    Returns:
+        Each path, and True if its contents are copied instead of itself.
+    """
+    sources = []
+    for item in expand_word(word):
+        if any(char in item for char in "*?["):
+            full = cwd / item
+            anchor = Path(full.anchor)
+            try:
+                found = list(anchor.glob(str(full.relative_to(anchor))))
+            except (OSError, ValueError):  # Not a pattern, such as sed's.
+                found = []
+            sources += [(path, False) for path in found]
+        else:
+            contents = item == "." or item.endswith(("/.", "\\."))
+            sources.append((cwd / item, contents))
+    return sources
+
+
+def find_overwrite(
+    dest: Path, sources: list[tuple[Path, bool]], cwd: Path
+) -> Path | None:
+    """Return an existing data file that writing to dest would replace."""
+    if not dest.is_dir():
+        return dest if is_existing_data(dest, cwd) else None
+    # Only a folder that is in data, or holds it, is worth walking into.
+    if not (dest / "data").exists() and not any(
+        parts[:1] and parts[0].lower() == "data"
+        for _, parts in split_parts(dest, cwd)
+    ):
+        return None
+    for source, contents in sources:
+        base = dest if contents else dest / source.name
+        if source.is_dir():
+            targets = (
+                base / path.relative_to(source)
+                for path in source.rglob("*")
+                if path.is_file()
+            )
+        else:
+            targets = [base]
+        for target in targets:
+            if is_existing_data(target, cwd):
+                return target
+    return None
 
 
 def find_links(folder: Path) -> list[str]:
@@ -133,21 +265,156 @@ def find_links(folder: Path) -> list[str]:
 def read_words(segment: str) -> list[str]:
     """Return a command's words, without what comes before the executable."""
     command = pre_shell.PREFIX_RE.sub("", segment, count=1)
-    return [word.strip("\"'") for word in pre_shell.WORD_RE.findall(command)]
+    return [unquote(word) for word in pre_shell.WORD_RE.findall(command)]
 
 
-def find_redirect_targets(segment: str) -> list[str]:
-    """Return the files a command's output redirections write to."""
+def unquote(word: str) -> str:
+    """Return word without one pair of quotes around it."""
+    if len(word) > 1 and word[0] == word[-1] and word[0] in "\"'":
+        return word[1:-1]
+    return word
+
+
+def split_redirects(segment: str, escape: str) -> tuple[str, list[str]]:
+    """Take the redirections out of a command.
+
+    Args:
+        segment: One command.
+        escape: The shell's escape character.
+
+    Returns:
+        The command without them, and the files its output is written to.
+    """
+    kept: list[str] = []
     targets = []
-    for match in REDIRECT_RE.finditer(segment):
-        # Skip a ">" that sits inside quotes.
-        before = segment[: match.start()]
-        if before.count('"') % 2 or before.count("'") % 2:
+    quote = ""
+    index = 0
+    while index < len(segment):
+        char = segment[index]
+        if char == escape and quote != "'":
+            kept.append(segment[index : index + 2])
+            index += 2
             continue
+        match = None if quote else REDIRECT_RE.match(segment, index)
+        if not match:
+            if char == quote:
+                quote = ""
+            elif not quote and char in "\"'":
+                quote = char
+            kept.append(char)
+            index += 1
+            continue
+        # Drop a stream number before it, as in 2> or *>.
+        before = "".join(kept)
+        kept = [re.sub(r"(?<!\S)(?:\d+|[&*])$", "", before), " "]
         word = pre_shell.WORD_RE.match(segment, match.end())
-        if word:
+        index = word.end() if word else match.end()
+        is_copy = match[2] == "&" and word and re.fullmatch(r"\d+|-", word[0])
+        if word and match[1].startswith(">") and not is_copy:
             targets.append(word[0])
-    return targets
+    return "".join(kept), targets
+
+
+def unwrap(words: list[str]) -> tuple[str, list[str], bool]:
+    """Return the command that runs, past sudo and xargs.
+
+    Returns:
+        Its name, its arguments, and True if xargs feeds it more of them.
+    """
+    piped = False
+    while words:
+        verb = Path(words[0]).name.lower().removesuffix(".exe")
+        words = words[1:]
+        if verb not in WRAPPERS:
+            return verb, words, piped
+        piped = piped or verb == "xargs"
+        while words and words[0].startswith("-"):
+            option, words = words[0], words[1:]
+            if option in WRAPPERS[verb]:
+                words = words[1:]
+    return "", [], piped
+
+
+def read_args(verb: str, args: list[str]) -> tuple[dict[str, str], list[str]]:
+    """Split arguments into named values and the other operands.
+
+    Returns:
+        The values of VALUE_PARAMS that were given, and the operands.
+    """
+    named: dict[str, str] = {}
+    operands: list[str] = []
+    rest = iter(args)
+    for word in rest:
+        if word == "--":
+            operands += rest
+        elif word.lower() in ("/s", "/q"):  # cmd switches, not paths.
+            continue
+        elif verb in ("cp", "mv") and re.fullmatch(r"-[a-zA-Z]*t", word):
+            named["target-directory"] = next(rest, "")
+        elif word.startswith("-"):
+            name, _, value = word.lstrip("-").partition(":")
+            if not value:
+                name, _, value = name.partition("=")
+            name = name.lower()
+            full = next(
+                (
+                    param
+                    for param in VALUE_PARAMS
+                    if len(name) >= 3 and param.startswith(name)
+                ),
+                None,
+            )
+            if full:
+                named[full] = unquote(value) if value else next(rest, "")
+        else:
+            operands.append(word)
+    return named, operands
+
+
+def find_roots_args(args: list[str]) -> list[str]:
+    """Return the folders a ``find`` command searches."""
+    roots = []
+    for word in args:
+        if word in ("-H", "-L", "-P"):
+            continue
+        if word.startswith(("-", "(", "!", "\\")):
+            break
+        roots.append(word)
+    return roots or ["."]
+
+
+def list_operands(segment: str) -> list[str] | None:
+    """Return what a listing command names, or None if it is another."""
+    verb, args, _ = unwrap(read_words(segment))
+    if verb not in LIST_COMMANDS:
+        return None
+    if verb == "find":
+        return find_roots_args(args)
+    named, operands = read_args(verb, args)
+    found = [named[name] for name in PATH_PARAMS if name in named] + operands
+    return found or ([] if verb in ("echo", "printf") else ["."])
+
+
+def match_worktrees(word: str, cwd: Path) -> list[Path]:
+    """Return the worktree git finds by the last parts of its path."""
+    listed = hook_io.run_git(cwd, "worktree", "list", "--porcelain") or ""
+    found = []
+    for item in expand_word(word):
+        wanted = [os.path.normcase(part) for part in Path(item).parts]
+        matches = [
+            tree
+            for tree in (
+                Path(line.removeprefix("worktree "))
+                for line in listed.splitlines()
+                if line.startswith("worktree ")
+            )
+            if wanted
+            and [os.path.normcase(p) for p in tree.parts][-len(wanted) :]
+            == wanted
+        ]
+        if len(matches) == 1:  # git refuses a name that fits two.
+            found += matches
+    return found
 
 
 def check_worktree_removal(folder: Path) -> str | None:
@@ -163,59 +430,138 @@ def check_worktree_removal(folder: Path) -> str | None:
     )
 
 
-def check_segment(segment: str, cwd: Path) -> tuple[str, str] | None:
+def check_segment(
+    segment: str,
+    cwd: Path,
+    dialect: str | None = None,
+    listed: list[str] | None = None,
+) -> tuple[str, str] | None:
     """Judge one command.
+
+    Args:
+        segment: The command.
+        cwd: The folder it runs in.
+        dialect: "posix", "powershell" or None if unknown.
+        listed: What the last listing command named, which a pipe may feed
+            to this one.
 
     Returns:
         ``("deny", reason)`` or ``("ask", reason)``, or None to let it run.
     """
-    for target in find_redirect_targets(segment):
-        for path in resolve_words(target, cwd):
-            if is_existing_data(path, cwd):
-                return "deny", f"Writing over {path} changes existing data."
-
-    words = read_words(segment)
-    if not words:
-        return None
-    verb = Path(words[0]).name.lower().removesuffix(".exe")
-    args = words[1:]
-    flags = [word for word in args if word.startswith("-")]
-    operands = [word for word in args if not word.startswith(("-", "/s"))]
-
-    if verb == "git":
-        return check_git(args, cwd)
-    if verb == "find" and "-delete" in args:
-        verb, operands = "rm", operands[:1] or ["."]
-    if verb in DELETE_COMMANDS or verb in MOVE_COMMANDS:
-        paths = [p for word in operands for p in resolve_words(word, cwd)]
-        sources = paths
-        if verb in MOVE_COMMANDS and len(paths) > 1:
-            sources = paths[:-1]
-            if is_existing_data(paths[-1], cwd):
-                return (
-                    "deny",
-                    f"Moving over {paths[-1]} changes existing data.",
-                )
-        if verb in DELETE_COMMANDS and any(map(RECURSE_RE.match, args)):
-            for path in sources:
-                reason = check_worktree_removal(path)
-                if reason:
-                    return "deny", reason
-        for path in sources:
-            if is_protected(path, cwd):
-                return "ask", f"This deletes or moves {path}."
-    elif verb in COPY_COMMANDS and operands:
-        # The destination is last, or the first word for Set-Content and tee.
-        chosen = operands if verb in ("tee", "set-content") else operands[-1:]
-        if flags and verb == "set-content":
-            chosen = operands[:1]
-        for word in chosen:
-            for path in resolve_words(word, cwd):
+    escapes = {"posix": "\\", "powershell": "`"}
+    command = segment
+    # An unknown shell is read both ways, so a redirection is not missed.
+    for escape in [escapes[dialect]] if dialect else escapes.values():
+        command, targets = split_redirects(segment, escape)
+        for target in targets:
+            for path in resolve_words(target, cwd):
                 if is_existing_data(path, cwd):
                     return (
                         "deny",
                         f"Writing over {path} changes existing data.",
                     )
+
+    verb, args, piped = unwrap(read_words(command))
+    if verb == "git":
+        return check_git(args, cwd)
+    if verb in SHELLS:
+        return check_shell_script(verb, args, cwd)
+    if verb == "find":
+        runs = [
+            Path(word).name.lower()
+            for flag, word in zip(args, args[1:], strict=False)
+            if flag in ("-exec", "-execdir", "-ok")
+        ]
+        if "-delete" not in args and not set(runs) & set(DELETE_COMMANDS):
+            return None
+        verb, args = "rm", find_roots_args(args)
+
+    named, operands = read_args(verb, args)
+    paths = [named[name] for name in PATH_PARAMS if name in named]
+    if verb in DELETE_COMMANDS or verb in MOVE_COMMANDS:
+        fed = piped or not (paths or operands)
+        operands = [word for word in operands if word != "{}"]
+        if fed:
+            paths += listed or []
+    if verb in DELETE_COMMANDS:
+        sources = [
+            p for word in paths + operands for p in resolve_words(word, cwd)
+        ]
+        if any(map(RECURSE_RE.match, args)):
+            for path in sources:
+                reason = check_worktree_removal(path)
+                if reason:
+                    return "deny", reason
+        return ask_if_protected(sources, cwd, "This deletes or moves")
+    if verb in MOVE_COMMANDS or verb in COPY_COMMANDS:
+        return check_transfer(verb, named, paths + operands, cwd)
+    if verb in WRITE_COMMANDS:
+        if verb == "sed" and not any(
+            re.match(r"-[a-zA-Z]*i|--in-place", word) for word in args
+        ):
+            return None
+        if not paths:
+            every = verb in ("sed", "tee", "tee-object", "truncate")
+            paths = operands if every else operands[:1]
+        for word in paths:
+            for path, _ in find_sources(word, cwd):
+                if is_existing_data(path, cwd):
+                    return (
+                        "deny",
+                        f"Writing over {path} changes existing data.",
+                    )
+    return None
+
+
+def ask_if_protected(
+    paths: list[Path], cwd: Path, doing: str
+) -> tuple[str, str] | None:
+    """Ask if any of the paths holds data or results."""
+    for path in paths:
+        if is_protected(path, cwd):
+            return "ask", f"{doing} {path}."
+    return None
+
+
+def check_transfer(
+    verb: str, named: dict[str, str], words: list[str], cwd: Path
+) -> tuple[str, str] | None:
+    """Judge a copy, move or rename."""
+    moving = verb in MOVE_COMMANDS
+    dest = named.get("destination") or named.get("target-directory")
+    sources = words
+    if not dest and "newname" in named and words:
+        dest = str(Path(words[0]).parent / named["newname"])
+    elif not dest and len(words) > 1:
+        sources, dest = words[:-1], words[-1]
+        if verb in ("ren", "rename-item"):
+            dest = str(Path(sources[0]).parent / dest)
+    if dest:
+        copied = [s for word in sources for s in find_sources(word, cwd)]
+        for path in resolve_words(dest, cwd):
+            target = find_overwrite(path, copied, cwd)
+            if target:
+                doing = "Moving" if moving else "Writing"
+                return "deny", f"{doing} over {target} changes existing data."
+    if not moving:
+        return None
+    paths = [p for word in sources for p in resolve_words(word, cwd)]
+    return ask_if_protected(paths, cwd, "This deletes or moves")
+
+
+def check_shell_script(
+    verb: str, args: list[str], cwd: Path
+) -> tuple[str, str] | None:
+    """Judge the script given to ``bash -c`` or ``pwsh -Command``."""
+    posix = verb not in ("pwsh", "powershell")
+    pattern = r"-[a-z]*c" if posix else r"-c(o(m(m(a(nd?)?)?)?)?)?"
+    for flag, script in zip(args, args[1:], strict=False):
+        if re.fullmatch(pattern, flag, re.I):
+            dialect = "posix" if posix else "powershell"
+            call = approval.ToolCall(
+                "claude", cwd, "", script, dialect=dialect
+            )
+            return check_command(call)
     return None
 
 
@@ -239,15 +585,16 @@ def check_git(args: list[str], cwd: Path) -> tuple[str, str] | None:
             return "ask", "git clean -x deletes ignored files, such as data."
     elif command == "worktree" and operands[:1] == ["remove"]:
         for word in operands[1:]:
-            for path in resolve_words(word, cwd):
+            # git also takes the last parts of a worktree's path.
+            for path in resolve_words(word, cwd) + match_worktrees(word, cwd):
                 reason = check_worktree_removal(path)
                 if reason:
                     return "deny", reason
+    elif command == "mv" and "-n" not in rest and "--dry-run" not in rest:
+        return check_transfer("mv", {}, operands, cwd)
     elif command == "rm" and "--cached" not in rest:
-        for word in operands:
-            for path in resolve_words(word, cwd):
-                if is_protected(path, cwd):
-                    return "ask", f"This deletes {path}."
+        paths = [p for word in operands for p in resolve_words(word, cwd)]
+        return ask_if_protected(paths, cwd, "This deletes")
     return None
 
 
@@ -257,6 +604,7 @@ def check_command(call: approval.ToolCall) -> tuple[str, str] | None:
     for segments in pre_shell.parse_commands(call.command, call.dialect):
         current = call.cwd
         outer: list[Path] = []
+        listed: list[str] = []
         for segment in segments:
             if segment == "(":
                 outer.append(current)
@@ -272,7 +620,9 @@ def check_command(call: approval.ToolCall) -> tuple[str, str] | None:
                 )
                 current = entered or current
                 continue
-            verdict = check_segment(segment, current)
+            verdict = check_segment(segment, current, call.dialect, listed)
+            names = list_operands(segment)
+            listed = listed if names is None else names
             if verdict and verdict[0] == "deny":
                 return verdict
             found = found or verdict

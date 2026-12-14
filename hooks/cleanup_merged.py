@@ -258,6 +258,39 @@ def is_in_use(folder: Path) -> str | None:
     return None
 
 
+def is_held(folder: Path) -> str | None:
+    """Return why a worktree's folder cannot be renamed on Windows, or None.
+
+    Windows does not list a process's working directory, but it refuses to
+    rename a folder that one is in. Removing such a worktree would delete
+    its files and only then fail on the folder.
+    """
+    if os.name != "nt":
+        return None
+    probe = folder.with_name(folder.name + ".cleanup-probe")
+    try:
+        folder.rename(probe)
+    except OSError:
+        return "a process is running inside it or has a file open there"
+    probe.rename(folder)
+    return None
+
+
+def find_hidden_file(folder: Path) -> str | None:
+    """Return a file whose edits ``git status`` is told to ignore, or None."""
+    listed = hook_io.run_git(
+        folder, "-c", "core.quotePath=false", "ls-files", "-v"
+    )
+    if listed is None:
+        return "git ls-files failed"
+    for line in listed.splitlines():
+        tag, _, name = line.partition(" ")
+        # "S" is skip-worktree, and a lower-case tag is assume-unchanged.
+        if (tag == "S" or tag.islower()) and (folder / name).exists():
+            return f"has a file that git status skips: {name}"
+    return None
+
+
 def find_loss(folder: Path) -> str | None:
     """Return what removing the worktree would destroy, or None."""
     scan = worktree_links.scan_worktree(str(folder))
@@ -290,7 +323,7 @@ def find_loss(folder: Path) -> str | None:
             continue
         kind = "ignored file" if code == "!!" else "uncommitted change"
         return f"has an {kind}: {name}"
-    return None
+    return find_hidden_file(folder)
 
 
 def check_worktree(tree: Worktree, cwd: Path) -> str | None:
@@ -305,7 +338,7 @@ def check_worktree(tree: Worktree, cwd: Path) -> str | None:
     parts = path.parts
     if ".claude" in parts and "worktrees" in parts:
         return "the desktop app manages its worktree"
-    return find_loss(path) or is_in_use(path)
+    return find_loss(path) or is_in_use(path) or is_held(path)
 
 
 def remove_worktree(root: Path, tree: Worktree) -> str | None:
