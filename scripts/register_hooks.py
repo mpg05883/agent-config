@@ -33,6 +33,8 @@ OUR_SCRIPTS = (
     "protect_runs.py",
     "approve_prompt.py",
     "cleanup_merged.py",
+    "build_hooks_page.py",
+    "publish_check.py",
 )
 OLD_AGY_NAMES = ("pre-pr-deslop", "python-quality", "agent-hooks")
 # The Stop prompt that done_check.py replaces.
@@ -121,6 +123,7 @@ def build_claude_hooks(agents_dir: Path) -> dict[str, list[dict]]:
         "SessionStart": [
             entry("link_skills.py", 10),
             entry("build_cheatsheet.py", 10),
+            entry("build_hooks_page.py", 10),
             entry("cleanup_merged.py", CLEANUP_TIMEOUT),
         ],
         "PreToolUse": [
@@ -136,7 +139,10 @@ def build_claude_hooks(agents_dir: Path) -> dict[str, list[dict]]:
         "PostToolUse": [
             entry("post_edit.py", EDIT_TIMEOUT, "Edit|Write|MultiEdit")
         ],
-        "Stop": [entry("done_check.py", STOP_TIMEOUT)],
+        "Stop": [
+            entry("done_check.py", STOP_TIMEOUT),
+            entry("publish_check.py", SHELL_TIMEOUT),
+        ],
     }
 
 
