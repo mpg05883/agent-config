@@ -372,7 +372,9 @@ def build(skills_dir, full=True):
             if title and title != "Uncategorized"
             else uncategorized
         )
-        target[name] = ("Not summarized yet", description(front))
+        # A description is skill text, so the published copy omits it.
+        what = description(front) if full else ""
+        target[name] = ("Not summarized yet", what)
     groups["Uncategorized"] = uncategorized
 
     bodies, locked_count = [], 0

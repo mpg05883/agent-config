@@ -53,6 +53,14 @@ class BuildCheatsheetTest(unittest.TestCase):
         self.assertNotIn("expands to show", page)
         self.assertNotIn('<tr class="d"', page)
 
+    def test_published_copy_omits_an_unsummarized_description(self):
+        self.add("new", "---\nname: new\ndescription: Secret steps.\n---\nx\n")
+        self.assertIn("<td>Secret steps.</td>", self.build())
+        published = self.output.with_name("sheet-published.html")
+        page = published.read_text(encoding="utf-8")
+        self.assertIn("<code>/new</code>", page)
+        self.assertNotIn("Secret steps", page)
+
     def test_new_skill_is_uncategorized_with_its_description(self):
         self.add(
             "plain", '---\nname: plain\ndescription: "Does a thing."\n---\nx\n'
