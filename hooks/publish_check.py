@@ -32,7 +32,7 @@ MAX_ASKED = 200
 # name -> (generated page, artifact slug, artifact URL)
 PAGES = {
     "skills": (
-        "docs/skill-cheat-sheet.html",
+        "docs/skill-cheat-sheet-published.html",
         "7f9b780b-c578-4214-9d22-33fb346c159b",
         "https://claude.ai/artifact/GkwD5124iGMK5c6nbg2Pz2",
     ),

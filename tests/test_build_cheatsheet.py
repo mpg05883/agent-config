@@ -42,6 +42,17 @@ class BuildCheatsheetTest(unittest.TestCase):
         self.assertIn("<pre>Body &lt;b&gt;</pre>", page)
         self.assertNotIn("Uncategorized", page)
 
+    def test_published_copy_leaves_out_the_skill_text(self):
+        self.add("bro", "---\nname: bro\n---\nSecret body\n")
+        self.assertIn("Secret body", self.build())
+        published = self.output.with_name("sheet-published.html")
+        page = published.read_text(encoding="utf-8")
+        self.assertIn("<code>/bro</code>", page)
+        self.assertIn("The last reply made no sense", page)
+        self.assertNotIn("Secret body", page)
+        self.assertNotIn("expands to show", page)
+        self.assertNotIn('<tr class="d"', page)
+
     def test_new_skill_is_uncategorized_with_its_description(self):
         self.add(
             "plain", '---\nname: plain\ndescription: "Does a thing."\n---\nx\n'

@@ -3161,7 +3161,8 @@ const isOpen=b=>b.getAttribute('aria-expanded')==='true';
 function f(){const t=q.value.toLowerCase();let any=false;
 for(const body of document.querySelectorAll('tbody')){let n=0;
 for(const r of body.querySelectorAll('.s')){const ok=r.textContent.toLowerCase().includes(t)&&(!mine.checked||!!r.querySelector('.you'));
-r.hidden=!ok;r.nextElementSibling.hidden=!ok||!isOpen(r.querySelector('.t'));if(ok)n++}
+r.hidden=!ok;const d=r.nextElementSibling;
+if(d&&d.className==='d')d.hidden=!ok||!isOpen(r.querySelector('.t'));if(ok)n++}
 body.hidden=!n;any=any||n>0}
 document.getElementById('none').hidden=any}
 q.oninput=f;mine.onchange=f;

@@ -46,7 +46,9 @@ link is skipped and retried on the next run.</pre>
 <pre>Build docs/skill-cheat-sheet.html from the skills in ~/.agents/skills.
 
 Run by a Claude Code SessionStart hook that setup.sh registers. Takes optional
-`SKILLS_DIR OUTPUT` arguments. Prints nothing, because SessionStart output
+`SKILLS_DIR OUTPUT` arguments. It also writes `OUTPUT` with `-published` added
+to its name: the same table without the text of each skill, which is the copy
+that gets published. Prints nothing, because SessionStart output
 enters the context. A skill missing from SUMMARIES is listed under the
 heading named by its `category:` front matter field, or under &quot;Uncategorized&quot;
 if it has none, with its own description. A SUMMARIES entry wins over

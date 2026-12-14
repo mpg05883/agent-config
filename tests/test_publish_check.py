@@ -16,7 +16,7 @@ class PublishCheckTest(unittest.TestCase):
         self.root = Path(temp.name)
         subprocess.run(["git", "init", "-q", str(self.root)], check=True)
         (self.root / "docs").mkdir()
-        self.sheet = self.root / "docs" / "skill-cheat-sheet.html"
+        self.sheet = self.root / "docs" / "skill-cheat-sheet-published.html"
         self.sheet.write_text("one", encoding="utf-8")
         # Only a clone that has published before is asked.
         self.state = self.root / ".git" / "agent-publish.json"
@@ -48,7 +48,7 @@ class PublishCheckTest(unittest.TestCase):
     def test_asks_once_per_session_until_marked(self):
         answer = self.run_hook()
         self.assertEqual(answer["decision"], "block")
-        self.assertIn("skill-cheat-sheet.html", answer["reason"])
+        self.assertIn("skill-cheat-sheet-published.html", answer["reason"])
         self.assertNotIn("hooks.html", answer["reason"])
         self.assertIsNone(self.run_hook())
         self.assertIsNotNone(self.run_hook(session_id="second"))

@@ -2,7 +2,9 @@
 """Build docs/skill-cheat-sheet.html from the skills in ~/.agents/skills.
 
 Run by a Claude Code SessionStart hook that setup.sh registers. Takes optional
-`SKILLS_DIR OUTPUT` arguments. Prints nothing, because SessionStart output
+`SKILLS_DIR OUTPUT` arguments. It also writes `OUTPUT` with `-published` added
+to its name: the same table without the text of each skill, which is the copy
+that gets published. Prints nothing, because SessionStart output
 enters the context. A skill missing from SUMMARIES is listed under the
 heading named by its `category:` front matter field, or under "Uncategorized"
 if it has none, with its own description. A SUMMARIES entry wins over
@@ -227,8 +229,7 @@ content="width=device-width,initial-scale=1">
 <title>Skill Cheat Sheet</title>
 <meta name="claude:search" content="A searchable \
 cheat sheet of agent skills, grouped by stage of work. Shows when to use each \
-slash command, what it does, and whether only the user can invoke it. Each \
-skill expands to show its Markdown file.">
+slash command, what it does, and whether only the user can invoke it.@ABOUT@">
 <style>
 :root{--bg:#f7f9fb;--fg:#17212b;--muted:#586776;--line:#d5dde5;--band:#e8eef4;--accent:#0b6e8a;--on:#fff}
 @media \
@@ -261,7 +262,7 @@ ui-monospace,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
 </style></head><body><main>
 <h1>Skill Cheat Sheet</h1>
 <p>@TOTAL@ skills: @LOCKED@ only you can invoke, @OPEN@ that agents can use \
-too. Select a skill name to read its file.</p>
+too.@HINT@</p>
 <div class="bar"><input type="search" id="q" placeholder="Filter, e.g. bug, \
 PR, plan" aria-label="Filter skills">
 <label><input type="checkbox" id="mine"> Only skills I must type</label></div>
@@ -276,7 +277,8 @@ function f(){const t=q.value.toLowerCase();let any=false;
 for(const body of document.querySelectorAll('tbody')){let n=0;
 for(const r of body.querySelectorAll('.s')){const \
 ok=r.textContent.toLowerCase().includes(t)&&(!mine.checked||!!r.querySelector('.you'));
-r.hidden=!ok;r.nextElementSibling.hidden=!ok||!isOpen(r.querySelector('.t'));if(ok)n++}
+r.hidden=!ok;const d=r.nextElementSibling;
+if(d&&d.className==='d')d.hidden=!ok||!isOpen(r.querySelector('.t'));if(ok)n++}
 body.hidden=!n;any=any||n>0}
 document.getElementById('none').hidden=any}
 q.oninput=f;mine.onchange=f;
@@ -318,7 +320,7 @@ def category(front):
     return re.sub(r"\s+#.*$", "", match[1]).strip().strip("\"'").strip()
 
 
-def render_row(name, front, content, when, what):
+def render_row(name, front, content, when, what, full):
     locked = re.search(r"^disable-model-invocation:[ \t]*true\b", front, re.M)
     who = (
         '<span class="who you">You only</span>'
@@ -326,17 +328,30 @@ def render_row(name, front, content, when, what):
         else '<span class="who">You or agent</span>'
     )
     n, when, what = map(html.escape, (name, when, what))
+    cells = f"<td>{who}</td><td>{when}</td><td>{what}</td></tr>"
+    if not full:
+        row = f'<tr class="s"><td><code>/{n}</code></td>{cells}'
+        return row, bool(locked)
     return (
         f'<tr class="s"><td><button type="button" class="t" '
         f'aria-expanded="false" aria-controls="d-{n}">'
-        f"<code>/{n}</code></button></td><td>{who}</td><td>{when}</td><td>{what}</td></tr>\n"
+        f"<code>/{n}</code></button></td>{cells}\n"
         f'<tr class="d" id="d-{n}" hidden><td colspan="4"><h2>Front '
         f"matter</h2><pre>{html.escape(front)}</pre>"
         f"<h2>Content</h2><pre>{html.escape(content)}</pre></td></tr>"
     ), bool(locked)
 
 
-def build(skills_dir):
+def build(skills_dir, full=True):
+    """Return the page as HTML.
+
+    Args:
+        skills_dir: The folder that holds one folder per skill.
+        full: Whether each row expands to the text of its skill.
+
+    Returns:
+        The whole HTML document.
+    """
     skills = {}
     for folder in sorted(skills_dir.iterdir()):
         path = folder / "SKILL.md"
@@ -366,7 +381,7 @@ def build(skills_dir):
         for name, (when, what) in entries.items():
             if name not in skills:
                 continue
-            row, locked = render_row(name, *skills[name], when, what)
+            row, locked = render_row(name, *skills[name], when, what, full)
             rows.append(row)
             locked_count += locked
         if rows:
@@ -380,6 +395,8 @@ def build(skills_dir):
     # @BODY@ goes last so that skill text containing a placeholder stays as
     # written.
     for key, value in (
+        ("@ABOUT@", " Each skill expands to show its Markdown file." * full),
+        ("@HINT@", " Select a skill name to read its file." * full),
         ("@TOTAL@", len(skills)),
         ("@LOCKED@", locked_count),
         ("@OPEN@", len(skills) - locked_count),
@@ -411,3 +428,5 @@ if __name__ == "__main__":
         or (root / "skills", root / "docs" / "skill-cheat-sheet.html"),
     )
     write_if_changed(output, build(source))
+    published = output.with_name(f"{output.stem}-published{output.suffix}")
+    write_if_changed(published, build(source, full=False))

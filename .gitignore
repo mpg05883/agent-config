@@ -7,6 +7,7 @@ skills/synced/
 skills/.trash/
 /skill-cheat-sheet.html
 docs/*.tmp
+docs/skill-cheat-sheet-published.html
 *.log
 .slurm_watch/
 .venv/
