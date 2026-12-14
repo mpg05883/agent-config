@@ -1377,6 +1377,10 @@ The tool returns at once. End your turn after you call it and wait: the reviewer
 
 Use the CLI only when you have no such tool, or for what the tool does not do: `archive`, `guide`, `sessions`, review flags other than `--base` and `--gate`, annotate flags other than `--gate` and `--markdown`, and strict gates that a script checks by exit code (`--require-approval`, `--result-file`). If your tool offers `tailscale`, pass `tailscale: true` instead of `--tailscale`.
 
+## Stamp the plan
+
+Every plan or spec you put up for review, through plan exit or `annotate`, carries `**Last updated:** 2026-01-31 3:05 PM EST` directly under its title. Each time you edit that file, rewrite the line with the current local time, read from the clock (`date`).
+
 ## Choose the command
 
 | The user wants | Run (CLI, when you have no `plannotator` tool) |

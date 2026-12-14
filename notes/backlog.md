@@ -16,6 +16,7 @@ Flag: `[auto]` = a subagent can finish this unattended (concrete spec, one or tw
 
 ## Later
 
+- [ ] `[infra]` **Use the deslop run check in Codex** — Capture what Codex logs when the deslop skill runs, then require it in the deslop gate like the other agents (receipt only until then). (blocked by: your Codex output for the deslop skill)
 - [ ] `[infra]` **Add global PreToolUse safety guard hook** — Block destructive edits/deletes on `.env`, existing `data/` files, and `experiments/*/results/` in `~/.agents/hooks/` and wire into Claude Code and Codex.
 
 - [ ] `[infra]` **Consider deny/ask permission rules in `~/.claude/settings.json`** — Proposed: deny `Edit(**/data/raw/**)`, `Read(**/.env)` and `git push --force *`; ask on delete commands and `Edit(**/checkpoints/**)`. Deferred 2026-12-12 ("Not now"). Rules are untested and do not stop scripts.
