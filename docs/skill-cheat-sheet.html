@@ -23,12 +23,39 @@ th,td{text-align:left;vertical-align:top;padding:7px 10px;border-bottom:1px soli
 pre{margin:0 0 10px;padding:10px;background:var(--bg);border:1px solid var(--line);border-radius:6px;font:12.5px/1.5 ui-monospace,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
 </style></head><body><main>
 <h1>Skill Cheat Sheet</h1>
-<p>50 skills: 25 only you can invoke, 25 that agents can use too. Select a skill name to read its file.</p>
+<p>52 skills: 25 only you can invoke, 27 that agents can use too. Select a skill name to read its file.</p>
 <div class="bar"><input type="search" id="q" placeholder="Filter, e.g. bug, PR, plan" aria-label="Filter skills">
 <label><input type="checkbox" id="mine"> Only skills I must type</label></div>
 <div class="wrap"><table><thead><tr><th>Skill</th><th>Who</th><th>Use it when</th><th>What it does</th></tr></thead>
 <tbody>
 <tr class="group"><th colspan="4">Plan and design</th></tr>
+<tr class="s"><td><button type="button" class="t" aria-expanded="false" aria-controls="d-grilling"><code>/grilling</code></button></td><td><span class="who">You or agent</span></td><td>You want a plan or design stress-tested</td><td>Interviews you in rounds, with a recommended answer each</td></tr>
+<tr class="d" id="d-grilling" hidden><td colspan="4"><h2>Front matter</h2><pre>name: grilling
+description: Grill the user relentlessly about a plan, decision, or idea. Use when the user wants to stress-test their thinking, or uses any &#x27;grill&#x27; trigger phrases.</pre><h2>Content</h2><pre>Interview the user relentlessly until you reach a shared understanding. Map this as a **design tree**: every decision branches into the decisions that hang off it.
+
+Work the tree in **rounds**. The **frontier** is every decision whose prerequisites are already settled: the questions you can ask _now_ without guessing at answers you haven&#x27;t heard yet. Ask the whole frontier in one round: number each question and give your recommended answer. Then wait for the user&#x27;s answers before the next round.
+
+Format a round like so:
+
+```
+❓ **Q1** - **&lt;question title&gt;**: &lt;question body, might be multiple paragraphs, including multiple choices&gt;
+
+➡️ &lt;your recommended answer&gt;
+
+---
+
+❓ **Q2** - **&lt;question title&gt;**: &lt;question body, might be multiple paragraphs, including multiple choices&gt;
+
+➡️ &lt;your recommended answer&gt;
+```
+
+Word each question so &quot;yes&quot; accepts your recommended answer.
+
+Each round the user answers reshapes the tree: settled decisions push the frontier outward and unblock questions that depended on them. Recompute the frontier and ask the next round. A question whose answer depends on another question still open in this round belongs to a _later_ round, not this one.
+
+Finding _facts_ is your job, never the user&#x27;s. When a frontier question needs a fact from the environment (filesystem, tools, etc.), dispatch a sub-agent with a fresh context window to find it; don&#x27;t ask the user for anything you could look up yourself. The _decisions_ are the user&#x27;s: put each to them and wait.
+
+The session is done when the frontier is empty: every branch of the design tree visited, every fact looked up, nothing left silently assumed. Do not act on it until the user confirms you have reached a shared understanding.</pre></td></tr>
 <tr class="s"><td><button type="button" class="t" aria-expanded="false" aria-controls="d-wayfinder"><code>/wayfinder</code></button></td><td><span class="who you">You only</span></td><td>An idea is too big or foggy for 1–2 sessions</td><td>Maps the open decisions</td></tr>
 <tr class="d" id="d-wayfinder" hidden><td colspan="4"><h2>Front matter</h2><pre>name: wayfinder
 description: &quot;Map unresolved decisions for a loose idea or planning request clearly too large or foggy to resolve in 1-2 sessions, or resume an existing decision map. For single-session planning, plan normally.&quot;
@@ -680,7 +707,7 @@ Use the user&#x27;s fixed point (SHA, branch, tag, `HEAD~5`) or default to the m
 - **Platforms without subagents (e.g., Grok Build, Gemini CLI):** Invoke another installed read-only CLI (`codex exec -s read-only`, `agy -p --mode plan`, or `claude -p --permission-mode plan --settings &lt;temp_no_hooks.json&gt; --allowedTools &quot;Read,Grep,Glob&quot;` where `&lt;temp_no_hooks.json&gt;` contains `{&quot;disableAllHooks&quot;: true}` so Stop hooks do not corrupt or block reviewer stdout, passing coordinator-generated diff text + untracked contents directly — omit `Bash(git diff:*)` since `git diff --output=&lt;file&gt;` can write files even in plan mode) or ask the user to run the review in a fresh session. Never silently self-review.
 
 **Standards reviewer brief:**
-&gt; Diff commands (or pre-generated diff text), commit list, standards-source files, and the **absolute path** to `smell-baseline.md` (since fresh subagents run in the repo `cwd`). Report per file/hunk: (a) documented standard breaches (cite file + rule as hard violations); (b) judgement-call smells (quote hunk; repo standards override; skip tool-enforced rules). Report only findings the coordinator can act on.
+&gt; Diff commands (or pre-generated diff text), commit list, standards-source files, and the **absolute path** to `smell-baseline.md` (since fresh subagents run in the repo `cwd`). Report per file/hunk: (a) documented standard breaches (cite file + rule as hard violations); (b) judgement-call smells and structural maintainability heuristics from `smell-baseline.md` (quote hunk; repo standards override; skip tool-enforced rules; structural findings first). Report only findings the coordinator can act on.
 
 **Spec reviewer brief:**
 &gt; Diff commands, commit list, fresh verification output, and spec/contract path or text. Report: (a) missing or partial requirements; (b) unrequested behavior (scope creep); (c) implemented requirements that look wrong or unverified. Quote the spec line for each finding. Report only findings the coordinator can act on.
@@ -988,6 +1015,47 @@ Before claiming any task is complete, fixed, or passing (or committing / opening
 
 - Applies to every completion/pass/fix claim, commit, and PR — including paraphrases or implications of success.
 - If a check could only be run partially (e.g., CPU smoke test instead of full GPU run), state the exact scope run and any unverified gap honestly.</pre></td></tr>
+<tr class="s"><td><button type="button" class="t" aria-expanded="false" aria-controls="d-create-verification-skill"><code>/create-verification-skill</code></button></td><td><span class="who">You or agent</span></td><td>A repo has no scripted way to prove its behavior</td><td>Writes a project skill that runs the app and captures proof</td></tr>
+<tr class="d" id="d-create-verification-skill" hidden><td colspan="4"><h2>Front matter</h2><pre>name: create-verification-skill
+description: &quot;Generate a project-local verification skill that drives your app the way a user does — any language, framework, or platform. Use for /create-verification-skill, \&quot;make a control skill for this repo\&quot;, or when a project has no scripted way to prove UI/CLI/service behavior.&quot;</pre><h2>Content</h2><pre># Create a verification skill
+
+Every serious project needs a scripted way to drive the real app and prove behavior: launch it, exercise a feature the way a user would, and capture evidence. This skill generates that as a project-local skill (`.agents/skills/verify-&lt;app&gt;/`) tailored to the repo. You write the generator&#x27;s output for the next agent, not for a human: it will be read cold, mid-task, by an agent that has never seen the app.
+
+## 1. Interview the repo, not the user
+
+Answer these from the codebase and only ask the user what you cannot observe:
+
+- **Surface:** what does a user actually touch? A web UI, a CLI/TUI, a desktop app, an API, a mobile app, a library? A repo can have several; pick the primary one and note the rest.
+- **Run:** how does the app start locally? Prefer the repo&#x27;s own documented dev command (package scripts, Makefile, README quickstart). Note ports, env vars, seed data, auth.
+- **Drive:** how can an agent interact with it programmatically? Existing harnesses first — Playwright/Cypress specs, expect scripts, PTY helpers, curl-able endpoints, a debug port. Only then pick a generic recipe: browser/CDP for web and Electron, a tmux/PTY harness for CLI/TUI, plain HTTP for services.
+- **Observe:** what evidence can be captured? Screenshots, terminal transcripts, response bodies, logs, exit codes, DB state.
+- **ML research repos:** the surface is usually a train, eval or data-build CLI. Drive it with a tiny CPU smoke run (a few examples, one step, a throwaway output dir). Never write to `data/` or `checkpoints/`, and observe the metrics log or output files as the evidence.
+- **Isolate:** can two instances run side by side (ports, data dirs, profiles)? If not, say so in the generated skill: refusing to double-drive a shared instance beats corrupting the user&#x27;s session.
+
+If the checkout doesn&#x27;t build or start as-is, fix that first (or report it precisely) before generating; a skill written against a broken base teaches wrong steps. When an irrelevant missing asset blocks startup (a static dir the API never serves, a sample config), the generated skill may create it, clearly marked as verification scaffolding, and remove it in cleanup.
+
+## 2. Generate the skill
+
+Write `.agents/skills/verify-&lt;app&gt;/SKILL.md` (Claude Code reads `.claude/skills/`, so also symlink `.claude/skills/verify-&lt;app&gt;` to it) with YAML frontmatter (`name: verify-&lt;app&gt;` and a `description` that names the app, the surface, and when to reach for it — without frontmatter the skill never registers) and these sections, each grounded in what the interview actually found (no placeholders left):
+
+- **Launch:** the exact command that starts the app for verification, and how to tell it&#x27;s ready (a log line, a prompt). Launch must reach a usable state from an empty data dir, including any migrations and seed data. Ready means usable, not just that a process answers. A database health check can pass while its init scripts are still running. Include teardown. For a short-lived CLI or TUI there is no server to keep alive: launch means build the binary (or install deps) once, then start each drive in its own isolated PTY or tmux session.
+- **Doctor:** one read-only check that answers &quot;is this instance worth driving?&quot; — process up, right version/build, port owned by us, auth valid. An agent runs this first whenever anything looks off.
+- **Drive:** the harness recipe with real selectors/commands from this repo, not examples. Prefer stable handles (ARIA labels, data attributes, prompt strings, route paths) over coordinates and tab order.
+- **Evidence:** what to capture for a proof and where it goes. State the proof standards: exercise the real user path, not internal setters or test-only endpoints; capture the action and the resulting state, not just the final screen; verify side effects (files written, rows inserted, messages sent) alongside what&#x27;s visible; mocks only where a production boundary already isolates the external system. When the safe path is a dry-run or test mode, verify what it actually skips by observing (files, network, git refs) rather than trusting its name: some dry-runs still touch the network or open a browser.
+- **Cleanup:** how to tear down instances the run created. Never kill by process name; kill what you started. Cleanup removes instances and scratch state, never the evidence: proof artifacts survive the teardown, in a location the skill names.
+- **Helpers:** any script the skill ships is executable and its invocation is shown in the skill body. A helper the reader has to reverse-engineer is not a helper.
+
+## 3. Seed the feature map
+
+Create `.agents/skills/verify-&lt;app&gt;/features/README.md` plus one file per user-facing feature you can identify (aim for the top 3-5 to start, from routes, commands, menus, or docs). Follow the shape in [`references/feature-map-example/`](references/feature-map-example/), with a README index and one file per feature. Each file answers, from the user&#x27;s point of view: what the feature is, how to reach it, how to drive it with the harness, and what observable end state proves it works. The four H2s are `Sub-features`, `How to get to it (user POV)`, `Driving it with &lt;harness&gt;`, and `Gotchas`. If the seed data lacks a precondition that a journey needs, the journey reports a failure and the reason goes in that feature&#x27;s `Gotchas`. Never weaken the journey to make it pass. The map is the repo&#x27;s maintained verification source; a proof that drives one convenient entry point is incomplete when the map lists others.
+
+## 4. Prove the generated skill before handing it over
+
+Run its own instructions end to end once: launch, doctor, drive ONE mapped feature (one is enough; the map exists so later runs can cover the rest), capture evidence, clean up. After cleanup, confirm the evidence still exists at the named location — a cleanup that eats the proof fails this step. Fix what fails, and run the generated cleanup after every failed iteration too, so broken attempts don&#x27;t strand processes and ports. A generated skill that was never executed is a draft, not a deliverable. If you proved it in a stand-in for the real target (a container in place of a fresh VM, a local stack in place of a remote one), list every setup step the stand-in did that the target will not. Those steps stay unverified until a run on the real target covers them.
+
+## 5. Offer the maintenance loop
+
+Tell the user the feature map rots as the app changes, so update the affected feature file whenever a feature&#x27;s entry point or end state changes. Suggest a cadence only if they ask.</pre></td></tr>
 <tr class="s"><td><button type="button" class="t" aria-expanded="false" aria-controls="d-finishing-a-development-branch"><code>/finishing-a-development-branch</code></button></td><td><span class="who">You or agent</span></td><td>Tests pass</td><td>Merges, opens a PR or keeps the branch, and cleans up safely</td></tr>
 <tr class="d" id="d-finishing-a-development-branch" hidden><td colspan="4"><h2>Front matter</h2><pre>name: finishing-a-development-branch
 description: Use when implementation is complete and tests pass to integrate a branch (merge, PR, or keep) and safely clean up any worktree without damaging linked ML data/ or checkpoints/.</pre><h2>Content</h2><pre># Finishing a Development Branch

@@ -17,3 +17,20 @@ Optional judgement-call heuristics (Fowler, _Refactoring_, ch. 3) for the **Stan
 - **Message Chains:** long `a.b().c().d()` chains coupling caller to structure → hide behind one method.
 - **Middle Man:** class/function that mostly delegates onward → remove, call target directly.
 - **Refused Bequest:** subclass ignores/overrides most inherited behavior → prefer composition.
+
+## Structural maintainability heuristics
+
+Adapted from Cursor's thermo-nuclear code quality review. Same rules as above: judgement calls, labelled as heuristics, repo standards win. Weigh them against research code, where throwaway scripts are fine and only code that others import or rerun needs this bar.
+
+- **Missed simplification:** a restructuring would delete whole branches, flags, modes, or helper layers instead of tidying them. Prefer deleting complexity over moving it. A refactor that rearranges code without cutting the concepts a reader must hold is not a win.
+- **File growth:** the diff pushes a file from under about 1000 lines to over it. Ask whether to split first. Flag, don't block, in experiment scripts.
+- **Bolted-on branching:** new special-case `if`s, one-off booleans, or nullable modes added to an unrelated flow (for example, a config flag checked in several places of a training loop). Push the logic behind its own function, class, or module.
+- **Logic in the wrong layer:** feature-specific code leaking into shared modules, or implementation details leaking through an interface. Move it to the module that owns the concept.
+- **Bespoke helper:** a near-duplicate of a utility the repo already has. Reuse the existing one.
+- **Contract-hiding types:** `Any`, `cast`, `# type: ignore`, untyped dict configs, or `Optional` params that obscure the real invariant. Make the boundary explicit (dataclass, `TypedDict`, required arg).
+- **Pass-through wrappers:** thin wrappers or identity helpers that add indirection without clarity (overlaps Middle Man). Delete them.
+- **Silent fallbacks:** a default or `try/except` that papers over an unclear invariant. Make the boundary fail loudly.
+- **Non-atomic updates:** related writes that can leave state half-applied (metrics and checkpoint written separately, partial output files). Write to a temp path and rename, or restructure into one step.
+- **Needless serial work:** independent work run one after another where parallel is simpler and clearer. Don't micro-optimize.
+
+**Review posture:** do not approve only because behavior looks correct. Report a few high-conviction structural findings first, and skip cosmetic nits when larger structural issues exist. "Rename this" is not enough feedback when the issue is structure.
