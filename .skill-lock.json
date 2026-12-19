@@ -52,6 +52,16 @@
       "sourceUrl": "https://github.com/Microck/ordinary-claude-skills.git",
       "updatedAt": "2026-11-15T23:19:53.149Z"
     },
+    "diagram-design": {
+      "commit": "ff5f21a83c6d9376c111024d0fa8f375c01627fd",
+      "installedAt": "2026-12-19T10:33:44.000Z",
+      "skillFolderHash": "777bc461ae5ca0162dd9e59c18132eef073acb95",
+      "skillPath": "skills/diagram-design/SKILL.md",
+      "source": "cathrynlavery/diagram-design",
+      "sourceType": "github",
+      "sourceUrl": "https://github.com/cathrynlavery/diagram-design.git",
+      "updatedAt": "2026-12-19T10:33:44.000Z"
+    },
     "find-skills": {
       "installMode": "copy",
       "installedAt": "2026-11-15T22:58:23.957Z",

@@ -26,6 +26,7 @@
 | `grilling` | `https://github.com/mattpocock/skills` (`skills/productivity/grilling`) | `6634aff3416b6cd9cc6ac825ab68349096ff35eb` | None (installed verbatim: `SKILL.md` and `agents/openai.yaml`). Model-invocable (upstream sets no `disable-model-invocation`). |
 | `create-verification-skill` | `https://github.com/cursor/plugins` (`pstack/skills/create-verification-skill`, by Lauren Tan) | `37a77f767cd0a409a746e00bff005f6a9166d218` | Made model-invocable (removed `disable-model-invocation: true`); output path `.cursor/skills/` changed to `.agents/skills/` with a `.claude/skills/` symlink note; added an ML-repo bullet (CPU smoke run, never touch `data/` or `checkpoints/`); kept `references/feature-map-example/`. |
 | `maintain-verification-skill` | `https://github.com/cursor/plugins` (`pstack/skills/maintain-verification-skill`, by Lauren Tan) | `37a77f767cd0a409a746e00bff005f6a9166d218` | Output path `.cursor/skills/` changed to `.agents/skills/`. Kept upstream user-only (`disable-model-invocation: true`). |
+| `diagram-design` | `https://github.com/cathrynlavery/diagram-design` (`skills/diagram-design`) | `ff5f21a83c6d9376c111024d0fa8f375c01627fd` | Demoted to user-only (`disable-model-invocation: true` + `policy.allow_implicit_invocation: false` in new `agents/openai.yaml`) with a short human-facing `description`. All other files verbatim (342 files, ~6.8 MB, mostly example HTML). Bundled scripts include `report_issue.py`, `mcp_server.py` and PNG/PDF exporters — not audited line-by-line. |
 
 ## Local / Custom Skills
 

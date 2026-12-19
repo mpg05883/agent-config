@@ -1,0 +1,5 @@
+interface:
+  display_name: "Diagram Design"
+  short_description: "Editorial HTML/SVG diagrams and charts"
+policy:
+  allow_implicit_invocation: false
