@@ -23,8 +23,8 @@ th,td{text-align:left;vertical-align:top;padding:7px 10px;border-bottom:1px soli
 pre{margin:0 0 10px;padding:10px;background:var(--bg);border:1px solid var(--line);border-radius:6px;font:12.5px/1.5 ui-monospace,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
 </style></head><body><main>
 <h1>Skill Cheat Sheet</h1>
-<p>Last updated: 2026-12-19 18:28 UTC</p>
-<p>41 skills: 15 only you can invoke, 26 that agents can use too. Select a skill name to read its file.</p>
+<p>Last updated: 2026-12-19 18:31 UTC</p>
+<p>41 skills: 13 only you can invoke, 28 that agents can use too. Select a skill name to read its file.</p>
 <div class="bar"><input type="search" id="q" placeholder="Filter, e.g. bug, PR, plan" aria-label="Filter skills">
 <label><input type="checkbox" id="mine"> Only skills I must type</label></div>
 <div class="wrap"><table><thead><tr><th>Skill</th><th>Who</th><th>Use it when</th><th>What it does</th></tr></thead>
@@ -1103,10 +1103,9 @@ description: Clarify what a specific term, concept, phrase, or snippet means in 
 
 - **Read-only**: Inspect files only if needed to ground `X`, and respond with an explanation only (leave all files untouched).
 - **Formatting**: Follow `AGENTS.md` scannable formatting — short bullets with bold lead-ins, leading directly with the definition and ending once `X` is clear.</pre></td></tr>
-<tr class="s"><td><button type="button" class="t" aria-expanded="false" aria-controls="d-recall"><code>/recall</code></button></td><td><span class="who you">You only</span></td><td>&quot;Where did I leave off?&quot;</td><td>Writes a status brief</td></tr>
+<tr class="s"><td><button type="button" class="t" aria-expanded="false" aria-controls="d-recall"><code>/recall</code></button></td><td><span class="who">You or agent</span></td><td>&quot;Where did I leave off?&quot;</td><td>Writes a status brief</td></tr>
 <tr class="d" id="d-recall" hidden><td colspan="4"><h2>Front matter</h2><pre>name: recall
-description: &quot;Reconstruct recent working context (&#x27;where did I leave off&#x27;, &#x27;catch me up on X&#x27;) into a tight status brief verified against session history, live git state, and PRs.&quot;
-disable-model-invocation: true</pre><h2>Content</h2><pre># Recall
+description: &quot;Reconstruct recent working context (&#x27;where did I leave off&#x27;, &#x27;catch me up on X&#x27;) into a tight status brief verified against session history, live git state, and PRs.&quot;</pre><h2>Content</h2><pre># Recall
 
 Rebuild recent working context across session history, live repository state, and shared project records into a tight current-state brief.
 
@@ -1148,11 +1147,10 @@ Lead with the capsule, then threads, problems, and next move:
 - **Threads:** Top 5 most relevant (plus count of any remaining), one line each prefixed with one status tag: `[merged #N]`, `[open PR #N]`, `[in flight &lt;branch&gt;]`, `[verified, uncommitted]`, `[reverted #N]`, `[blocked]`, `[planned, not started]`, or `[unknown]`.
 - **Problems:** At most 5 recurring issues, user-reported symptoms, or reverted fixes.
 - **Next move:** One concrete next action.</pre></td></tr>
-<tr class="s"><td><button type="button" class="t" aria-expanded="false" aria-controls="d-handoff"><code>/handoff</code></button></td><td><span class="who you">You only</span></td><td>Another agent or session will continue the work</td><td>Writes a handoff document to your temp folder</td></tr>
+<tr class="s"><td><button type="button" class="t" aria-expanded="false" aria-controls="d-handoff"><code>/handoff</code></button></td><td><span class="who">You or agent</span></td><td>Another agent or session will continue the work</td><td>Writes a handoff document to your temp folder</td></tr>
 <tr class="d" id="d-handoff" hidden><td colspan="4"><h2>Front matter</h2><pre>name: handoff
 description: Compact the current conversation into a handoff document for another agent to pick up.
-argument-hint: &quot;What will the next session be used for?&quot;
-disable-model-invocation: true</pre><h2>Content</h2><pre>Write a handoff document summarising the current conversation so a fresh agent can continue the work. Save to the temporary directory of the user&#x27;s OS (`$TMPDIR`, else `/tmp`; `%TEMP%` on Windows) - not the current workspace.
+argument-hint: &quot;What will the next session be used for?&quot;</pre><h2>Content</h2><pre>Write a handoff document summarising the current conversation so a fresh agent can continue the work. Save to the temporary directory of the user&#x27;s OS (`$TMPDIR`, else `/tmp`; `%TEMP%` on Windows) - not the current workspace.
 
 Start the document with the date and time you wrote it, and tell the next agent that every claim was true then but may have moved on: check any state (branches, PRs, issues) before acting on it.
 
