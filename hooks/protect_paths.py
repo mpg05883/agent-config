@@ -5,6 +5,9 @@
   Adding a new file there is allowed.
 - Deleting or moving ``data/``, ``checkpoints/`` or
   ``experiments/*/results/``, and ``git clean -x``, ask the user first.
+  A linked worktree as a whole asks only if it links to other folders or
+  holds changed, untracked or ignored files there; one with just tracked,
+  unchanged files can be removed without a prompt.
 - Removing a worktree that still links to another folder is denied, because
   the removal can follow the link and delete the real files.
 
@@ -149,6 +152,8 @@ def is_protected_below(path: Path, root: Path, parts: tuple[str, ...]) -> bool:
         return False
     # A folder that holds one of these, such as the repo or an experiment.
     if Path(os.path.abspath(path)) == root:  # noqa: PTH100
+        if (root / ".git").is_file():  # A linked worktree.
+            return bool(find_links(root)) or holds_untracked_data(root)
         return any((root / top).exists() for top in PROTECTED_TOPS) or any(
             root.glob("experiments/*/results")
         )
@@ -258,6 +263,31 @@ def find_overwrite(
             if is_existing_data(target, cwd):
                 return target
     return None
+
+
+def holds_untracked_data(folder: Path) -> bool:
+    """Return True if a worktree has data that git cannot restore.
+
+    That is a changed, untracked or ignored file under ``data/``,
+    ``checkpoints/`` or ``experiments/*/results/``. Files git tracks and
+    has not changed come back from the repo, so they do not count. If git
+    fails, assume the worktree holds data.
+    """
+    status = hook_io.run_git(
+        folder, "status", "--porcelain", "--ignored", "-uall"
+    )
+    if status is None:
+        return True
+    for line in status.splitlines():
+        # run_git strips the output, so the first status may lose a space.
+        name = line.strip().split(None, 1)[-1].strip('"')
+        parts = Path(name.split(" -> ")[-1]).parts
+        lowered = [part.lower() for part in parts]
+        if lowered[:1] and lowered[0] in PROTECTED_TOPS:
+            return True
+        if lowered[:1] == ["experiments"] and lowered[2:3] == ["results"]:
+            return True
+    return False
 
 
 def find_links(folder: Path) -> list[str]:

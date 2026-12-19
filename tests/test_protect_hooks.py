@@ -380,3 +380,51 @@ def test_codex_runs_the_command_once_after_approve():
         assert '"deny"' in run()
     finally:
         approval.find_state_file(session, "runs").unlink(missing_ok=True)
+
+
+@pytest.fixture
+def plain_tree(repo, tmp_path):
+    """A linked worktree with no links, holding only tracked data files."""
+    git(repo, "add", "-A")
+    git(
+        repo, "-c", "user.name=T", "-c", "user.email=t@e", "commit", "-qm", "a"
+    )
+    tree = tmp_path / "plain"
+    git(repo, "worktree", "add", "-q", str(tree), "-b", "plain")
+    return tree
+
+
+@pytest.mark.parametrize(
+    "command",
+    ("rm -rf {}", "git worktree remove {}"),
+)
+def test_removing_a_worktree_without_links_or_new_data_runs(
+    repo, plain_tree, command
+):
+    assert judge(repo, command.format(plain_tree.as_posix())) is None
+
+
+@pytest.mark.parametrize(
+    "name",
+    (
+        "data/raw/new.csv",
+        "checkpoints/new.pt",
+        "experiments/one/results/new.csv",
+    ),
+)
+def test_removing_a_worktree_with_untracked_data_asks(repo, plain_tree, name):
+    (plain_tree / name).write_text("2\n", encoding="utf-8")
+    assert judge(repo, f"rm -rf {plain_tree.as_posix()}") == "ask"
+
+
+def test_removing_a_worktree_with_changed_data_asks(repo, plain_tree):
+    (plain_tree / "data/raw/x.csv").write_text("2\n", encoding="utf-8")
+    assert judge(repo, f"rm -rf {plain_tree.as_posix()}") == "ask"
+
+
+def test_deleting_data_inside_a_plain_worktree_still_asks(repo, plain_tree):
+    assert judge(repo, f"rm -rf {plain_tree.as_posix()}/data") == "ask"
+
+
+def test_the_main_checkout_with_data_still_asks(repo):
+    assert judge(repo, f"rm -rf {repo.as_posix()}") == "ask"
