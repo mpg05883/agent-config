@@ -1,7 +1,6 @@
 ---
 name: graphify
-disable-model-invocation: true
-description: "Build or query a knowledge graph of a codebase or docs folder (needs the graphifyy CLI)."
+description: "Use for any question about a codebase, its architecture, file relationships, or project content — especially when graphify-out/ exists, where the existing graph should answer the question before any raw file search. Turns any input (code, docs, papers, images, videos) into a persistent knowledge graph with god nodes, community detection, and query/path/explain tools."
 category: Understand and catch up
 ---
 
