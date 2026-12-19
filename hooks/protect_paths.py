@@ -140,7 +140,11 @@ def is_protected_below(path: Path, root: Path, parts: tuple[str, ...]) -> bool:
     if "checkpoints" in lowered:
         return True
     if lowered[:1] == ["experiments"] and lowered[2:3] == ["results"]:
-        return True
+        # Scratch files (``_preview.html``, ``*.tmp``) hold no results.
+        scratch = path.is_file() and (
+            lowered[-1].startswith("_") or lowered[-1].endswith(".tmp")
+        )
+        return not scratch
     if not path.is_dir():
         return False
     # A folder that holds one of these, such as the repo or an experiment.

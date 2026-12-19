@@ -15,12 +15,13 @@ th{background:var(--band)}code,pre{font:13px/1.5 ui-monospace,Consolas,monospace
 pre{margin:0;padding:10px;background:var(--band);border-radius:6px;white-space:pre-wrap;overflow-wrap:anywhere}
 </style></head><body><main>
 <h1>Your hooks</h1>
+<p>Last updated: 2026-12-19 13:25 Eastern Standard Time</p>
 <p>A hook is a command that runs by itself at a fixed moment.</p>
 <div class="wrap"><table><thead><tr><th>Hook</th><th>Fires</th><th>Agents</th><th>Can block</th><th>What it does</th></tr></thead><tbody>
 <tr><td><code>link_skills.py</code></td><td>Session starts</td><td>Claude Code</td><td>No</td><td>Links shared skills into Claude Code</td></tr>
 <tr><td><code>build_cheatsheet.py</code></td><td>Session starts</td><td>Claude Code</td><td>No</td><td>Rebuilds the skill cheat sheet</td></tr>
 <tr><td><code>build_hooks_page.py</code></td><td>Session starts</td><td>Claude Code</td><td>No</td><td>Rebuilds this page</td></tr>
-<tr><td><code>cleanup_merged.py</code></td><td>Session starts</td><td>Claude Code, Antigravity, Codex</td><td>No</td><td>Deletes merged branches and worktrees, once enabled</td></tr>
+<tr><td><code>cleanup_merged.py</code></td><td>Session starts</td><td>Claude Code, Antigravity, Codex</td><td>No</td><td>Deletes merged branches and worktrees. Off until --enable is run</td></tr>
 <tr><td><code>pre_shell.py</code></td><td>Before a tool call</td><td>Claude Code, Antigravity, Codex</td><td>Yes</td><td>Denies commit --no-verify. Holds a PR until deslop has run</td></tr>
 <tr><td><code>protect_paths.py</code></td><td>Before a tool call</td><td>Claude Code, Antigravity, Codex</td><td>Yes</td><td>Guards data, results, checkpoints and linked worktrees</td></tr>
 <tr><td><code>protect_runs.py</code></td><td>Before a tool call</td><td>Claude Code, Antigravity, Codex</td><td>Yes</td><td>Asks before --real and large job arrays</td></tr>
@@ -59,8 +60,8 @@ if it has none, with its own description. A SUMMARIES entry wins over
 Run by a Claude Code SessionStart hook. Takes an optional `OUTPUT`
 argument. Prints nothing, because SessionStart output enters the context.
 Events and agents come from register_hooks.py, and each hook&#x27;s details come
-from its module docstring. The page holds no date, so it changes only when
-a hook does.</pre>
+from its module docstring. Its &quot;Last updated&quot; time moves only when the rest
+of the page changes.</pre>
 <h2>cleanup_merged.py</h2>
 <pre>SessionStart hook: delete branches and worktrees that have merged.
 

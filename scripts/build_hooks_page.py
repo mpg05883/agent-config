@@ -4,8 +4,8 @@
 Run by a Claude Code SessionStart hook. Takes an optional `OUTPUT`
 argument. Prints nothing, because SessionStart output enters the context.
 Events and agents come from register_hooks.py, and each hook's details come
-from its module docstring. The page holds no date, so it changes only when
-a hook does.
+from its module docstring. Its "Last updated" time moves only when the rest
+of the page changes.
 """
 
 from __future__ import annotations
@@ -13,7 +13,9 @@ from __future__ import annotations
 import ast
 import html
 import os
+import re
 import sys
+from datetime import datetime
 from pathlib import Path
 
 AGENTS_DIR = Path(__file__).resolve().parents[1]
@@ -50,7 +52,7 @@ SUMMARIES = {
         "No",
     ),
     "cleanup_merged.py": (
-        "Deletes merged branches and worktrees, once enabled",
+        "Deletes merged branches and worktrees. Off until --enable is run",
         "No",
     ),
     "publish_check.py": (
@@ -91,6 +93,7 @@ pre{margin:0;padding:10px;background:var(--band);border-radius:6px;\
 white-space:pre-wrap;overflow-wrap:anywhere}
 </style></head><body><main>
 <h1>Your hooks</h1>
+<p>Last updated: @UPDATED@</p>
 <p>A hook is a command that runs by itself at a fixed moment.</p>
 <div class="wrap"><table><thead><tr><th>Hook</th><th>Fires</th><th>Agents</th>\
 <th>Can block</th><th>What it does</th></tr></thead><tbody>
@@ -161,11 +164,12 @@ def list_git_checks(agents_dir: Path) -> list[str]:
     ]
 
 
-def build(agents_dir: Path) -> str:
+def build(agents_dir: Path, updated: str = "") -> str:
     """Return the page as HTML.
 
     Args:
         agents_dir: The folder that holds ``hooks/`` and ``scripts/``.
+        updated: The text shown after "Last updated:".
 
     Returns:
         The whole HTML document.
@@ -195,8 +199,10 @@ def build(agents_dir: Path) -> str:
             f"{html.escape(chr(10).join(checks))}</pre>"
         )
     # Details go last so that a docstring holding a placeholder stays as is.
-    return PAGE.replace("@ROWS@", "\n".join(rows)).replace(
-        "@DETAILS@", "\n".join(details)
+    return (
+        PAGE.replace("@UPDATED@", html.escape(updated))
+        .replace("@ROWS@", "\n".join(rows))
+        .replace("@DETAILS@", "\n".join(details))
     )
 
 
@@ -218,10 +224,21 @@ def write_if_changed(path: Path, text: str) -> None:
         temp.unlink(missing_ok=True)
 
 
+def write_stamped(path: Path, agents_dir: Path) -> None:
+    """Write the page, moving its "Last updated" time only when it changes."""
+    old = path.read_text(encoding="utf-8") if path.is_file() else ""
+    match = re.search(r"Last updated: ([^<]+)</p>", old)
+    page = build(agents_dir, html.unescape(match[1]) if match else "")
+    if not match or page != old:
+        now = datetime.now().astimezone().strftime("%Y-%m-%d %H:%M %Z")
+        page = build(agents_dir, now)
+    write_if_changed(path, page)
+
+
 if __name__ == "__main__":
     output = (
         Path(sys.argv[1])
         if sys.argv[1:]
         else AGENTS_DIR / "docs" / "hooks.html"
     )
-    write_if_changed(output, build(AGENTS_DIR))
+    write_stamped(output, AGENTS_DIR)
