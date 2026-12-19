@@ -131,6 +131,10 @@ SUMMARIES = {
             "You want to save or triage follow-ups",
             "Manages a Markdown task list",
         ),
+        "graphify": (
+            "You ask how a codebase or project fits together",
+            "Builds a knowledge graph and answers from it",
+        ),
     },
     "Annotate and visualize": {
         "plannotator": (

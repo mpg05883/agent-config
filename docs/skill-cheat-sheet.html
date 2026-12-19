@@ -23,7 +23,7 @@ th,td{text-align:left;vertical-align:top;padding:7px 10px;border-bottom:1px soli
 pre{margin:0 0 10px;padding:10px;background:var(--bg);border:1px solid var(--line);border-radius:6px;font:12.5px/1.5 ui-monospace,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
 </style></head><body><main>
 <h1>Skill Cheat Sheet</h1>
-<p>Last updated: 2026-12-19 18:31 UTC</p>
+<p>Last updated: 2026-12-19 13:35 Eastern Standard Time</p>
 <p>41 skills: 13 only you can invoke, 28 that agents can use too. Select a skill name to read its file.</p>
 <div class="bar"><input type="search" id="q" placeholder="Filter, e.g. bug, PR, plan" aria-label="Filter skills">
 <label><input type="checkbox" id="mine"> Only skills I must type</label></div>
@@ -1240,7 +1240,7 @@ The flag marks items an agent could finish unattended. When unsure, leave it off
 - Do not edit `backlog.md` inside parallel worker branches or worktrees (moving finished items to `## Done` causes merge conflicts).
 - Have each worker report its completed item outcome and any new follow-ups in its final summary.
 - Update `backlog.md` once from the coordinator on the target branch after merging worker branches.</pre></td></tr>
-<tr class="s"><td><button type="button" class="t" aria-expanded="false" aria-controls="d-graphify"><code>/graphify</code></button></td><td><span class="who">You or agent</span></td><td>Not summarized yet</td><td>Use for any question about a codebase, its architecture, file relationships, or project content — especially when graphify-out/ exists, where the existing graph should answer the question before any raw file search. Turns any input (code, docs, papers, images, videos) into a persistent knowledge graph with god nodes, community detection, and query/path/explain tools.</td></tr>
+<tr class="s"><td><button type="button" class="t" aria-expanded="false" aria-controls="d-graphify"><code>/graphify</code></button></td><td><span class="who">You or agent</span></td><td>You ask how a codebase or project fits together</td><td>Builds a knowledge graph and answers from it</td></tr>
 <tr class="d" id="d-graphify" hidden><td colspan="4"><h2>Front matter</h2><pre>name: graphify
 description: &quot;Use for any question about a codebase, its architecture, file relationships, or project content — especially when graphify-out/ exists, where the existing graph should answer the question before any raw file search. Turns any input (code, docs, papers, images, videos) into a persistent knowledge graph with god nodes, community detection, and query/path/explain tools.&quot;
 category: Understand and catch up</pre><h2>Content</h2><pre># /graphify
