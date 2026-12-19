@@ -1,0 +1,5 @@
+interface:
+  display_name: "Graphify"
+  short_description: "Build a queryable knowledge graph of a codebase or docs folder"
+policy:
+  allow_implicit_invocation: false

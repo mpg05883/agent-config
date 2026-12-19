@@ -62,6 +62,16 @@
       "sourceUrl": "https://github.com/vercel-labs/skills.git",
       "updatedAt": "2026-11-15T23:19:41.689Z"
     },
+    "graphify": {
+      "commit": "05849b4d4fca94a4cba8b70501346720246106ed",
+      "installedAt": "2026-12-19T18:11:16.000Z",
+      "skillFolderHash": "",
+      "skillPath": "skills/graphify/SKILL.md",
+      "source": "Graphify-Labs/graphify",
+      "sourceType": "github",
+      "sourceUrl": "https://github.com/Graphify-Labs/graphify.git",
+      "updatedAt": "2026-12-19T18:11:16.000Z"
+    },
     "property-based-testing": {
       "commit": "149d7b21f4067765b82e67029730b42d228ef4b4",
       "installedAt": "2026-12-07T19:38:18.724Z",
