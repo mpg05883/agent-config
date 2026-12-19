@@ -119,6 +119,10 @@ SUMMARIES = {
             "A repo has no scripted way to prove its behavior",
             "Writes a project skill that runs the app and captures proof",
         ),
+        "maintain-verification-skill": (
+            "A project's verification skill may have drifted",
+            "Re-drives every mapped feature and proposes proven fixes",
+        ),
         "finishing-a-development-branch": (
             "Tests pass",
             "Merges, opens a PR or keeps the branch, and cleans up safely",
