@@ -183,6 +183,8 @@ def expand_word(word: str) -> list[str]:
             )
             if os.name == "nt":  # Git Bash writes C:/x as /c/x.
                 item = re.sub(r"^/([A-Za-z])(?=/|$)", r"\1:/", item)
+            else:  # A PowerShell path is one part to POSIX Path.
+                item = item.replace("\\", "/")
             if item.startswith("~"):
                 item = str(Path(item).expanduser())
             items.append(item)
