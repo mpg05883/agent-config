@@ -15,6 +15,7 @@ import html
 import os
 import re
 import sys
+from datetime import datetime
 from pathlib import Path
 
 # group -> skill -> (use it when, what it does)
@@ -61,14 +62,6 @@ SUMMARIES = {
         "subagent-driven-development": (
             "You have a multi-step plan to execute",
             "Uses fresh subagents with independent reviews",
-        ),
-        "figure-it-out": (
-            "Work is large, vague or unattended",
-            "Runs measured experiments with a decision log",
-        ),
-        "show-me-your-work": (
-            "You want an audit trail of a long run",
-            "Logs decisions to a TSV file",
         ),
         "ponytail": (
             "Changes or replies are getting bloated",
@@ -133,28 +126,15 @@ SUMMARIES = {
         ),
     },
     "Understand and catch up": {
-        "how": (
-            '"How does this work? Where should it live?"',
-            "Traces the flow with file and line pointers",
-        ),
-        "why": (
-            '"Why was it built this way?"',
-            "Digs through commits, PRs and decision records",
-        ),
         "clarify": (
             '"What does X mean?"',
             "Explains one term or snippet plainly",
-        ),
-        "teach": (
-            "You want both how and why",
-            "Explains plainly with diagrams",
         ),
         "recall": ('"Where did I leave off?"', "Writes a status brief"),
         "handoff": (
             "Another agent or session will continue the work",
             "Writes a handoff document to your temp folder",
         ),
-        "bro": ("The last reply made no sense", "Restates it in plain words"),
         "backlog": (
             "You want to save or triage follow-ups",
             "Manages a Markdown task list",
@@ -169,33 +149,21 @@ SUMMARIES = {
             "A Plannotator task not covered below",
             "Reference for the tool",
         ),
-        "plannotator-annotate": (
-            "Marking up a file, folder or URL",
-            "Opens the annotation UI",
-        ),
-        "plannotator-last": (
-            "Marking up the last reply",
-            "Annotates it, then revises",
-        ),
-        "plannotator-review": (
-            "Reviewing local changes or a PR yourself",
-            "Opens the code review UI",
-        ),
-        "plannotator-inbox": (
-            "You want to answer agent questions later",
-            "Opens the inbox",
-        ),
         "diagram": (
             "You need an editable diagram",
             "Renders .diagram.json to SVG",
         ),
+        "diagram-design": (
+            "You want a polished diagram or chart",
+            "Builds it, or converts a draw.io or Mermaid file",
+        ),
+        "visualise": (
+            "An inline visual beats plain text",
+            "Shows an SVG or HTML widget in chat",
+        ),
         "archify": (
             "You want an architecture or flow diagram",
             "Creates validated, explorable diagrams",
-        ),
-        "archify-pr": (
-            "You want a branch, diff or PR explained visually",
-            "Draws the change as diagrams",
         ),
         "answer-me-with-html": (
             "A visual page would beat plain text",
@@ -273,6 +241,7 @@ var(--line);border-radius:6px;font:12.5px/1.5 \
 ui-monospace,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
 </style></head><body><main>
 <h1>Skill Cheat Sheet</h1>
+<p>Last updated: @UPDATED@</p>
 <p>@TOTAL@ skills: @LOCKED@ only you can invoke, @OPEN@ that agents can use \
 too.@HINT@</p>
 <div class="bar"><input type="search" id="q" placeholder="Filter, e.g. bug, \
@@ -354,12 +323,13 @@ def render_row(name, front, content, when, what, full):
     ), bool(locked)
 
 
-def build(skills_dir, full=True):
+def build(skills_dir, full=True, updated=""):
     """Return the page as HTML.
 
     Args:
         skills_dir: The folder that holds one folder per skill.
         full: Whether each row expands to the text of its skill.
+        updated: The text shown after "Last updated:".
 
     Returns:
         The whole HTML document.
@@ -411,6 +381,7 @@ def build(skills_dir, full=True):
     for key, value in (
         ("@ABOUT@", " Each skill expands to show its Markdown file." * full),
         ("@HINT@", " Select a skill name to read its file." * full),
+        ("@UPDATED@", html.escape(updated)),
         ("@TOTAL@", len(skills)),
         ("@LOCKED@", locked_count),
         ("@OPEN@", len(skills) - locked_count),
@@ -434,6 +405,18 @@ def write_if_changed(path, text):
         temp.unlink(missing_ok=True)
 
 
+def write_stamped(path, skills_dir, full):
+    """Write the page, moving its "Last updated" time only when it changes."""
+    old = path.read_text(encoding="utf-8") if path.is_file() else ""
+    match = re.search(r"Last updated: ([^<]+)</p>", old)
+    kept = html.unescape(match[1]) if match else ""
+    page = build(skills_dir, full, kept)
+    if not match or page != old:
+        now = datetime.now().astimezone().strftime("%Y-%m-%d %H:%M %Z")
+        page = build(skills_dir, full, now)
+    write_if_changed(path, page)
+
+
 if __name__ == "__main__":
     root = Path.home() / ".agents"
     source, output = map(
@@ -441,6 +424,6 @@ if __name__ == "__main__":
         sys.argv[1:]
         or (root / "skills", root / "docs" / "skill-cheat-sheet.html"),
     )
-    write_if_changed(output, build(source))
+    write_stamped(output, source, True)
     published = output.with_name(f"{output.stem}-published{output.suffix}")
-    write_if_changed(published, build(source, full=False))
+    write_stamped(published, source, False)

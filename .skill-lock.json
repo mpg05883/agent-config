@@ -21,16 +21,6 @@
       "updatedAt": "2026-12-11T03:16:37.019Z",
       "wellKnownDigest": "sha256:4a17373c724aec1ee821e07f3516941d7c378639f82d75253091805aee0e1877"
     },
-    "archify-pr": {
-      "installedAt": "2026-12-11T03:16:37.033Z",
-      "skillFolderHash": "",
-      "source": "archify.si",
-      "sourceBaseUrl": "https://archify.si",
-      "sourceType": "well-known",
-      "sourceUrl": "https://archify.si/.well-known/agent-skills/archify-pr.d0e4ef9eabb6d74a5fca4bb50182e5acbc61019b2c5636cd930bf53b127f5422.zip",
-      "updatedAt": "2026-12-11T03:16:37.033Z",
-      "wellKnownDigest": "sha256:d0e4ef9eabb6d74a5fca4bb50182e5acbc61019b2c5636cd930bf53b127f5422"
-    },
     "claude-md-improver": {
       "commit": "0222014ee4c005916dd3662a736fa3d0409b89ab",
       "installedAt": "2026-12-05T06:55:29.309Z",
@@ -81,6 +71,16 @@
       "sourceType": "github",
       "sourceUrl": "https://github.com/trailofbits/skills.git",
       "updatedAt": "2026-12-07T19:38:18.724Z"
+    },
+    "visualise": {
+      "commit": "35cd185b58af5db2f9d0fe13d9872b544a467483",
+      "installedAt": "2026-12-17T15:16:49.604Z",
+      "skillFolderHash": "35cd185b58af5db2f9d0fe13d9872b544a467483",
+      "skillPath": "SKILL.md",
+      "source": "bentossell/visualise",
+      "sourceType": "github",
+      "sourceUrl": "https://github.com/bentossell/visualise.git",
+      "updatedAt": "2026-12-17T15:16:49.604Z"
     }
   },
   "version": 3

@@ -33,22 +33,23 @@ class BuildCheatsheetTest(unittest.TestCase):
 
     def test_known_locked_skill_uses_hand_written_summary(self):
         self.add(
-            "bro",
-            "---\nname: bro\ndisable-model-invocation: true\n---\nBody <b>\n",
+            "deslop",
+            "---\nname: deslop\ndisable-model-invocation: true\n---\n"
+            "Body <b>\n",
         )
         page = self.build()
-        self.assertIn("The last reply made no sense", page)
+        self.assertIn("Before a PR", page)
         self.assertIn("1 skills: 1 only you can invoke, 0 that agents", page)
         self.assertIn("<pre>Body &lt;b&gt;</pre>", page)
         self.assertNotIn("Uncategorized", page)
 
     def test_published_copy_leaves_out_the_skill_text(self):
-        self.add("bro", "---\nname: bro\n---\nSecret body\n")
+        self.add("deslop", "---\nname: deslop\n---\nSecret body\n")
         self.assertIn("Secret body", self.build())
         published = self.output.with_name("sheet-published.html")
         page = published.read_text(encoding="utf-8")
-        self.assertIn("<code>/bro</code>", page)
-        self.assertIn("The last reply made no sense", page)
+        self.assertIn("<code>/deslop</code>", page)
+        self.assertIn("Before a PR", page)
         self.assertNotIn("Secret body", page)
         self.assertNotIn("expands to show", page)
         self.assertNotIn('<tr class="d"', page)
@@ -134,9 +135,9 @@ class BuildCheatsheetTest(unittest.TestCase):
         self.assertIn("Build &amp; &lt;b&gt;Test</th>", page)
 
     def test_summaries_entry_wins_over_category_field(self):
-        self.add("bro", "---\nname: bro\ncategory: Build\n---\nx\n")
+        self.add("deslop", "---\nname: deslop\ncategory: Build\n---\nx\n")
         page = self.build()
-        self.assertIn("The last reply made no sense", page)
+        self.assertIn("Before a PR", page)
         self.assertNotIn('<th colspan="4">Build</th>', page)
 
     def test_rebuild_picks_up_added_skill_and_skips_folder_without_skill_file(

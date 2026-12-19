@@ -5,10 +5,8 @@
 | `verification-before-completion` | `https://github.com/obra/superpowers` (`skills/verification-before-completion`) | `22f0b463e7a5e579904dd6211a520321035526f7` | Added ML CPU smoke-test guidance (`SKILL.md:37`). |
 | `systematic-debugging` | `https://github.com/obra/superpowers` (`skills/systematic-debugging`) | `22f0b463e7a5e579904dd6211a520321035526f7` | Removed broken `superpowers:test-driven-development` cross-ref; changed `superpowers:verification-before-completion` to plain `verification-before-completion`; copied supporting technique docs (`root-cause-tracing.md`, `defense-in-depth.md`, `condition-based-waiting.md`). |
 | `code-review` | `https://github.com/mattpocock/skills` (`skills/engineering/code-review`) | `72188b29f453b07d5759c56e303e1542cb1cea92` | Removed `/setup-matt-pocock-skills` dependency; added `AGENTS.md`/`CLAUDE.md` to standards discovery; made reviewer dispatch platform-agnostic (subagents when supported, separate read-only CLI/session otherwise) and enforced independent reviewer separation; preserved `agents/openai.yaml`; added structural-maintainability heuristics to `smell-baseline.md` adapted from `https://github.com/cursor/plugins` (`thermos/skills/thermo-nuclear-code-quality-review`, commit `37a77f767cd0a409a746e00bff005f6a9166d218`, MIT), with the 1000-line and "presumptive blocker" rules softened to judgement calls for research code. |
-| `blast-radius` | `https://github.com/michael-denyer/pstack-claude` (`plugins/pstack/skills/blast-radius`) | `2026-12-04` (upstream SHA not recorded at install — pin SHA on next sync) | Replaced dangling `arena`/`unslop` refs with parallel read-only subagent brainstorming and plain-English guidance (`why` now exists as a local skill); added ML examples (Hydra configs, checkpoints, tensor layouts). |
+| `blast-radius` | `https://github.com/michael-denyer/pstack-claude` (`plugins/pstack/skills/blast-radius`) | `2026-12-04` (upstream SHA not recorded at install — pin SHA on next sync) | Replaced dangling `arena`/`unslop` refs with parallel read-only subagent brainstorming and plain-English guidance; added ML examples (Hydra configs, checkpoints, tensor layouts). |
 | `correct` | `https://github.com/michael-denyer/pstack-claude` (`plugins/pstack/skills/correct`) | `2026-12-04` (upstream SHA not recorded at install — pin SHA on next sync) | None (already platform-agnostic). |
-| `how` | `https://github.com/michael-denyer/pstack-claude` (`plugins/pstack/skills/how`) | `2026-12-04` (upstream SHA not recorded at install — pin SHA on next sync) | Removed `../poteto-mode/references/*` platform-mapping headers; made read-only subagent dispatch platform-agnostic across Antigravity, Claude Code, Codex, and direct read-only fallback. |
-| `show-me-your-work` | `https://github.com/michael-denyer/pstack-claude` (`plugins/pstack/skills/show-me-your-work`) | `2026-12-04` (upstream SHA not recorded at install — pin SHA on next sync) | Removed `../poteto-mode/references/*` headers and Claude-only transcript scripts (`claude-project-dir.mjs`); made trail audit and independent review platform-agnostic; preserved `references/decision-log-template.tsv` and `scripts/log.sh`, and added cross-platform `scripts/log.py`. |
 | `writing-for-agents` | `https://github.com/mattpocock/skills` (`skills/productivity/writing-for-agents`) | `72188b29f453b07d5759c56e303e1542cb1cea92` | Preserved `SKILL-MECHANICS.md` and `agents/openai.yaml`; added `pyproject.toml` alongside `package.json` in environment cache note. |
 | `retro` | `https://github.com/mattpocock/skills` (`skills/engineering/retro`) | `72188b29f453b07d5759c56e303e1542cb1cea92` | Replaced Claude-specific `Call the Skill tool` wording with platform-agnostic `Read the writing-for-agents skill`; added `pyproject.toml` alongside `package.json`; preserved `agents/openai.yaml`. |
 | `tdd` | `https://github.com/michael-denyer/pstack-claude` (`plugins/pstack/skills/tdd`) | `2026-12-04` (upstream SHA not recorded at install — pin SHA on next sync) | Scoped explicitly to pure/deterministic ML code (dataset transforms, masking, collate functions, loss functions, metrics, refactors) and explicitly skipped for exploratory training loops / throwaway prototypes; added unequal-dim synthetic tensor hint. |
@@ -27,14 +25,13 @@
 | `create-verification-skill` | `https://github.com/cursor/plugins` (`pstack/skills/create-verification-skill`, by Lauren Tan) | `37a77f767cd0a409a746e00bff005f6a9166d218` | Made model-invocable (removed `disable-model-invocation: true`); output path `.cursor/skills/` changed to `.agents/skills/` with a `.claude/skills/` symlink note; added an ML-repo bullet (CPU smoke run, never touch `data/` or `checkpoints/`); kept `references/feature-map-example/`. |
 | `maintain-verification-skill` | `https://github.com/cursor/plugins` (`pstack/skills/maintain-verification-skill`, by Lauren Tan) | `37a77f767cd0a409a746e00bff005f6a9166d218` | Output path `.cursor/skills/` changed to `.agents/skills/`. Kept upstream user-only (`disable-model-invocation: true`). |
 | `diagram-design` | `https://github.com/cathrynlavery/diagram-design` (`skills/diagram-design`) | `ff5f21a83c6d9376c111024d0fa8f375c01627fd` | Demoted to user-only (`disable-model-invocation: true` + `policy.allow_implicit_invocation: false` in new `agents/openai.yaml`) with a short human-facing `description`. All other files verbatim (342 files, ~6.8 MB, mostly example HTML). Bundled scripts include `report_issue.py`, `mcp_server.py` and PNG/PDF exporters — not audited line-by-line. |
+| `visualise` | `https://github.com/bentossell/visualise` | `35cd185b58af5db2f9d0fe13d9872b544a467483` | Demoted to user-only (`disable-model-invocation: true` + `agents/openai.yaml`); replaced the trigger-bearing `description` with a one-line human-facing summary. |
 
 ## Local / Custom Skills
 
 | Skill | Origin / Notes |
 |---|---|
-| `bro` | Local custom (user-only plain-English rewrite). |
 | `deslop` | Local custom (user-only branch diff cleanup). |
-| `figure-it-out` | Local custom (user-only long-running auditable execution playbook). |
 | `find-skills` | Local custom (user-only `npx skills` search wrapper). |
 | `harness-prune` | **Currently disabled** (`SKILL.md.disabled`). Local custom (user-only read-only audit of the agent's own setup — rules, skills, subagents, hooks, MCP — bucketed Default now / Retune / Measure / Protected, with ablation before any removal; idea from a MindStudio blog post, 2026-12-08). |
 | `interrogate` | Local custom (adversarial stress-testing with isolated worktree cleanup). |
@@ -42,10 +39,8 @@
 | `mistake` | Local custom (user-only; appends a row to `notes/agent-mistakes.md` when the user flags an agent mistake, then commits only that file). |
 | `recall` | Local custom (reconstruct recent context from local transcripts + git). |
 | `roundtable` | Local custom (user-only 2-round multi-model CLI roundtable + `scripts/roundtable.py`). |
-| `teach` | Local custom (user-only plain-language walkthrough). |
 | `verify-fix-loop` | Local custom (model-invoked `run_workflow` baseline + risk-routed parallel verification + 2-round fix loop + separate Commit 2, with Claude Code subagent fallback). |
 | `wayfinder` | Local custom (multi-session decision map + `WAYFINDER-TRACKER.md`). |
-| `why` | Local custom (trace design rationale from git history and PRs). |
 | `backlog` | Local custom (Markdown task backlog manager: add, list, triage, complete, capture deferred follow-ups). |
 | `backlog-runner` | Local custom (user-only; runs the backlog's `[auto]` items in isolated worktree subagents, one branch per item, nothing pushed). |
 | `chore` | Local custom (user-only `/chore`: small mechanical change on a branch, PR, squash auto-merge). |
