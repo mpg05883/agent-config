@@ -23,8 +23,8 @@ th,td{text-align:left;vertical-align:top;padding:7px 10px;border-bottom:1px soli
 pre{margin:0 0 10px;padding:10px;background:var(--bg);border:1px solid var(--line);border-radius:6px;font:12.5px/1.5 ui-monospace,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
 </style></head><body><main>
 <h1>Skill Cheat Sheet</h1>
-<p>Last updated: 2026-12-19 12:40 Eastern Standard Time</p>
-<p>44 skills: 19 only you can invoke, 25 that agents can use too. Select a skill name to read its file.</p>
+<p>Last updated: 2026-12-19 12:49 Eastern Standard Time</p>
+<p>40 skills: 15 only you can invoke, 25 that agents can use too. Select a skill name to read its file.</p>
 <div class="bar"><input type="search" id="q" placeholder="Filter, e.g. bug, PR, plan" aria-label="Filter skills">
 <label><input type="checkbox" id="mine"> Only skills I must type</label></div>
 <div class="wrap"><table><thead><tr><th>Skill</th><th>Who</th><th>Use it when</th><th>What it does</th></tr></thead>
@@ -57,54 +57,6 @@ Each round the user answers reshapes the tree: settled decisions push the fronti
 Finding _facts_ is your job, never the user&#x27;s. When a frontier question needs a fact from the environment (filesystem, tools, etc.), dispatch a sub-agent with a fresh context window to find it; don&#x27;t ask the user for anything you could look up yourself. The _decisions_ are the user&#x27;s: put each to them and wait.
 
 The session is done when the frontier is empty: every branch of the design tree visited, every fact looked up, nothing left silently assumed. Do not act on it until the user confirms you have reached a shared understanding.</pre></td></tr>
-<tr class="s"><td><button type="button" class="t" aria-expanded="false" aria-controls="d-wayfinder"><code>/wayfinder</code></button></td><td><span class="who you">You only</span></td><td>An idea is too big or foggy for 1–2 sessions</td><td>Maps the open decisions</td></tr>
-<tr class="d" id="d-wayfinder" hidden><td colspan="4"><h2>Front matter</h2><pre>name: wayfinder
-description: &quot;Map unresolved decisions for a loose idea or planning request clearly too large or foggy to resolve in 1-2 sessions, or resume an existing decision map. For single-session planning, plan normally.&quot;
-disable-model-invocation: true</pre><h2>Content</h2><pre># Wayfinder
-
-Chart a multi-session effort wrapped in fog as a canonical **decision map** of child decision tickets, resolving them one at a time until the route to the destination is clear.
-
-## Entry Gate (Run First)
-
-1. Identify a concrete unresolved dependency or scope uncertainty that makes a 1–2 session plan inadequate. Large implementations with settled decisions do not need wayfinding.
-2. If the effort fits in 1–2 sessions with clear decisions, stop and plan normally.
-3. If the user did not explicitly ask to create a decision map, offer to start one and wait for confirmation before creating files.
-
-## Core Rules
-
-- **Plan, don&#x27;t do.** Tickets resolve *decisions*, not implementation deliverables. Once the frontier is empty and the destination&#x27;s decision criteria are satisfied, hand off execution.
-- **Refer by name.** Refer to maps and tickets by their title (wrapping links/IDs), never by bare `#42` or slugs.
-- **Fog vs ticket test.** Create a ticket when the question can be phrased sharply now (even if blocked). Keep coarse, unsharpened areas in **Not Yet Specified** (fog of war) until earlier answers make them specifiable.
-- **Out of scope.** Work consciously ruled past the destination goes in **Out of Scope** (never **Not Yet Specified** or **Decisions So Far**). Supersede or close invalidated tickets rather than deleting their decision history.
-- **One decision per invocation.** Never resolve more than one non-research decision ticket per invocation.
-
-## Ticket Types
-
-- **Research (AFK):** Read-only investigation (subagent if available, else sequential pass) to surface facts a decision waits on. Write findings locally under the map&#x27;s `assets/` directory (no throwaway branch pushes).
-- **Grilling (HITL):** Live Q&amp;A — ask one question at a time with a recommended answer, and inspect the codebase yourself before asking. Never answer on the human&#x27;s behalf.
-- **Prototype (HITL):** Small disposable experiment to answer &quot;how should it look/behave?&quot;, linked as an asset.
-- **Domain / interface decision (`domain`, HITL):** Invoke `codebase-design` when code or module interfaces are involved; otherwise use grilling.
-- **Task (HITL or AFK):** Bounded prerequisite work (provisioning access, moving sample data) that unblocks a named decision.
-
-## Modes
-
-Read [`WAYFINDER-TRACKER.md`](WAYFINDER-TRACKER.md) when creating or updating a map or tickets.
-
-### Chart the Map (New Loose Idea)
-
-1. **Pin the destination** via brief grilling: what reaching the end of this map looks like.
-2. **Map the frontier breadth-first** across the space to surface open decisions. If no fog surfaces, stop and plan normally.
-3. **Create the map and initial tickets** (default: serialized local Markdown under `docs/wayfinder/&lt;slug&gt;/`; use a remote issue tracker only when the user names one and confirms creating remote issues). Wire blocking edges in a second pass after IDs exist.
-4. **Run parallel AFK research** for initial `research` tickets, saving findings under `assets/`.
-5. **Stop.** Charting is one invocation; do not resolve HITL tickets in the same pass.
-
-### Work Through the Map (Existing Map)
-
-1. Load the low-res `MAP.md` (not every ticket body).
-2. Select the named ticket or the first open, unblocked, unclaimed frontier ticket and claim it.
-3. Resolve it by its `type`, reading related closed tickets on demand.
-4. Record the resolution in the ticket, mark it resolved, and append a one-line gist + link to `Decisions So Far`.
-5. Graduate newly specifiable fog into tickets, supersede invalidated tickets, or move beyond-destination work to `Out of Scope`.</pre></td></tr>
 <tr class="s"><td><button type="button" class="t" aria-expanded="false" aria-controls="d-codebase-design"><code>/codebase-design</code></button></td><td><span class="who">You or agent</span></td><td>You&#x27;re about to design or refactor a module</td><td>Sketches testable interfaces before code</td></tr>
 <tr class="d" id="d-codebase-design" hidden><td colspan="4"><h2>Front matter</h2><pre>name: codebase-design
 description: &quot;Design deep, testable modules and sketch clean interfaces before writing code. Use when designing or refactoring a module&#x27;s interface, deciding module boundaries/signatures/types, finding deepening opportunities, making Python/ML modules more reusable and testable, or when jumping to code would lock in the wrong shape.&quot;</pre><h2>Content</h2><pre># Codebase Design
@@ -413,54 +365,6 @@ Report the evidence, not just the outcome:
 - Name the failing-before test or check and quote the trimmed failure output.
 - Name the passing-after test run and any nearby validation performed.
 - If failing-before evidence could not be demonstrated (e.g., exploratory code skipped by scope), state why and name the closest verification check used instead.</pre></td></tr>
-<tr class="s"><td><button type="button" class="t" aria-expanded="false" aria-controls="d-subagent-driven-development"><code>/subagent-driven-development</code></button></td><td><span class="who you">You only</span></td><td>You have a multi-step plan to execute</td><td>Uses fresh subagents with independent reviews</td></tr>
-<tr class="d" id="d-subagent-driven-development" hidden><td colspan="4"><h2>Front matter</h2><pre>name: subagent-driven-development
-description: Execute a multi-step implementation plan with fresh implementer subagents, independent read-only task reviews, a progress ledger, and a final whole-branch code-review.
-disable-model-invocation: true</pre><h2>Content</h2><pre># Subagent-Driven Development
-
-Execute a multi-step plan by dispatching a fresh implementer subagent per task, an independent read-only task review after each task, and a whole-branch `code-review` at the end. Skip for trivial 1-line edits or quick single-file tweaks.
-
-**Why:** Fresh contexts keep implementers focused and prevent reviewers from rubber-stamping their own assumptions. Hand artifacts over via files so large diffs/reports stay out of the coordinator&#x27;s context.
-
-**Pause vs. proceed:**
-- **Ask the user** (one short clarifying question, per `AGENTS.md`) on real ambiguity, architectural trade-offs, irreversible/destructive actions, security-sensitive changes, or side effects outside the worktree (merge, push, full cluster training run).
-- **Proceed without pausing** on minor reversible implementation details; log `Ruling: &lt;what&gt; — &lt;why&gt; — &lt;cost if wrong&gt;` in `progress.md` and surface all rulings in the final handback.
-
-## Setup
-
-1. **Isolated workspace:** Follow `using-git-worktrees` before multi-task implementation (never work directly on `main`/`master` without explicit consent).
-2. **Scratch ledger:** Ensure `/.audit` is listed in `&lt;git-common-dir&gt;/info/exclude` (create `info/` first if missing; append as UTF-8 without BOM, never PowerShell 5.1 `&gt;&gt;`). Note: ignoring `.audit` prevents untracked-file blocks, which also means `git worktree remove` will delete `.audit` without warning when the worktree is removed. Create `.audit/sdd/&lt;plan-slug&gt;/` with `progress.md` starting with `# SDD ledger — &lt;plan&gt;`. If `progress.md` already exists, read it first and resume from the first incomplete task.
-3. **Plan &amp; batching:** Read the plan once, note Global Constraints, and create a todo per task. Batch small same-shape edits across files into one implementer dispatch instead of spawning one agent per file.
-4. **Parallelism:** Only dispatch implementers in parallel when their target files are strictly disjoint (per `AGENTS.md` Parallel subagents). Parallel writers MUST either run in isolated worktrees (one worktree per parallel writer, recording explicit `BASE..HEAD` SHAs and integrating serially into the feature branch) OR, if sharing one checkout, leave staging/commits to the coordinator with explicit path ownership (never run concurrent `git commit` in one worktree).
-
-## Task Loop
-
-For each task `N`:
-
-1. **Dispatch implementer** ([implementer-prompt.md](implementer-prompt.md)):
-   - Record `BASE` (`git rev-parse HEAD`) for that task&#x27;s worktree (or before the coordinator commits a shared-worktree batch).
-   - Write the task&#x27;s requirements to `.audit/sdd/&lt;plan-slug&gt;/task-N-brief.md` and set report path to `task-N-report.md`.
-   - Pass only: where the task fits, brief path, relevant interfaces/decisions from prior tasks, explicit owned paths (and commit mode if in a shared-worktree parallel batch), and report path. Never paste accumulated session history.
-   - For parallel worktrees, integrate each task&#x27;s `BASE..HEAD` commits serially into the feature branch; for a shared checkout, the coordinator stages and commits each task&#x27;s owned paths serially.
-   - If the implementer returns `BLOCKED` or `NEEDS_CONTEXT`, resolve the blocker (or ask the user) before retrying.
-
-2. **Review the task** ([task-reviewer-prompt.md](task-reviewer-prompt.md)):
-   - Dispatch an independent **read-only** reviewer (see `code-review` for platform-agnostic dispatch and cross-CLI fallback — never silently self-review).
-   - Pass ONLY the task brief path, `BASE..HEAD` diff range, Global Constraints, and **raw verification command output** (extracted from the implementer&#x27;s report). NEVER pass the implementer&#x27;s narrative reasoning or self-rationalization, and never pre-judge findings (&quot;do not flag X&quot;).
-
-3. **Fix loop (max 2 rounds):**
-   - If the review has a spec ❌, any Critical/High finding, or an unverified `⚠️` gap, resume/dispatch an implementer with the findings, then re-review the **cumulative task diff** (`BASE..HEAD`, not just the fix commit) with every unresolved finding carried forward before marking `review clean`.
-   - If issues remain after 2 fix rounds, **stop and report** the unresolved findings honestly to the user (never let a round cap imply readiness).
-
-4. **Record completion:** Append `Task &lt;N&gt;: complete (&lt;base7&gt;..&lt;head7&gt;, review clean)` (or note unresolved findings) to `.audit/sdd/&lt;plan-slug&gt;/progress.md` and mark the todo done.
-
-## Final Review &amp; Finish
-
-1. Run a whole-branch `code-review` (two parallel read-only subagents: Standards + Spec) from `merge-base..HEAD`.
-2. If findings appear, dispatch one consolidated fix subagent and one scoped re-review. Report any remaining unresolved findings explicitly.
-3. Surface every `Ruling:` line from `progress.md` under **Rulings I made** in your handback.
-4. Leave `.audit/sdd/&lt;plan-slug&gt;/` archived in `.audit/` (for `recall`) or ask the user before deleting it — never silently delete it, and never delete the git worktree here.
-5. Hand off to `finishing-a-development-branch` for merge/PR and safe worktree cleanup.</pre></td></tr>
 <tr class="s"><td><button type="button" class="t" aria-expanded="false" aria-controls="d-ponytail"><code>/ponytail</code></button></td><td><span class="who">You or agent</span></td><td>Changes or replies are getting bloated</td><td>Makes the smallest complete change</td></tr>
 <tr class="d" id="d-ponytail" hidden><td colspan="4"><h2>Front matter</h2><pre>name: ponytail
 description: &gt;
@@ -1314,7 +1218,7 @@ Add `` `[auto]` `` after the area tag only when ALL hold:
 - It needs no decision from the user (no &quot;decide whether&quot;, no design choice).
 - It is not blocked.
 
-The user runs `/backlog-runner` to dispatch `[auto]` items to subagents (one branch per item, never a push to `main`). The coordinator moves an item to `## Done` after its branch merges. When unsure, leave the flag off.
+The flag marks items an agent could finish unattended. When unsure, leave it off.
 
 ### Item rules
 
@@ -1338,27 +1242,6 @@ The user runs `/backlog-runner` to dispatch `[auto]` items to subagents (one bra
 - Do not edit `backlog.md` inside parallel worker branches or worktrees (moving finished items to `## Done` causes merge conflicts).
 - Have each worker report its completed item outcome and any new follow-ups in its final summary.
 - Update `backlog.md` once from the coordinator on the target branch after merging worker branches.</pre></td></tr>
-<tr class="s"><td><button type="button" class="t" aria-expanded="false" aria-controls="d-backlog-runner"><code>/backlog-runner</code></button></td><td><span class="who you">You only</span></td><td>`[auto]` backlog items are ready to run</td><td>Does each in its own subagent and branch, without merging</td></tr>
-<tr class="d" id="d-backlog-runner" hidden><td colspan="4"><h2>Front matter</h2><pre>name: backlog-runner
-description: Run the backlog&#x27;s `[auto]` items in isolated subagents, one branch per item, and report what to merge.
-argument-hint: &quot;Optional: part of an item title to run only that item&quot;
-disable-model-invocation: true</pre><h2>Content</h2><pre>Dispatch the backlog&#x27;s `[auto]` items to subagents. Each works in its own worktree on its own branch. Nothing is pushed or merged.
-
-1. **Pick items.** Read the backlog (resolve its path with the `backlog` skill). Take every open `[auto]` item that has no `(blocked by: ...)`. If an argument is given, keep only the item whose title matches it. If none qualify, say so and stop.
-2. **Group by file.** Items that edit the same file go to one subagent, run in order, so branches never conflict. Every other item gets its own subagent. Launch the groups in parallel.
-3. **Dispatch.** One `Agent` call per group with `isolation: &quot;worktree&quot;`. The brief holds the item line(s) verbatim, the repo path, and these rules:
-   - Do exactly what the item says, nothing adjacent.
-   - Run the check that proves it (the repo&#x27;s tests for touched code, or the command the item names). Show its output.
-   - Make one commit per item on the worktree branch, with the item title as subject and the outcome as body. Do not push. Do not touch `notes/backlog.md`.
-   - Stop without committing and report `NEEDS HUMAN: &lt;reason&gt;` when the item needs a decision, the spec no longer matches the code, or the check fails twice.
-4. **Verify.** For each report, read the branch diff (`git diff main...&lt;branch&gt; --stat`) and rerun the check yourself. A report without passing fresh output counts as failed.
-5. **Report.** One table row per item: title, branch, files changed, check result (`passed`, `failed`, or `NEEDS HUMAN` with the reason). End with one next action: the first branch to review.
-6. **After the user merges a branch**, clean up without asking: move that item to `## Done` in the backlog on `main` (one edit, from this coordinator), then remove its worktree and merged branch using the worktree cleanup in `finishing-a-development-branch` (it first checks for running jobs, unmerged commits, and linked `data/` or `checkpoints/`). For `NEEDS HUMAN` or failed items, offer to drop the `[auto]` flag and append the reason to the item.
-
-Edge cases:
-
-- **No git worktree support, or uncommitted changes in a file an item edits:** report it and stop. Do not stash or reset. Uncommitted changes elsewhere are fine, because worktrees start from the last commit.
-- **Non-trivial branch** (new logic, or 3 or more code files): run `verify-fix-loop` on it before listing it as ready.</pre></td></tr>
 </tbody>
 <tbody>
 <tr class="group"><th colspan="4">Annotate and visualize</th></tr>
@@ -2793,47 +2676,6 @@ Before you write a video draft, read `${CLAUDE_SKILL_DIR}/references/video.md` a
 </tbody>
 <tbody>
 <tr class="group"><th colspan="4">Agent setup</th></tr>
-<tr class="s"><td><button type="button" class="t" aria-expanded="false" aria-controls="d-retro"><code>/retro</code></button></td><td><span class="who you">You only</span></td><td>A session just ended</td><td>Runs a retrospective</td></tr>
-<tr class="d" id="d-retro" hidden><td colspan="4"><h2>Front matter</h2><pre>name: retro
-description: &quot;Conduct a retrospective on a coding session.&quot;
-disable-model-invocation: true</pre><h2>Content</h2><pre>The user has asked for a **retrospective**. You are suggesting improvements to the coding agent&#x27;s **environment** to improve future runs.
-
-## Steps
-
-1. Read the `writing-for-agents` skill first for the style guide to steering files.
-
-2. Read the primary sources for the session the user specifies. This may mean searching through session logs on this machine. If the user doesn&#x27;t specify a session, default to the current one.
-
-3. Look for candidates for improvement in these categories:
-
-- **Navigation**: how easy was it for the agent to find the right files? Are there hidden dependencies between files? Would a **navigation pointer** make it easier? _Use when_ the session took a long time to find a piece of information.
-- **Automated checks**: are there automated checks that could catch errors the agent made? Linting, typing, tests, filesystem linters? Read the repo&#x27;s own check command first (`pyproject.toml`, `package.json`, CI workflows), so a check that already exists but sits unwired or silently broken is the finding, not a reinvention. A repo with no **guardrail** (no pre-commit hook and no CI job running its lint/typecheck/test command) is itself a finding: an un-linted repo is a standing missed opportunity, not a neutral default. _Use when_ the agent made a mistake an automated check could have caught, or the repo has no guardrail at all.
-- **Coding standards**: should the **reviewer agent** be given a new rule to enforce? Should an existing rule be removed or clarified? Classify the violation first: a **mechanical** one (a fixed syntactic pattern, a banned API, an import shape, a file-location rule) gets a deterministic check, full stop: a custom rule in the repo&#x27;s own linter, a new pre-commit hook, or a new CI job, whichever the repo&#x27;s language and existing guardrail make cheapest. Default to building the check over writing the rule. Reserve `CODING_STANDARDS.md` for genuine **judgement calls** (cross-file consistency, &quot;matches the surrounding style,&quot; anything no guardrail could ever substitute for). _Use when_ the reviewer agent failed to catch a mistake.
-- **Global AGENTS.md**: are there any steering instructions that should be moved to coding standards (or automated checks) instead? _Use when_ the AGENTS.md file is particularly large - in the repo OR the user&#x27;s global scope.
-- **Tool economy**: did the agent make expensive tool calls that could be streamlined? Is there any custom tooling (CLIs, MCPs) that is particularly token-inefficient? _Use when_ the agent made an expensive tool call.
-- **No-ops**: look for instructions in steering files that don&#x27;t modify the agent&#x27;s behavior. _Use when_ the steering files are large and unwieldy.
-- **Information access**: look for opportunities to increase the agent&#x27;s access to information (logs, read-only access to third-party services, experiment tracking). _Use when_ a crucial piece of information was not available to the agent.
-
-4. Present these candidates to the user, in order of severity.
-
-## Reference
-
-### Implementation vs Review
-
-Remember that all work goes through two stages: implementation and review. The implementation agent has the most **context pressure**. They are responsible for exploration, writing code, and debugging failures.
-
-The review agent has the least context pressure - it receives a diff, so no exploration needed. It often does not need to write code or debug.
-
-This means that the review agent should be responsible for imposing coding standards, not the implementation agent.
-
-### Files
-
-You have access to several files in the repo:
-
-- `CLAUDE.md`/`AGENTS.md`: these files are pushed to the context window of any agent working in this repo. They should be used incredibly sparingly, usually only for **navigation pointers** to other files.
-- `CODING_STANDARDS.md`: this file is read during review, not implementation. Add **navigation pointers** to docs folders if the standards file gets more than 1,000 lines long.
-- Docs: use docs as reference files, pointed to by other files. Look for existing docs before writing new ones.
-- Skills: use skills for docs (since their description goes into the agent&#x27;s context window), or for user-invoked commands. Follow the advice in the `writing-for-agents` skill.</pre></td></tr>
 <tr class="s"><td><button type="button" class="t" aria-expanded="false" aria-controls="d-correct"><code>/correct</code></button></td><td><span class="who you">You only</span></td><td>Agents keep repeating a mistake</td><td>Adds checks that prevent it</td></tr>
 <tr class="d" id="d-correct" hidden><td colspan="4"><h2>Front matter</h2><pre>name: correct
 description: &quot;Find the mistakes agents keep repeating in this repo and make each one impossible. Try architecture first, then types, then a lint whose error names the fix, then a test, and write docs last. Prove each check fails on a real past mistake. Repeat this each time the operator corrects you. Use for /correct.&quot;

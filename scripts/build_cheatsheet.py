@@ -25,10 +25,6 @@ SUMMARIES = {
             "You want a plan or design stress-tested",
             "Interviews you in rounds, with a recommended answer each",
         ),
-        "wayfinder": (
-            "An idea is too big or foggy for 1–2 sessions",
-            "Maps the open decisions",
-        ),
         "codebase-design": (
             "You're about to design or refactor a module",
             "Sketches testable interfaces before code",
@@ -58,10 +54,6 @@ SUMMARIES = {
         "tdd": (
             "Writing deterministic code (transforms, losses, metrics)",
             "Writes the failing test first",
-        ),
-        "subagent-driven-development": (
-            "You have a multi-step plan to execute",
-            "Uses fresh subagents with independent reviews",
         ),
         "ponytail": (
             "Changes or replies are getting bloated",
@@ -139,10 +131,6 @@ SUMMARIES = {
             "You want to save or triage follow-ups",
             "Manages a Markdown task list",
         ),
-        "backlog-runner": (
-            "`[auto]` backlog items are ready to run",
-            "Does each in its own subagent and branch, without merging",
-        ),
     },
     "Annotate and visualize": {
         "plannotator": (
@@ -171,7 +159,6 @@ SUMMARIES = {
         ),
     },
     "Agent setup": {
-        "retro": ("A session just ended", "Runs a retrospective"),
         "correct": (
             "Agents keep repeating a mistake",
             "Adds checks that prevent it",

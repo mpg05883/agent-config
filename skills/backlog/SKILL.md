@@ -56,7 +56,7 @@ Add `` `[auto]` `` after the area tag only when ALL hold:
 - It needs no decision from the user (no "decide whether", no design choice).
 - It is not blocked.
 
-The user runs `/backlog-runner` to dispatch `[auto]` items to subagents (one branch per item, never a push to `main`). The coordinator moves an item to `## Done` after its branch merges. When unsure, leave the flag off.
+The flag marks items an agent could finish unattended. When unsure, leave it off.
 
 ### Item rules
 
