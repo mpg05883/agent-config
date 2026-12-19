@@ -20,6 +20,10 @@ from pathlib import Path
 # group -> skill -> (use it when, what it does)
 SUMMARIES = {
     "Plan and design": {
+        "grilling": (
+            "You want a plan or design stress-tested",
+            "Interviews you in rounds, with a recommended answer each",
+        ),
         "wayfinder": (
             "An idea is too big or foggy for 1–2 sessions",
             "Maps the open decisions",
@@ -110,6 +114,14 @@ SUMMARIES = {
         "verification-before-completion": (
             'Before saying "done" or committing',
             "Requires fresh passing output",
+        ),
+        "create-verification-skill": (
+            "A repo has no scripted way to prove its behavior",
+            "Writes a project skill that runs the app and captures proof",
+        ),
+        "maintain-verification-skill": (
+            "A project's verification skill may have drifted",
+            "Re-drives every mapped feature and proposes proven fixes",
         ),
         "finishing-a-development-branch": (
             "Tests pass",
