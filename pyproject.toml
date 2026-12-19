@@ -22,9 +22,10 @@ line-length = 79
 # Lower than requires-python: slurm_watch.py and some skill scripts run
 # with whatever python3 another machine has.
 target-version = "py310"
-# archify is a third-party skill (.skill-lock.json); updates overwrite it.
+# archify and diagram-design are third-party skills (.skill-lock.json);
+# updates overwrite them.
 # ruff format would also rewrite code blocks inside skill documents.
-extend-exclude = ["skills/archify", "*.md"]
+extend-exclude = ["skills/archify", "skills/diagram-design", "*.md"]
 
 [tool.ruff.lint]
 # Ruff's defaults plus E501 (line length), W505 (comment/docstring length),
