@@ -83,6 +83,15 @@ def read_test_command(root: Path) -> str | None:
     return command.get("done_test_command") or None
 
 
+def has_test_command_setting(root: Path) -> bool:
+    """Return True if pyproject.toml mentions done_test_command."""
+    try:
+        text = (root / "pyproject.toml").read_text(encoding="utf-8")
+    except OSError:
+        return False
+    return "done_test_command" in text
+
+
 def kill_tree(process: subprocess.Popen) -> None:
     """Kill a process and everything it started."""
     if os.name == "nt":
@@ -147,7 +156,7 @@ def run_checks(
         ]
     elif py_files:
         notes.append("ruff not found, so lint and format were skipped")
-    if tomllib is None:
+    if tomllib is None and has_test_command_setting(root):
         notes.append(
             "Python 3.11+ is needed to read done_test_command, "
             "so tests were skipped"
@@ -170,6 +179,10 @@ def run_checks(
             continue
         # A ruff exit of 2 or more is a setup error, not a finding.
         failed = returncode != 0 if is_shell else returncode == 1
+        if not is_shell and returncode >= 2:
+            notes.append(
+                f"`{label}` hit a ruff setup error, so it was skipped"
+            )
         if failed:
             problems.append(f"$ {label}\n{output.strip()[-3000:]}")
     return problems

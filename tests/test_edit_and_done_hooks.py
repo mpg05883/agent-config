@@ -234,3 +234,87 @@ def test_pathlib_is_reported_only_where_the_repo_selects_it(
     result = run_hook("post_edit.py", payload)
     assert result.returncode == expected
     assert ("PTH110" in result.stderr) == bool(expected)
+
+
+def no_ruff(done_check, monkeypatch):
+    monkeypatch.setattr(done_check.hook_io, "find_ruff", lambda *a, **k: None)
+
+
+def test_missing_ruff_is_reported_not_blocking(repo, monkeypatch):
+    done_check = load_hook("done_check")
+    no_ruff(done_check, monkeypatch)
+    skipped = []
+    assert done_check.run_checks(repo, ["new.py"], skipped) == []
+    assert "ruff not found" in skipped[0]
+
+
+def test_no_ruff_note_when_no_python_file_changed(repo, monkeypatch):
+    done_check = load_hook("done_check")
+    no_ruff(done_check, monkeypatch)
+    skipped = []
+    done_check.run_checks(repo, ["notes.md"], skipped)
+    assert skipped == []
+
+
+def test_old_python_note_only_when_a_test_command_is_set(
+    repo, tmp_path, monkeypatch
+):
+    done_check = load_hook("done_check")
+    no_ruff(done_check, monkeypatch)
+    monkeypatch.setattr(done_check, "tomllib", None)
+    with_command = []
+    done_check.run_checks(repo, ["notes.md"], with_command)
+    assert any("3.11" in note for note in with_command)
+    bare = tmp_path / "bare"
+    bare.mkdir()
+    without_command = []
+    done_check.run_checks(bare, ["notes.md"], without_command)
+    assert without_command == []
+
+
+def test_command_that_cannot_start_is_reported(repo, monkeypatch):
+    done_check = load_hook("done_check")
+
+    def cannot_start(command, root):
+        raise OSError("no such file")
+
+    monkeypatch.setattr(done_check, "run_command", cannot_start)
+    skipped = []
+    assert done_check.run_checks(repo, ["notes.md"], skipped) == []
+    assert "could not start" in skipped[0]
+
+
+def test_ruff_setup_error_is_reported_not_blocking(repo, monkeypatch):
+    done_check = load_hook("done_check")
+    broken = [sys.executable, "-c", "import sys; sys.exit(2)"]
+    monkeypatch.setattr(
+        done_check.hook_io, "find_ruff", lambda *a, **k: broken
+    )
+    skipped = []
+    assert done_check.run_checks(repo, ["new.py"], skipped) == []
+    assert any("setup error" in note for note in skipped)
+
+
+def test_stop_hook_passes_with_a_skip_message(repo, monkeypatch, capsys):
+    done_check = load_hook("done_check")
+    no_ruff(done_check, monkeypatch)
+    monkeypatch.setattr(
+        done_check.hook_io, "read_payload", lambda: {"cwd": str(repo)}
+    )
+    (repo / "new.py").write_text("A = 1\n", encoding="utf-8")
+    assert done_check.main([]) == 0
+    message = json.loads(capsys.readouterr().out)["systemMessage"]
+    assert "Checks skipped" in message
+
+
+def test_task_check_passes_with_a_skip_note_on_stderr(
+    repo, monkeypatch, capsys
+):
+    task_check = load_hook("task_check")
+    no_ruff(task_check.done_check, monkeypatch)
+    monkeypatch.setattr(
+        task_check.hook_io, "read_payload", lambda: {"cwd": str(repo)}
+    )
+    (repo / "new.py").write_text("A = 1\n", encoding="utf-8")
+    assert task_check.main() == 0
+    assert "Checks skipped" in capsys.readouterr().err
