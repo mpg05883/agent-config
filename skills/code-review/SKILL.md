@@ -33,4 +33,6 @@ Use the user's fixed point (SHA, branch, tag, `HEAD~5`) or default to the merge-
 > Diff commands, commit list, fresh verification output, and spec/contract path or text. Report: (a) missing or partial requirements; (b) unrequested behavior (scope creep); (c) implemented requirements that look wrong or unverified. Quote the spec line for each finding. Report only findings the coordinator can act on.
 
 ### 4. Aggregate
+Before presenting, re-confirm each Critical or High finding with a second command different from the one that surfaced it; drop any that does not reproduce.
+
 Present both reports under `## Standards` and `## Spec` without merging or reranking across axes. End with a one-line summary: finding counts per axis and the worst issue *within each axis* (if any).

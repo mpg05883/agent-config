@@ -55,7 +55,14 @@ Discard only on explicit user request, after listing branch, commits, and worktr
 
 ## Step 4: Execute Integration
 
-- **Merge locally:** `cd "$MAIN_ROOT"` → verify `git status --porcelain` is empty (if dirty, stop and ask before touching `$MAIN_ROOT`) → `git checkout <base-branch>` → if an upstream is configured (bash: `git rev-parse --abbrev-ref --symbolic-full-name '@{u}' 2>/dev/null`; PowerShell: `git rev-parse --abbrev-ref --symbolic-full-name '@{u}' 2>$null` succeeds), run `git pull --ff-only` → `git merge --no-commit --no-ff <feature-branch>` (if merge conflicts occur, report conflicted files and stop rather than forcing resolution) → rerun verification (`verification-before-completion`). If tests fail on the staged merge, run `git merge --abort` so `<base-branch>` is never left with a broken merge commit, and leave the worktree/branch intact. Only if green, run `git commit`, then run Step 5, then `git branch -d <feature-branch>`.
+- **Merge locally:**
+  1. `cd "$MAIN_ROOT"`.
+  2. Verify `git status --porcelain` is empty. If dirty, stop and ask before touching `$MAIN_ROOT`.
+  3. `git checkout <base-branch>`.
+  4. If an upstream is configured (bash: `git rev-parse --abbrev-ref --symbolic-full-name '@{u}' 2>/dev/null`; PowerShell: `git rev-parse --abbrev-ref --symbolic-full-name '@{u}' 2>$null` succeeds), run `git pull --ff-only`.
+  5. `git merge --no-commit --no-ff <feature-branch>`. If merge conflicts occur, report conflicted files and stop rather than forcing resolution.
+  6. Rerun verification (`verification-before-completion`). If tests fail on the staged merge, run `git merge --abort` so `<base-branch>` is never left with a broken merge commit, and leave the worktree/branch intact.
+  7. Only if green: `git commit`, then run Step 5, then `git branch -d <feature-branch>`.
 - **Push & PR:** `git push -u origin <feature-branch>` and open PR against `<base-branch>` (`gh pr create` or report remote URL). Preserve the worktree for PR feedback.
 - **PR merged on GitHub (post-merge cleanup):** From `$MAIN_ROOT`, run `git fetch origin` and verify the PR is merged into `<base-branch>` (either `git merge-base --is-ancestor <feature-branch> origin/<base-branch>` exits `0`, or the merged PR's head SHA on GitHub matches `git rev-parse <feature-branch>` for squash-merged PRs). If not verified as merged, stop and ask. Once verified:
   1. Run Step 5 (all active-job, `git status --porcelain --ignored -uall`, and `worktree_links.py unlink` safety checks apply; skip the `git log <base-branch>..<feature-branch>` check only after squash-merge SHA verification above).
