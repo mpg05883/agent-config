@@ -2,10 +2,12 @@
 """TaskCompleted hook for Claude Code.
 
 Runs the same checks as done_check.py (ruff on the changed .py files, plus the
-repo's ``done_test_command``) when a task is marked complete. A failure exits
-with code 2, which blocks completion and sends the report back to the agent.
-Exit code 1 would not block. Unlike done_check.py it never writes the pass
-state, so the Stop hook still sees every change.
+repo's ``done_test_command``, which any changed file triggers) when a task is
+marked complete. A failure exits with code 2, which blocks completion and
+sends the report back to the agent. Exit code 1 would not block. A check that
+could not run (no ruff, Python older than 3.11, a command that failed to
+start) is noted on stderr and does not block. Unlike done_check.py it never
+writes the pass state, so the Stop hook still sees every change.
 """
 
 from __future__ import annotations

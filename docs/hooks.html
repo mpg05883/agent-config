@@ -15,7 +15,7 @@ th{background:var(--band)}code,pre{font:13px/1.5 ui-monospace,Consolas,monospace
 pre{margin:0;padding:10px;background:var(--band);border-radius:6px;white-space:pre-wrap;overflow-wrap:anywhere}
 </style></head><body><main>
 <h1>Your hooks</h1>
-<p>Last updated: 2026-12-19 13:25 Eastern Standard Time</p>
+<p>Last updated: 2026-12-20 01:39 Eastern Standard Time</p>
 <p>A hook is a command that runs by itself at a fixed moment.</p>
 <div class="wrap"><table><thead><tr><th>Hook</th><th>Fires</th><th>Agents</th><th>Can block</th><th>What it does</th></tr></thead><tbody>
 <tr><td><code>link_skills.py</code></td><td>Session starts</td><td>Claude Code</td><td>No</td><td>Links shared skills into Claude Code</td></tr>
@@ -28,6 +28,7 @@ pre{margin:0;padding:10px;background:var(--band);border-radius:6px;white-space:p
 <tr><td><code>post_edit.py</code></td><td>After a tool call</td><td>Claude Code, Antigravity, Codex</td><td>Sends errors back</td><td>Formats Python, wraps comments, checks line length</td></tr>
 <tr><td><code>done_check.py</code></td><td>Agent stops</td><td>Claude Code, Antigravity, Codex</td><td>Yes, 3 tries</td><td>Runs ruff and the repo&#x27;s tests on changed code</td></tr>
 <tr><td><code>publish_check.py</code></td><td>Agent stops</td><td>Claude Code</td><td>Once per change</td><td>Asks Claude to republish a changed page</td></tr>
+<tr><td><code>task_check.py</code></td><td>A task is marked done</td><td>Claude Code</td><td>Yes, exit 2</td><td>Runs ruff and the repo&#x27;s tests when a task is marked done</td></tr>
 <tr><td><code>approve_prompt.py</code></td><td>You send a message</td><td>Codex</td><td>No</td><td>Records your approve reply for a held Codex command</td></tr>
 </tbody></table></div>
 <h2>link_skills.py</h2>
@@ -93,6 +94,9 @@ Codex is registered with ``--agent codex``.</pre>
   Adding a new file there is allowed.
 - Deleting or moving ``data/``, ``checkpoints/`` or
   ``experiments/*/results/``, and ``git clean -x``, ask the user first.
+  A linked worktree as a whole asks only if it links to other folders or
+  holds changed, untracked or ignored files there; one with just tracked,
+  unchanged files can be removed without a prompt.
 - Removing a worktree that still links to another folder is denied, because
   the removal can follow the link and delete the real files.
 
@@ -118,7 +122,8 @@ if ruff is unavailable.</pre>
 <pre>Stop hook for Claude Code, Antigravity and Codex.
 
 Runs ruff on the .py files changed since its last pass, and the repo&#x27;s test
-command if ``pyproject.toml`` sets one::
+command if ``pyproject.toml`` sets one. Any changed file, not only .py,
+triggers the test command::
 
     [tool.agent-hooks]
     done_test_command = &quot;uv run pytest -q&quot;
@@ -139,6 +144,16 @@ The record lives in this repo&#x27;s git dir. A clone with no record has never
 published, so it is never asked: it could overwrite the artifacts with
 older pages. Run ``--mark`` there once to turn it on. Headless
 ``claude -p`` runs are skipped, because they have no publishing tool.</pre>
+<h2>task_check.py</h2>
+<pre>TaskCompleted hook for Claude Code.
+
+Runs the same checks as done_check.py (ruff on the changed .py files, plus the
+repo&#x27;s ``done_test_command``, which any changed file triggers) when a task is
+marked complete. A failure exits with code 2, which blocks completion and
+sends the report back to the agent. Exit code 1 would not block. A check that
+could not run (no ruff, Python older than 3.11, a command that failed to
+start) is noted on stderr and does not block. Unlike done_check.py it never
+writes the pass state, so the Stop hook still sees every change.</pre>
 <h2>approve_prompt.py</h2>
 <pre>UserPromptSubmit hook for Codex: record that the user replied approve.
 

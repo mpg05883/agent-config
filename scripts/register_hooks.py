@@ -29,6 +29,7 @@ OUR_SCRIPTS = (
     "pre_shell.py",
     "post_edit.py",
     "done_check.py",
+    "task_check.py",
     "protect_paths.py",
     "protect_runs.py",
     "approve_prompt.py",
@@ -41,7 +42,8 @@ OLD_AGY_NAMES = ("pre-pr-deslop", "python-quality", "agent-hooks")
 OLD_STOP_PROMPT = "check that a verification command ran this turn"
 EDIT_TIMEOUT = 30
 SHELL_TIMEOUT = 30
-STOP_TIMEOUT = 180
+# Three checks of up to 120 s each (ruff check, ruff format, tests).
+STOP_TIMEOUT = 400
 CLEANUP_TIMEOUT = 60
 
 
@@ -143,6 +145,7 @@ def build_claude_hooks(agents_dir: Path) -> dict[str, list[dict]]:
             entry("done_check.py", STOP_TIMEOUT),
             entry("publish_check.py", SHELL_TIMEOUT),
         ],
+        "TaskCompleted": [entry("task_check.py", STOP_TIMEOUT)],
     }
 
 

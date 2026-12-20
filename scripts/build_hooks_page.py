@@ -39,6 +39,10 @@ SUMMARIES = {
         "Runs ruff and the repo's tests on changed code",
         "Yes, 3 tries",
     ),
+    "task_check.py": (
+        "Runs ruff and the repo's tests when a task is marked done",
+        "Yes, exit 2",
+    ),
     "protect_paths.py": (
         "Guards data, results, checkpoints and linked worktrees",
         "Yes",
@@ -65,6 +69,7 @@ EVENTS = {
     "PreToolUse": "Before a tool call",
     "PostToolUse": "After a tool call",
     "Stop": "Agent stops",
+    "TaskCompleted": "A task is marked done",
     "UserPromptSubmit": "You send a message",
 }
 
