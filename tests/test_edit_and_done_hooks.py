@@ -115,10 +115,9 @@ def test_pass_ends_the_set_until_the_next_change(repo):
     assert stop(repo)["decision"] == "block"
     (repo / "new.py").write_text("A = 1\n", encoding="utf-8")
     assert stop(repo, True) == {}
+    assert stop(repo) == {}  # Nothing changed since the pass.
     (repo / "broken").write_text("", encoding="utf-8")
-    assert stop(repo) == {}  # No .py file changed since the pass.
-    (repo / "new.py").write_text("A = 2\n", encoding="utf-8")
-    assert "check.py" in stop(repo)["reason"]
+    assert "check.py" in stop(repo)["reason"]  # A non-.py change runs tests.
 
 
 def test_agy_gets_one_report_turn_then_nothing(repo):

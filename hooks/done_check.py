@@ -2,7 +2,8 @@
 """Stop hook for Claude Code, Antigravity and Codex.
 
 Runs ruff on the .py files changed since its last pass, and the repo's test
-command if ``pyproject.toml`` sets one::
+command if ``pyproject.toml`` sets one. Any changed file, not only .py,
+triggers the test command::
 
     [tool.agent-hooks]
     done_test_command = "uv run pytest -q"
@@ -65,8 +66,6 @@ def list_changed_files(root: Path, base: str, tree: str) -> list[str]:
         "--diff-filter=ACMR",
         base,
         tree,
-        "--",
-        "*.py",
     )
     return [n for n in (output or "").splitlines() if (root / n).is_file()]
 
@@ -126,16 +125,33 @@ def run_command(command: str | list[str], root: Path) -> tuple[int, str]:
     return process.returncode, output
 
 
-def run_checks(root: Path, files: list[str]) -> list[str]:
-    """Return one report per failing check."""
+def run_checks(
+    root: Path, files: list[str], skipped: list[str] | None = None
+) -> list[str]:
+    """Return one report per failing check.
+
+    Args:
+        root: The repo root.
+        files: The changed .py files.
+        skipped: If given, gets one line per check that could not run.
+    """
     problems = []
+    notes = skipped if skipped is not None else []
+    py_files = [name for name in files if name.endswith(".py")]
     ruff = hook_io.find_ruff(root)
     checks = []
-    if ruff:
+    if py_files and ruff:
         checks = [
-            [*ruff, "check", "--force-exclude", *files],
-            [*ruff, "format", "--check", "--force-exclude", *files],
+            [*ruff, "check", "--force-exclude", *py_files],
+            [*ruff, "format", "--check", "--force-exclude", *py_files],
         ]
+    elif py_files:
+        notes.append("ruff not found, so lint and format were skipped")
+    if tomllib is None:
+        notes.append(
+            "Python 3.11+ is needed to read done_test_command, "
+            "so tests were skipped"
+        )
     test_command = read_test_command(root)
     if test_command:
         checks.append(test_command)
@@ -147,7 +163,10 @@ def run_checks(root: Path, files: list[str]) -> list[str]:
         except subprocess.TimeoutExpired:
             problems.append(f"$ {label}\nTimed out after {TEST_TIMEOUT} s.")
             continue
-        except OSError:
+        except OSError as error:
+            notes.append(
+                f"`{label}` could not start ({error}), so it was skipped"
+            )
             continue
         # A ruff exit of 2 or more is a setup error, not a finding.
         failed = returncode != 0 if is_shell else returncode == 1
@@ -185,9 +204,13 @@ def main(argv: list[str]) -> int:
     )
     attempts = state.get("attempts", 0) if continuing else 0
     files = list_changed_files(root, base, tree)
-    problems = run_checks(root, files) if files else []
+    skipped: list[str] = []
+    problems = run_checks(root, files, skipped) if files else []
     if not problems:
         state_path.write_text(json.dumps({"passed_tree": tree}))
+        if skipped:
+            warning = "Checks skipped: " + "; ".join(skipped)
+            print(json.dumps({"systemMessage": warning}))
         return 0
 
     attempts += 1

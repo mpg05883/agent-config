@@ -34,8 +34,11 @@ def main() -> int:
     if base is None:
         return 0
     files = done_check.list_changed_files(root, base, tree)
-    problems = done_check.run_checks(root, files) if files else []
+    skipped: list[str] = []
+    problems = done_check.run_checks(root, files, skipped) if files else []
     if not problems:
+        if skipped:
+            print("Checks skipped: " + "; ".join(skipped), file=sys.stderr)
         return 0
     report = "\n\n".join(problems)
     print(
