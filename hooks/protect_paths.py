@@ -139,7 +139,7 @@ def is_protected_below(path: Path, root: Path, parts: tuple[str, ...]) -> bool:
     """Judge an existing path by its parts below one repo root."""
     lowered = [part.lower() for part in parts]
     if lowered and lowered[0] in PROTECTED_TOPS:
-        return True
+        return not is_restorable_worktree(root)
     if "checkpoints" in lowered:
         return True
     if lowered[:1] == ["experiments"] and lowered[2:3] == ["results"]:
@@ -296,6 +296,20 @@ def find_links(folder: Path) -> list[str]:
         return []
     result = worktree_links.scan_worktree(str(folder))
     return [link.path for link in result.links if Path(link.path).is_dir()]
+
+
+def is_restorable_worktree(root: Path) -> bool:
+    """Return True if every file under a worktree's ``data/`` is restorable.
+
+    That holds for a linked worktree with no folder links and nothing
+    changed, untracked or ignored under ``data/``, ``checkpoints/`` or
+    ``experiments/*/results/``. Its ``data/`` is then only tracked files,
+    such as ``.gitkeep``, which come back from the repo. A link or any
+    other file could be real data, so those still ask.
+    """
+    if not (root / ".git").is_file():  # Only a linked worktree.
+        return False
+    return not find_links(root) and not holds_untracked_data(root)
 
 
 def read_words(segment: str) -> list[str]:

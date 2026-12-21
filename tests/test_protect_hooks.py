@@ -422,8 +422,33 @@ def test_removing_a_worktree_with_changed_data_asks(repo, plain_tree):
     assert judge(repo, f"rm -rf {plain_tree.as_posix()}") == "ask"
 
 
-def test_deleting_data_inside_a_plain_worktree_still_asks(repo, plain_tree):
+def test_deleting_data_inside_a_plain_worktree_runs(repo, plain_tree):
+    """Tracked, unchanged files come back from the repo, so nothing is lost."""
+    assert judge(repo, f"rm -rf {plain_tree.as_posix()}/data") is None
+
+
+@pytest.mark.parametrize(
+    "name",
+    (
+        "data/raw/new.csv",
+        "checkpoints/new.pt",
+        "experiments/one/results/new.csv",
+    ),
+)
+def test_deleting_data_in_a_worktree_with_untracked_data_asks(
+    repo, plain_tree, name
+):
+    (plain_tree / name).write_text("2\n", encoding="utf-8")
     assert judge(repo, f"rm -rf {plain_tree.as_posix()}/data") == "ask"
+
+
+def test_deleting_changed_data_in_a_worktree_asks(repo, plain_tree):
+    (plain_tree / "data/raw/x.csv").write_text("2\n", encoding="utf-8")
+    assert judge(repo, f"rm -rf {plain_tree.as_posix()}/data") == "ask"
+
+
+def test_deleting_data_in_a_worktree_with_links_asks(repo, linked):
+    assert judge(repo, f"rm -rf {linked.as_posix()}/data") == "ask"
 
 
 def test_the_main_checkout_with_data_still_asks(repo):
