@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
 """PreToolUse hook for Claude Code, Antigravity and Codex.
 
-Denies two kinds of call:
+Denies three kinds of call:
 
 - ``git commit --no-verify``, which would skip the repo's git hooks.
 - A call that opens a pull request (``gh pr create``, ``gh_pr.py create``
   or a ``create_pull_request`` MCP tool), until the deslop skill has run.
   It has run when a receipt matches the current code and the transcript
   shows the skill. Codex needs only the receipt.
+- A call that opens a pull request into ``main`` while the branch has a
+  committed ``.md`` file with "handoff" in its name, in any capitalization.
 
 Codex is registered with ``--agent codex``.
 """
@@ -82,6 +84,9 @@ COMMIT_VALUE_OPTIONS = (
     "--template",
     "--trailer",
 )
+PROTECTED_BASE = "main"
+# gh pr create options whose value could look like a --base option.
+TEXT_OPTIONS = ("-t", "--title", "-b", "--body", "-F", "--body-file")
 
 
 def strip_data_blocks(cmd: str) -> str:
@@ -331,6 +336,190 @@ def find_command_dir(
     return cwd, None
 
 
+def read_option(words: list[str], long: str, short: str) -> str | None:
+    """Return the last value a command gives an option.
+
+    Args:
+        words: The command's words, quotes kept.
+        long: The option's long name, such as "--base".
+        short: The option's short name, such as "-B".
+
+    Returns:
+        The value without its quotes, or None if the option is not given.
+    """
+    value = None
+    rest = iter(words)
+    for word in rest:
+        if word in (long, short):
+            value = next(rest, "").strip("\"'")
+        elif word.startswith(f"{long}="):
+            value = word[len(long) + 1 :].strip("\"'")
+        elif word.startswith(short) and not word.startswith("--"):
+            value = word[len(short) :].lstrip("=").strip("\"'")
+        elif word in TEXT_OPTIONS:
+            next(rest, None)
+    return value
+
+
+def merge_readings(readings: list[list[tuple]]) -> list[tuple]:
+    """Join the PR targets found by each reading of one shell line.
+
+    The wrong dialect cuts a command at a line continuation and loses the
+    options after it. So a target is dropped when the other reading of the
+    same command has all it names and more. Readings that find different
+    numbers of commands cannot be paired, so all their targets are kept.
+
+    Args:
+        readings: For each reading, one tuple per PR command, in order. A
+            None in a tuple is a value the reading did not find.
+
+    Returns:
+        The tuples to check.
+    """
+    if len({len(found) for found in readings}) > 1:
+        return [target for found in readings for target in found]
+
+    def is_cut_short(target: tuple, other: tuple) -> bool:
+        return target != other and all(
+            a is None or a == b for a, b in zip(target, other, strict=True)
+        )
+
+    return [
+        target
+        for group in zip(*readings, strict=True)
+        for target in group
+        if not any(is_cut_short(target, other) for other in group)
+    ]
+
+
+def find_pr_targets(
+    tool: str, args: dict, command: str, dialect: str | None
+) -> list[tuple[str | None, str | None]]:
+    """Return the (base, head) of each pull request a call would open.
+
+    Args:
+        tool: The tool's name.
+        args: The tool's arguments.
+        command: The shell line, or "" for a tool that runs none.
+        dialect: "posix", "powershell" or None if unknown.
+
+    Returns:
+        One pair per pull request. None means the call does not name it.
+    """
+    if is_pr_create_tool(tool, args):
+        # A generic MCP tool nests the real arguments, maybe as JSON text.
+        nested = args.get("Arguments") or args.get("arguments") or args
+        if isinstance(nested, str):
+            try:
+                nested = json.loads(nested)
+            except ValueError:
+                nested = {}
+        if not isinstance(nested, dict):
+            nested = {}
+        # Antigravity passes string arguments JSON-quoted.
+        base, head = (
+            decode_quoted(value) if isinstance(value, str) else None
+            for value in (nested.get("base"), nested.get("head"))
+        )
+        return [(base, head)]
+    readings = []
+    for segments in parse_commands(command, dialect):
+        found = []
+        for segment in filter(is_pr_create_segment, segments):
+            words = WORD_RE.findall(PREFIX_RE.sub("", segment, count=1))
+            found.append(
+                (
+                    read_option(words, "--base", "-B"),
+                    read_option(words, "--head", "-H"),
+                    # gh_pr.py has its own default base.
+                    PROTECTED_BASE
+                    if SEGMENT_SCRIPT_RE.match(segment)
+                    else None,
+                )
+            )
+        readings.append(found)
+    return [
+        (default if base is None else base, head)
+        for base, head, default in merge_readings(readings)
+    ]
+
+
+def is_handoff_note(name: str) -> bool:
+    """Check whether a committed file is a handoff note.
+
+    Args:
+        name: The file's path in the repository, with "/" separators.
+
+    Returns:
+        True for a ``.md`` file with "handoff" in its name, in any case.
+    """
+    lowered = name.rsplit("/", 1)[-1].lower()
+    return lowered.endswith(".md") and "handoff" in lowered
+
+
+def find_handoff_notes(root: Path, head: str | None) -> list[str]:
+    """Return the handoff notes committed on a pull request's branch.
+
+    Both the local branch and its pushed copy are read, so a removal counts
+    only once it is committed and pushed.
+
+    Args:
+        root: The top folder of the repository.
+        head: The branch the call names, or None for the current one.
+
+    Returns:
+        The paths of the notes, sorted.
+    """
+    branch = (head or "").split(":")[-1]
+    if not branch or "$" in branch:
+        branch = hook_io.run_git(root, "branch", "--show-current") or ""
+    refs = [f"refs/heads/{branch}", f"refs/remotes/origin/{branch}"]
+    if not head:
+        refs.append("HEAD")
+    notes = set()
+    for ref in refs:
+        listing = hook_io.run_git(
+            root, "ls-tree", "-r", "-z", "--name-only", ref
+        )
+        notes.update(filter(is_handoff_note, (listing or "").split("\0")))
+    return sorted(notes)
+
+
+def find_handoff_problem(
+    repo_dir: Path, targets: list[tuple[str | None, str | None]]
+) -> str | None:
+    """Check the branches of pull requests into main for handoff notes.
+
+    Args:
+        repo_dir: A folder in the repository the pull requests come from.
+        targets: The (base, head) of each pull request, from
+            ``find_pr_targets``.
+
+    Returns:
+        Why a pull request must wait, or None if all may open.
+    """
+    root = hook_io.find_repo_root(repo_dir)
+    if root is None:
+        return None
+    for base, head in targets:
+        if not base:
+            ref = hook_io.run_git(
+                root, "symbolic-ref", "refs/remotes/origin/HEAD"
+            )
+            base = (ref or "").removeprefix("refs/remotes/origin/")
+        # An unknown or unexpanded base could be main.
+        if base and "$" not in base and base != PROTECTED_BASE:
+            continue
+        notes = find_handoff_notes(root, head)
+        if notes:
+            return (
+                f"Pre-PR handoff gate: this pull request targets "
+                f"{PROTECTED_BASE} and the branch has {', '.join(notes)}. "
+                "Remove them with `git rm`, commit, push and retry."
+            )
+    return None
+
+
 def read_entries(path: Path):
     """Yield the JSON objects of a transcript that mention deslop."""
     with path.open(encoding="utf-8", errors="replace") as handle:
@@ -503,7 +692,11 @@ def main(argv: list[str]) -> int:
                 "path and retry."
             )
         else:
-            reason = find_deslop_problem(agent, repo_dir, transcript)
+            # Before deslop, since removing a note outdates its receipt.
+            targets = find_pr_targets(tool, args, command, dialect)
+            reason = find_handoff_problem(
+                repo_dir, targets
+            ) or find_deslop_problem(agent, repo_dir, transcript)
     # Other calls get no output. Antigravity documents "allow" as
     # auto-approving, while empty output keeps its own permission check.
     if reason:
