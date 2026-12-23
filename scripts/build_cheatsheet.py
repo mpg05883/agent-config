@@ -14,9 +14,12 @@ if it has none, with its own description. A SUMMARIES entry wins over
 import html
 import os
 import re
+import subprocess
 import sys
 from datetime import datetime
 from pathlib import Path
+
+REPO_URL = "https://github.com/mpg05883/agent-config/blob/main"
 
 # group -> skill -> (use it when, what it does)
 SUMMARIES = {
@@ -219,6 +222,7 @@ th,td{text-align:left;vertical-align:top;padding:7px 10px;border-bottom:1px \
 solid var(--line)}
 .group th{background:var(--band)}code{font:13px \
 ui-monospace,Consolas,monospace;white-space:nowrap}
+a{color:var(--accent)}.gh{margin-left:6px;text-decoration:none}
 .who{font-size:12px;white-space:nowrap;color:var(--muted)}
 .who.you{background:var(--accent);color:var(--on);padding:2px \
 7px;border-radius:99px}
@@ -292,7 +296,26 @@ def category(front):
     return re.sub(r"\s+#.*$", "", match[1]).strip().strip("\"'").strip()
 
 
-def render_row(name, front, content, when, what, full):
+def tracked_skills(skills_dir):
+    """Return the skills whose SKILL.md git tracks. Others have no file on
+    GitHub, so they get no link."""
+    try:
+        result = subprocess.run(
+            ["git", "-C", str(skills_dir), "ls-files", "-z", "--", "."],
+            capture_output=True,
+            encoding="utf-8",
+            check=True,
+        )
+    except (OSError, subprocess.CalledProcessError):
+        return set()
+    return {
+        path.removesuffix("/SKILL.md")
+        for path in result.stdout.split("\0")
+        if path.endswith("/SKILL.md")
+    }
+
+
+def render_row(name, front, content, when, what, full, linked):
     locked = re.search(r"^disable-model-invocation:[ \t]*true\b", front, re.M)
     who = (
         '<span class="who you">You only</span>'
@@ -301,13 +324,24 @@ def render_row(name, front, content, when, what, full):
     )
     n, when, what = map(html.escape, (name, when, what))
     cells = f"<td>{who}</td><td>{when}</td><td>{what}</td></tr>"
+    url = html.escape(f"{REPO_URL}/skills/{name}/SKILL.md")
+    link = f'<a href="{url}" target="_blank" rel="noopener"'
     if not full:
-        row = f'<tr class="s"><td><code>/{n}</code></td>{cells}'
+        label = f"<code>/{n}</code>"
+        if linked:
+            label = f"{link}>{label}</a>"
+        row = f'<tr class="s"><td>{label}</td>{cells}'
         return row, bool(locked)
+    # The name already opens the row, so the link sits beside it.
+    source = (
+        f' {link} class="gh" aria-label="/{n} on GitHub">↗</a>'
+        if linked
+        else ""
+    )
     return (
         f'<tr class="s"><td><button type="button" class="t" '
         f'aria-expanded="false" aria-controls="d-{n}">'
-        f"<code>/{n}</code></button></td>{cells}\n"
+        f"<code>/{n}</code></button>{source}</td>{cells}\n"
         f'<tr class="d" id="d-{n}" hidden><td colspan="4"><h2>Front '
         f"matter</h2><pre>{html.escape(front)}</pre>"
         f"<h2>Content</h2><pre>{html.escape(content)}</pre></td></tr>"
@@ -350,13 +384,16 @@ def build(skills_dir, full=True, updated=""):
         target[name] = ("Not summarized yet", what)
     groups["Uncategorized"] = uncategorized
 
+    tracked = tracked_skills(skills_dir)
     bodies, locked_count = [], 0
     for title, entries in groups.items():
         rows = []
         for name, (when, what) in entries.items():
             if name not in skills:
                 continue
-            row, locked = render_row(name, *skills[name], when, what, full)
+            row, locked = render_row(
+                name, *skills[name], when, what, full, name in tracked
+            )
             rows.append(row)
             locked_count += locked
         if rows:
