@@ -30,7 +30,8 @@ SUMMARIES = {
     "build_cheatsheet.py": ("Rebuilds the skill cheat sheet", "No"),
     "build_hooks_page.py": ("Rebuilds this page", "No"),
     "pre_shell.py": (
-        "Denies commit --no-verify. Holds a PR until deslop has run",
+        "Denies commit --no-verify. Holds a PR until deslop has run "
+        "and, into main, handoff notes are gone",
         "Yes",
     ),
     "post_edit.py": (
