@@ -22,6 +22,8 @@ AGENTS_DIR = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(AGENTS_DIR / "scripts"))
 import register_hooks  # noqa: E402
 
+REPO_URL = "https://github.com/mpg05883/agent-config/blob/main"
+
 # script -> (what it does, can it block)
 SUMMARIES = {
     "link_skills.py": ("Links shared skills into Claude Code", "No"),
@@ -82,14 +84,15 @@ content="width=device-width,initial-scale=1">
 each one fires, which agents run it and whether it can block. A table \
 followed by the details of each hook.">
 <style>
-:root{--bg:#f7f9fb;--fg:#17212b;--muted:#586776;--line:#d5dde5;--band:#e8eef4}
+:root{--bg:#f7f9fb;--fg:#17212b;--muted:#586776;--line:#d5dde5;--band:#e8eef4;--accent:#0b6e8a}
 @media \
-(prefers-color-scheme:dark){:root{--bg:#10161c;--fg:#e4ebf2;--muted:#98a8b8;--line:#2a3743;--band:#1a242e;color-scheme:dark}}
+(prefers-color-scheme:dark){:root{--bg:#10161c;--fg:#e4ebf2;--muted:#98a8b8;--line:#2a3743;--band:#1a242e;--accent:#5cc4df;color-scheme:dark}}
 body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.45 \
 system-ui,sans-serif}
 main{max-width:1000px;margin:auto;padding:24px 16px}
 h1{margin:0 0 4px;font-size:24px}h2{margin:28px 0 8px;font-size:17px}
 p{margin:0 0 16px;color:var(--muted)}
+a{color:var(--accent)}
 .wrap{overflow-x:auto}table{border-collapse:collapse;width:100%;min-width:620px}
 th,td{text-align:left;vertical-align:top;padding:7px 10px;border-bottom:1px \
 solid var(--line)}
@@ -147,14 +150,28 @@ def find_script(command: str) -> str:
     return next(Path(w).name for w in words if w.endswith(".py"))
 
 
-def read_docstring(agents_dir: Path, script: str) -> str:
-    """Return the module docstring of a hook script, or an empty string."""
+def find_source(agents_dir: Path, script: str) -> str:
+    """Return the repo path of a hook script, or an empty string."""
     for folder in ("hooks", "scripts"):
-        path = agents_dir / folder / script
-        if path.is_file():
-            tree = ast.parse(path.read_text(encoding="utf-8-sig"))
-            return ast.get_docstring(tree) or ""
+        if (agents_dir / folder / script).is_file():
+            return f"{folder}/{script}"
     return ""
+
+
+def read_docstring(agents_dir: Path, source: str) -> str:
+    """Return the module docstring of a hook script, or an empty string."""
+    if not source:
+        return ""
+    tree = ast.parse((agents_dir / source).read_text(encoding="utf-8-sig"))
+    return ast.get_docstring(tree) or ""
+
+
+def render_link(source: str, label: str) -> str:
+    """Return ``label`` linked to ``source`` on GitHub, if there is one."""
+    if not source:
+        return label
+    url = html.escape(f"{REPO_URL}/{source}")
+    return f'<a href="{url}" target="_blank" rel="noopener">{label}</a>'
 
 
 def list_git_checks(agents_dir: Path) -> list[str]:
@@ -182,7 +199,8 @@ def build(agents_dir: Path, updated: str = "") -> str:
     """
     rows, details = [], []
     for script, info in collect_hooks(agents_dir).items():
-        docstring = read_docstring(agents_dir, script)
+        source = find_source(agents_dir, script)
+        docstring = read_docstring(agents_dir, source)
         first_line = docstring.split("\n", 1)[0]
         what, blocks = SUMMARIES.get(script, (first_line, "Not stated"))
         cells = (
@@ -193,15 +211,19 @@ def build(agents_dir: Path, updated: str = "") -> str:
         )
         name = html.escape(script)
         rows.append(
-            f"<tr><td><code>{name}</code></td>"
+            f"<tr><td>{render_link(source, f'<code>{name}</code>')}</td>"
             + "".join(f"<td>{html.escape(cell)}</td>" for cell in cells)
             + "</tr>"
         )
-        details.append(f"<h2>{name}</h2>\n<pre>{html.escape(docstring)}</pre>")
+        details.append(
+            f"<h2>{render_link(source, name)}</h2>\n"
+            f"<pre>{html.escape(docstring)}</pre>"
+        )
     checks = list_git_checks(agents_dir)
     if checks:
         details.append(
-            "<h2>Git pre-commit hook (~/.agents)</h2>\n<pre>"
+            f"<h2>{render_link('.githooks/pre-commit', 'Git pre-commit hook')}"
+            " (~/.agents)</h2>\n<pre>"
             f"{html.escape(chr(10).join(checks))}</pre>"
         )
     # Details go last so that a docstring holding a placeholder stays as is.

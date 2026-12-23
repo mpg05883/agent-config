@@ -3,35 +3,36 @@
 <title>Your hooks</title>
 <meta name="claude:search" content="An overview of coding agent hooks: when each one fires, which agents run it and whether it can block. A table followed by the details of each hook.">
 <style>
-:root{--bg:#f7f9fb;--fg:#17212b;--muted:#586776;--line:#d5dde5;--band:#e8eef4}
-@media (prefers-color-scheme:dark){:root{--bg:#10161c;--fg:#e4ebf2;--muted:#98a8b8;--line:#2a3743;--band:#1a242e;color-scheme:dark}}
+:root{--bg:#f7f9fb;--fg:#17212b;--muted:#586776;--line:#d5dde5;--band:#e8eef4;--accent:#0b6e8a}
+@media (prefers-color-scheme:dark){:root{--bg:#10161c;--fg:#e4ebf2;--muted:#98a8b8;--line:#2a3743;--band:#1a242e;--accent:#5cc4df;color-scheme:dark}}
 body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.45 system-ui,sans-serif}
 main{max-width:1000px;margin:auto;padding:24px 16px}
 h1{margin:0 0 4px;font-size:24px}h2{margin:28px 0 8px;font-size:17px}
 p{margin:0 0 16px;color:var(--muted)}
+a{color:var(--accent)}
 .wrap{overflow-x:auto}table{border-collapse:collapse;width:100%;min-width:620px}
 th,td{text-align:left;vertical-align:top;padding:7px 10px;border-bottom:1px solid var(--line)}
 th{background:var(--band)}code,pre{font:13px/1.5 ui-monospace,Consolas,monospace}
 pre{margin:0;padding:10px;background:var(--band);border-radius:6px;white-space:pre-wrap;overflow-wrap:anywhere}
 </style></head><body><main>
 <h1>Your hooks</h1>
-<p>Last updated: 2026-12-22 20:14 Pacific Standard Time</p>
+<p>Last updated: 2026-12-22 20:52 Pacific Standard Time</p>
 <p>A hook is a command that runs by itself at a fixed moment.</p>
 <div class="wrap"><table><thead><tr><th>Hook</th><th>Fires</th><th>Agents</th><th>Can block</th><th>What it does</th></tr></thead><tbody>
-<tr><td><code>link_skills.py</code></td><td>Session starts</td><td>Claude Code</td><td>No</td><td>Links shared skills into Claude Code</td></tr>
-<tr><td><code>build_cheatsheet.py</code></td><td>Session starts</td><td>Claude Code</td><td>No</td><td>Rebuilds the skill cheat sheet</td></tr>
-<tr><td><code>build_hooks_page.py</code></td><td>Session starts</td><td>Claude Code</td><td>No</td><td>Rebuilds this page</td></tr>
-<tr><td><code>cleanup_merged.py</code></td><td>Session starts</td><td>Claude Code, Antigravity, Codex</td><td>No</td><td>Deletes merged branches and worktrees. Off until --enable is run</td></tr>
-<tr><td><code>pre_shell.py</code></td><td>Before a tool call</td><td>Claude Code, Antigravity, Codex</td><td>Yes</td><td>Denies commit --no-verify. Holds a PR until deslop has run and, into main, handoff notes are gone</td></tr>
-<tr><td><code>protect_paths.py</code></td><td>Before a tool call</td><td>Claude Code, Antigravity, Codex</td><td>Yes</td><td>Guards data, results, checkpoints and linked worktrees</td></tr>
-<tr><td><code>protect_runs.py</code></td><td>Before a tool call</td><td>Claude Code, Antigravity, Codex</td><td>Yes</td><td>Asks before --real and large job arrays</td></tr>
-<tr><td><code>post_edit.py</code></td><td>After a tool call</td><td>Claude Code, Antigravity, Codex</td><td>Sends errors back</td><td>Formats Python, wraps comments, checks line length</td></tr>
-<tr><td><code>done_check.py</code></td><td>Agent stops</td><td>Claude Code, Antigravity, Codex</td><td>Yes, 3 tries</td><td>Runs ruff and the repo&#x27;s tests on changed code</td></tr>
-<tr><td><code>publish_check.py</code></td><td>Agent stops</td><td>Claude Code</td><td>Once per change</td><td>Asks Claude to republish a changed page</td></tr>
-<tr><td><code>task_check.py</code></td><td>A task is marked done</td><td>Claude Code</td><td>Yes, exit 2</td><td>Runs ruff and the repo&#x27;s tests when a task is marked done</td></tr>
-<tr><td><code>approve_prompt.py</code></td><td>You send a message</td><td>Codex</td><td>No</td><td>Records your approve reply for a held Codex command</td></tr>
+<tr><td><a href="https://github.com/mpg05883/agent-config/blob/main/scripts/link_skills.py" target="_blank" rel="noopener"><code>link_skills.py</code></a></td><td>Session starts</td><td>Claude Code</td><td>No</td><td>Links shared skills into Claude Code</td></tr>
+<tr><td><a href="https://github.com/mpg05883/agent-config/blob/main/scripts/build_cheatsheet.py" target="_blank" rel="noopener"><code>build_cheatsheet.py</code></a></td><td>Session starts</td><td>Claude Code</td><td>No</td><td>Rebuilds the skill cheat sheet</td></tr>
+<tr><td><a href="https://github.com/mpg05883/agent-config/blob/main/scripts/build_hooks_page.py" target="_blank" rel="noopener"><code>build_hooks_page.py</code></a></td><td>Session starts</td><td>Claude Code</td><td>No</td><td>Rebuilds this page</td></tr>
+<tr><td><a href="https://github.com/mpg05883/agent-config/blob/main/hooks/cleanup_merged.py" target="_blank" rel="noopener"><code>cleanup_merged.py</code></a></td><td>Session starts</td><td>Claude Code, Antigravity, Codex</td><td>No</td><td>Deletes merged branches and worktrees. Off until --enable is run</td></tr>
+<tr><td><a href="https://github.com/mpg05883/agent-config/blob/main/hooks/pre_shell.py" target="_blank" rel="noopener"><code>pre_shell.py</code></a></td><td>Before a tool call</td><td>Claude Code, Antigravity, Codex</td><td>Yes</td><td>Denies commit --no-verify. Holds a PR until deslop has run and, into main, handoff notes are gone</td></tr>
+<tr><td><a href="https://github.com/mpg05883/agent-config/blob/main/hooks/protect_paths.py" target="_blank" rel="noopener"><code>protect_paths.py</code></a></td><td>Before a tool call</td><td>Claude Code, Antigravity, Codex</td><td>Yes</td><td>Guards data, results, checkpoints and linked worktrees</td></tr>
+<tr><td><a href="https://github.com/mpg05883/agent-config/blob/main/hooks/protect_runs.py" target="_blank" rel="noopener"><code>protect_runs.py</code></a></td><td>Before a tool call</td><td>Claude Code, Antigravity, Codex</td><td>Yes</td><td>Asks before --real and large job arrays</td></tr>
+<tr><td><a href="https://github.com/mpg05883/agent-config/blob/main/hooks/post_edit.py" target="_blank" rel="noopener"><code>post_edit.py</code></a></td><td>After a tool call</td><td>Claude Code, Antigravity, Codex</td><td>Sends errors back</td><td>Formats Python, wraps comments, checks line length</td></tr>
+<tr><td><a href="https://github.com/mpg05883/agent-config/blob/main/hooks/done_check.py" target="_blank" rel="noopener"><code>done_check.py</code></a></td><td>Agent stops</td><td>Claude Code, Antigravity, Codex</td><td>Yes, 3 tries</td><td>Runs ruff and the repo&#x27;s tests on changed code</td></tr>
+<tr><td><a href="https://github.com/mpg05883/agent-config/blob/main/hooks/publish_check.py" target="_blank" rel="noopener"><code>publish_check.py</code></a></td><td>Agent stops</td><td>Claude Code</td><td>Once per change</td><td>Asks Claude to republish a changed page</td></tr>
+<tr><td><a href="https://github.com/mpg05883/agent-config/blob/main/hooks/task_check.py" target="_blank" rel="noopener"><code>task_check.py</code></a></td><td>A task is marked done</td><td>Claude Code</td><td>Yes, exit 2</td><td>Runs ruff and the repo&#x27;s tests when a task is marked done</td></tr>
+<tr><td><a href="https://github.com/mpg05883/agent-config/blob/main/hooks/approve_prompt.py" target="_blank" rel="noopener"><code>approve_prompt.py</code></a></td><td>You send a message</td><td>Codex</td><td>No</td><td>Records your approve reply for a held Codex command</td></tr>
 </tbody></table></div>
-<h2>link_skills.py</h2>
+<h2><a href="https://github.com/mpg05883/agent-config/blob/main/scripts/link_skills.py" target="_blank" rel="noopener">link_skills.py</a></h2>
 <pre>Link every skill in ~/.agents/skills into ~/.claude/skills.
 
 Run by a Claude Code SessionStart hook, and by setup.sh with explicit
@@ -44,7 +45,7 @@ rights only in Developer Mode, so there the script falls back to a
 junction when the symlink is refused. Prints nothing and never raises,
 because SessionStart output enters the context: a skill that fails to
 link is skipped and retried on the next run.</pre>
-<h2>build_cheatsheet.py</h2>
+<h2><a href="https://github.com/mpg05883/agent-config/blob/main/scripts/build_cheatsheet.py" target="_blank" rel="noopener">build_cheatsheet.py</a></h2>
 <pre>Build docs/skill-cheat-sheet.html from the skills in ~/.agents/skills.
 
 Run by a Claude Code SessionStart hook that setup.sh registers. Takes optional
@@ -55,7 +56,7 @@ enters the context. A skill missing from SUMMARIES is listed under the
 heading named by its `category:` front matter field, or under &quot;Uncategorized&quot;
 if it has none, with its own description. A SUMMARIES entry wins over
 `category:`.</pre>
-<h2>build_hooks_page.py</h2>
+<h2><a href="https://github.com/mpg05883/agent-config/blob/main/scripts/build_hooks_page.py" target="_blank" rel="noopener">build_hooks_page.py</a></h2>
 <pre>Build docs/hooks.html from what scripts/register_hooks.py installs.
 
 Run by a Claude Code SessionStart hook. Takes an optional `OUTPUT`
@@ -63,7 +64,7 @@ argument. Prints nothing, because SessionStart output enters the context.
 Events and agents come from register_hooks.py, and each hook&#x27;s details come
 from its module docstring. Its &quot;Last updated&quot; time moves only when the rest
 of the page changes.</pre>
-<h2>cleanup_merged.py</h2>
+<h2><a href="https://github.com/mpg05883/agent-config/blob/main/hooks/cleanup_merged.py" target="_blank" rel="noopener">cleanup_merged.py</a></h2>
 <pre>SessionStart hook: delete branches and worktrees that have merged.
 
 A branch counts as merged when a merged pull request has its name and last
@@ -75,7 +76,7 @@ it would do in the current repo.
 
 Usage:
     cleanup_merged.py [--agent codex|agy] [--preview | --enable | --disable]</pre>
-<h2>pre_shell.py</h2>
+<h2><a href="https://github.com/mpg05883/agent-config/blob/main/hooks/pre_shell.py" target="_blank" rel="noopener">pre_shell.py</a></h2>
 <pre>PreToolUse hook for Claude Code, Antigravity and Codex.
 
 Denies three kinds of call:
@@ -89,7 +90,7 @@ Denies three kinds of call:
   committed ``.md`` file with &quot;handoff&quot; in its name, in any capitalization.
 
 Codex is registered with ``--agent codex``.</pre>
-<h2>protect_paths.py</h2>
+<h2><a href="https://github.com/mpg05883/agent-config/blob/main/hooks/protect_paths.py" target="_blank" rel="noopener">protect_paths.py</a></h2>
 <pre>PreToolUse hook: protect data, results, checkpoints and worktrees.
 
 - Changing an existing file under the repo&#x27;s ``data/`` folder is denied.
@@ -104,12 +105,12 @@ Codex is registered with ``--agent codex``.</pre>
 
 It reads the command text, so a script that writes into ``data/`` is not
 caught.</pre>
-<h2>protect_runs.py</h2>
+<h2><a href="https://github.com/mpg05883/agent-config/blob/main/hooks/protect_runs.py" target="_blank" rel="noopener">protect_runs.py</a></h2>
 <pre>PreToolUse hook: ask the user before an expensive run.
 
 Asks for a command with ``--real``, and for ``sbatch --array`` with more
 than 10 tasks.</pre>
-<h2>post_edit.py</h2>
+<h2><a href="https://github.com/mpg05883/agent-config/blob/main/hooks/post_edit.py" target="_blank" rel="noopener">post_edit.py</a></h2>
 <pre>PostToolUse hook for Claude Code, Antigravity and Codex.
 
 Chains Python edit hygiene in order (no race conditions):
@@ -120,7 +121,7 @@ Chains Python edit hygiene in order (no race conditions):
 
 Skips non-.py files and anything under the top-level data/ folder. Passes
 if ruff is unavailable.</pre>
-<h2>done_check.py</h2>
+<h2><a href="https://github.com/mpg05883/agent-config/blob/main/hooks/done_check.py" target="_blank" rel="noopener">done_check.py</a></h2>
 <pre>Stop hook for Claude Code, Antigravity and Codex.
 
 Runs ruff on the .py files changed since its last pass, and the repo&#x27;s test
@@ -133,7 +134,7 @@ triggers the test command::
 A failure goes back to the agent up to 3 times. After that the user is told
 what still fails. Files stay in the set until a run passes. The first run
 compares with ``origin/main``.</pre>
-<h2>publish_check.py</h2>
+<h2><a href="https://github.com/mpg05883/agent-config/blob/main/hooks/publish_check.py" target="_blank" rel="noopener">publish_check.py</a></h2>
 <pre>Stop hook for Claude Code that keeps two claude.ai artifacts current.
 
 A hook cannot publish an artifact itself. When a generated page differs
@@ -146,7 +147,7 @@ The record lives in this repo&#x27;s git dir. A clone with no record has never
 published, so it is never asked: it could overwrite the artifacts with
 older pages. Run ``--mark`` there once to turn it on. Headless
 ``claude -p`` runs are skipped, because they have no publishing tool.</pre>
-<h2>task_check.py</h2>
+<h2><a href="https://github.com/mpg05883/agent-config/blob/main/hooks/task_check.py" target="_blank" rel="noopener">task_check.py</a></h2>
 <pre>TaskCompleted hook for Claude Code.
 
 Runs the same checks as done_check.py (ruff on the changed .py files, plus the
@@ -156,12 +157,12 @@ sends the report back to the agent. Exit code 1 would not block. A check that
 could not run (no ruff, Python older than 3.11, a command that failed to
 start) is noted on stderr and does not block. Unlike done_check.py it never
 writes the pass state, so the Stop hook still sees every change.</pre>
-<h2>approve_prompt.py</h2>
+<h2><a href="https://github.com/mpg05883/agent-config/blob/main/hooks/approve_prompt.py" target="_blank" rel="noopener">approve_prompt.py</a></h2>
 <pre>UserPromptSubmit hook for Codex: record that the user replied approve.
 
 Only the user&#x27;s own message reaches this hook. It approves the one command
 that a protect hook is holding for this session, and prints nothing.</pre>
-<h2>Git pre-commit hook (~/.agents)</h2>
+<h2><a href="https://github.com/mpg05883/agent-config/blob/main/.githooks/pre-commit" target="_blank" rel="noopener">Git pre-commit hook</a> (~/.agents)</h2>
 <pre>uv run ruff check
 uv run ruff format --check
 uv run pytest -q</pre>
