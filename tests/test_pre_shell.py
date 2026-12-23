@@ -483,6 +483,36 @@ def test_pr_into_another_branch_keeps_the_note(command, handoff_repo):
     assert run_codex_pr(command, handoff_repo) == {}
 
 
+@pytest.mark.parametrize(
+    "command",
+    (
+        "gh pr create \\\n  --base dev --fill",
+        "gh pr create `\n  --base dev --fill",
+        "gh pr create \\\r\n  -B dev",
+        "gh pr create --head feat \\\n  --base dev",
+        "python gh_pr.py create \\\n  --base dev",
+        "python gh_pr.py create `\n  --base dev",
+    ),
+)
+def test_multiline_pr_into_another_branch_keeps_the_note(
+    command, handoff_repo
+):
+    assert run_codex_pr(command, handoff_repo) == {}
+
+
+@pytest.mark.parametrize(
+    "command",
+    (
+        "gh pr create \\\n  --base main",
+        "gh pr create `\n  --fill",
+        "gh pr create --base dev; gh pr create --fill",
+        "cd \\\ngh pr create --fill",
+    ),
+)
+def test_multiline_pr_into_main_is_still_denied(command, handoff_repo):
+    assert is_denied(run_codex_pr(command, handoff_repo))
+
+
 def test_default_branch_is_the_base_when_none_is_given(handoff_repo):
     git(
         handoff_repo,

@@ -353,6 +353,30 @@ def read_option(words: list[str], long: str, short: str) -> str | None:
     return value
 
 
+def merge_readings(readings: list[list[tuple]]) -> list[tuple]:
+    """Join the PR targets found by each reading of one shell line.
+
+    The wrong dialect cuts a command at a line continuation and loses the
+    options after it. So a target is dropped when the other reading of the
+    same command has all it names and more. Readings that find different
+    numbers of commands cannot be paired, so all their targets are kept.
+    """
+    if len({len(found) for found in readings}) > 1:
+        return [target for found in readings for target in found]
+
+    def is_cut_short(target: tuple, other: tuple) -> bool:
+        return target != other and all(
+            a is None or a == b for a, b in zip(target, other, strict=True)
+        )
+
+    return [
+        target
+        for group in zip(*readings, strict=True)
+        for target in group
+        if not any(is_cut_short(target, other) for other in group)
+    ]
+
+
 def find_pr_targets(
     tool: str, args: dict, command: str, dialect: str | None
 ) -> list[tuple[str | None, str | None]]:
@@ -378,15 +402,26 @@ def find_pr_targets(
         if not isinstance(nested, dict):
             nested = {}
         return [(nested.get("base"), nested.get("head"))]
-    targets = []
+    readings = []
     for segments in parse_commands(command, dialect):
+        found = []
         for segment in filter(is_pr_create_segment, segments):
             words = WORD_RE.findall(PREFIX_RE.sub("", segment, count=1))
-            base = read_option(words, "--base", "-B")
-            if base is None and SEGMENT_SCRIPT_RE.match(segment):
-                base = PROTECTED_BASE  # gh_pr.py's own default.
-            targets.append((base, read_option(words, "--head", "-H")))
-    return targets
+            found.append(
+                (
+                    read_option(words, "--base", "-B"),
+                    read_option(words, "--head", "-H"),
+                    # gh_pr.py has its own default base.
+                    PROTECTED_BASE
+                    if SEGMENT_SCRIPT_RE.match(segment)
+                    else None,
+                )
+            )
+        readings.append(found)
+    return [
+        (default if base is None else base, head)
+        for base, head, default in merge_readings(readings)
+    ]
 
 
 def run_git(root: Path, *args: str) -> str:
