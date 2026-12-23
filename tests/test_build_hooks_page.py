@@ -43,6 +43,12 @@ class BuildHooksPageTest(unittest.TestCase):
         self.assertIn("uv run pytest -q", page)
         self.assertIn('name="claude:search"', page)
 
+    def test_every_registered_hook_has_a_link(self):
+        page = self.build()
+        rows = page.count("<tr><td>")
+        self.assertGreater(rows, 0)
+        self.assertEqual(page.count('<tr><td><a href="https://'), rows)
+
     def test_building_twice_gives_the_same_page(self):
         self.assertEqual(self.build(), self.build())
 

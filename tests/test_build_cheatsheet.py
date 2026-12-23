@@ -55,6 +55,16 @@ class BuildCheatsheetTest(unittest.TestCase):
             self.assertIn(f'href="{repo}/kept/SKILL.md"', page)
             self.assertNotIn(f"{repo}/local/", page)
 
+    def test_rebuild_links_a_newly_tracked_skill(self):
+        subprocess.run(["git", "init", "-q", str(self.skills)], check=True)
+        self.add("new", "x\n")
+        link = "/blob/main/skills/new/SKILL.md"
+        self.assertNotIn(link, self.build())
+        subprocess.run(
+            ["git", "-C", str(self.skills), "add", "new"], check=True
+        )
+        self.assertIn(link, self.build())
+
     def test_published_copy_leaves_out_the_skill_text(self):
         self.add("deslop", "---\nname: deslop\n---\nSecret body\n")
         self.assertIn("Secret body", self.build())
