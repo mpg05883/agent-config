@@ -43,6 +43,18 @@ class BuildCheatsheetTest(unittest.TestCase):
         self.assertIn("<pre>Body &lt;b&gt;</pre>", page)
         self.assertNotIn("Uncategorized", page)
 
+    def test_only_a_skill_that_git_tracks_links_to_github(self):
+        self.add("kept", "x\n")
+        self.add("local", "x\n")
+        for args in (["init", "-q"], ["add", "kept"]):
+            subprocess.run(["git", "-C", str(self.skills), *args], check=True)
+        repo = "https://github.com/mpg05883/agent-config/blob/main/skills"
+        full = self.build()
+        published = self.output.with_name("sheet-published.html")
+        for page in (full, published.read_text(encoding="utf-8")):
+            self.assertIn(f'href="{repo}/kept/SKILL.md"', page)
+            self.assertNotIn(f"{repo}/local/", page)
+
     def test_published_copy_leaves_out_the_skill_text(self):
         self.add("deslop", "---\nname: deslop\n---\nSecret body\n")
         self.assertIn("Secret body", self.build())

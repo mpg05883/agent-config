@@ -28,16 +28,18 @@ class BuildHooksPageTest(unittest.TestCase):
     def test_lists_each_hook_with_its_events_and_agents(self):
         page = self.build()
         self.assertIn(
-            "<code>pre_shell.py</code></td><td>Before a tool call</td>"
+            "<code>pre_shell.py</code></a></td><td>Before a tool call</td>"
             "<td>Claude Code, Antigravity, Codex</td>",
             page,
         )
         self.assertIn(
-            "<code>publish_check.py</code></td><td>Agent stops</td>"
+            "<code>publish_check.py</code></a></td><td>Agent stops</td>"
             "<td>Claude Code</td>",
             page,
         )
-        self.assertIn("<h2>done_check.py</h2>", page)
+        repo = "https://github.com/mpg05883/agent-config/blob/main"
+        for path in ("hooks/done_check.py", "scripts/build_hooks_page.py"):
+            self.assertIn(f'href="{repo}/{path}"', page)
         self.assertIn("uv run pytest -q", page)
         self.assertIn('name="claude:search"', page)
 
