@@ -572,3 +572,18 @@ def test_only_md_files_named_handoff_count(name, repo):
     git(repo, "commit", "-qm", "file")
     write_receipt(repo)
     assert run_codex_pr("gh pr create --base main", repo) == {}
+
+
+def test_agy_quoted_mcp_base_is_decoded(handoff_repo):
+    args = {"base": '"main"', "head": '"feat"'}
+    payload = build_agy_payload("mcp_github_create_pull_request", args)
+    assert "handoff gate" in run_hook(payload, handoff_repo)["reason"]
+
+
+def test_removal_that_is_not_pushed_is_denied(handoff_repo):
+    git(handoff_repo, "update-ref", "refs/remotes/origin/feat", "HEAD")
+    git(handoff_repo, "rm", "-qr", "notes")
+    git(handoff_repo, "commit", "-qm", "drop note")
+    write_receipt(handoff_repo)
+    command = "gh pr create --base main"
+    assert is_denied(run_codex_pr(command, handoff_repo))

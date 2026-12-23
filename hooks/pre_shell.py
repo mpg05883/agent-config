@@ -401,7 +401,12 @@ def find_pr_targets(
                 nested = {}
         if not isinstance(nested, dict):
             nested = {}
-        return [(nested.get("base"), nested.get("head"))]
+        # Antigravity passes string arguments JSON-quoted.
+        base, head = (
+            decode_quoted(value) if isinstance(value, str) else None
+            for value in (nested.get("base"), nested.get("head"))
+        )
+        return [(base, head)]
     readings = []
     for segments in parse_commands(command, dialect):
         found = []
