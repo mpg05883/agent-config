@@ -125,7 +125,7 @@ SUMMARIES = {
         "recall": ('"Where did I leave off?"', "Writes a status brief"),
         "handoff": (
             "Another agent or session will continue the work",
-            "Writes a handoff document to your temp folder",
+            "Saves a handoff doc and gives you the next prompt",
         ),
         "backlog": (
             "You want to save or triage follow-ups",
