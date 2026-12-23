@@ -14,6 +14,8 @@ Flag: `[auto]` = a subagent can finish this unattended (concrete spec, one or tw
 
 - [ ] `[docs]` **Watch whether the new test-scope rule stops full-suite runs on small changes** — `docs/testing.md` "What to test" now says to run scoped tests unless shared code changed. Log each time an agent still runs the full suite (about 100 s in mtbench) for a contained change with `/mistake` (rows go to `notes/agent-mistakes.md`). Three such cases means the rule or `skills/verification-before-completion/SKILL.md` ("Execute the full command fresh") needs a change.
 
+- [ ] `[skills]` **Eval the worktree cleanup skills** — In a throwaway repo with a worktree linked to fake `data/`, run cleanup about 5 times with and without `skills/finishing-a-development-branch` (and `using-git-worktrees` for setup), and pass a run only if the files in `data/` survive. Use `skill-creator` to run the evals.
+
 ## Later
 
 - [ ] `[infra]` **Use the deslop run check in Codex** — Capture what Codex logs when the deslop skill runs, then require it in the deslop gate like the other agents (receipt only until then). (blocked by: your Codex output for the deslop skill)
