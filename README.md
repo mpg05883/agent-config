@@ -28,7 +28,7 @@ Shared `AGENTS.md`, skills, and Linux setup script for Antigravity, Claude Code,
 | Hook | Runs | What it does |
 | :--- | :--- | :--- |
 | `post_edit.py` | after an edit | Formats Python, wraps comments, reports lines over 79 characters. |
-| `pre_shell.py` | before a shell command or PR tool | Denies `git commit --no-verify`, and opening a pull request until deslop has run on the current code. |
+| `pre_shell.py` | before a shell command or PR tool | Denies `git commit --no-verify`, and opening a pull request until deslop has run on the current code. A pull request into `main` also waits until no committed `.md` file has "handoff" in its name. |
 | `done_check.py` | when the agent stops | Runs ruff on the changed `.py` files, plus the repo's tests if it sets them. Sends failures back up to 3 times. |
 | `protect_paths.py` | before an edit or shell command | Blocks changes to existing `data/` files and removal of a worktree with linked folders. Asks before data, results or checkpoints are deleted. |
 | `protect_runs.py` | before a shell command | Asks before a `--real` run or a job array of more than 10 tasks. |

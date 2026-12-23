@@ -430,3 +430,115 @@ def test_denial_names_the_checked_folder(repo):
     payload = build_claude_payload("Bash", {"command": "gh pr create"})
     reason = run_hook(payload, repo)["hookSpecificOutput"]
     assert str(repo) in reason["permissionDecisionReason"]
+
+
+@pytest.fixture
+def handoff_repo(repo):
+    """A repo on a branch with a committed handoff note and a receipt."""
+    git(repo, "checkout", "-qb", "feat")
+    (repo / "notes").mkdir()
+    (repo / "notes" / "My-HandOff.MD").write_text("x\n", encoding="utf-8")
+    git(repo, "add", "-A")
+    git(repo, "commit", "-qm", "note")
+    write_receipt(repo)
+    return repo
+
+
+def run_codex_pr(command, repo, tool="Bash"):
+    """Run a PR command where only the receipt is needed to open it."""
+    payload = build_claude_payload(tool, {"command": command})
+    return run_hook(payload, repo, "--agent", "codex")
+
+
+@pytest.mark.parametrize(
+    "command",
+    (
+        "gh pr create --base main",
+        "gh pr create --base=main --fill",
+        'gh pr create -B "main"',
+        "gh pr create -Bmain",
+        "gh pr create --fill",
+        'gh pr create --base "$BASE"',
+        'gh pr create --body "--base dev" --base main',
+        "python gh_pr.py create --title t",
+        "gh pr create --base dev && gh pr create --base main",
+    ),
+)
+def test_pr_into_main_with_a_handoff_note_is_denied(command, handoff_repo):
+    output = run_codex_pr(command, handoff_repo)
+    assert is_denied(output)
+    reason = output["hookSpecificOutput"]["permissionDecisionReason"]
+    assert "notes/My-HandOff.MD" in reason
+
+
+@pytest.mark.parametrize(
+    "command",
+    (
+        "gh pr create --base dev",
+        "gh pr create -B release --fill",
+        "python gh_pr.py create --base=dev --title t",
+    ),
+)
+def test_pr_into_another_branch_keeps_the_note(command, handoff_repo):
+    assert run_codex_pr(command, handoff_repo) == {}
+
+
+def test_default_branch_is_the_base_when_none_is_given(handoff_repo):
+    git(
+        handoff_repo,
+        "symbolic-ref",
+        "refs/remotes/origin/HEAD",
+        "refs/remotes/origin/dev",
+    )
+    assert run_codex_pr("gh pr create", handoff_repo) == {}
+
+
+@pytest.mark.parametrize(
+    "tool, args, denied",
+    (
+        ("mcp__github__create_pull_request", {"base": "main"}, True),
+        ("mcp__github__create_pull_request", {"base": "dev"}, False),
+        (
+            "call_mcp_tool",
+            {
+                "ServerName": "mcp",
+                "ToolName": "create_pull_request",
+                "Arguments": '{"base": "dev"}',
+            },
+            False,
+        ),
+    ),
+)
+def test_mcp_pr_base_decides(tool, args, denied, handoff_repo):
+    payload = build_claude_payload(tool, args)
+    output = run_hook(payload, handoff_repo, "--agent", "codex")
+    assert is_denied(output) is denied
+
+
+def test_removing_the_note_must_be_committed(handoff_repo):
+    git(handoff_repo, "rm", "-qr", "notes")
+    write_receipt(handoff_repo)
+    command = "gh pr create --base main"
+    assert is_denied(run_codex_pr(command, handoff_repo))
+    git(handoff_repo, "commit", "-qm", "drop note")
+    assert run_codex_pr(command, handoff_repo) == {}
+
+
+def test_pushed_head_branch_is_checked(handoff_repo):
+    git(handoff_repo, "update-ref", "refs/remotes/origin/feat", "HEAD")
+    git(handoff_repo, "checkout", "-q", "-")
+    write_receipt(handoff_repo)
+    command = "gh pr create --base main --head me:feat"
+    assert is_denied(run_codex_pr(command, handoff_repo))
+
+
+@pytest.mark.parametrize(
+    "name", ("skills/handoff/SKILL.md", "handoff.txt", "hand-off.md")
+)
+def test_only_md_files_named_handoff_count(name, repo):
+    (repo / name).parent.mkdir(parents=True, exist_ok=True)
+    (repo / name).write_text("x\n", encoding="utf-8")
+    git(repo, "add", "-A")
+    git(repo, "commit", "-qm", "file")
+    write_receipt(repo)
+    assert run_codex_pr("gh pr create --base main", repo) == {}
