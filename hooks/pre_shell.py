@@ -19,7 +19,6 @@ from __future__ import annotations
 import json
 import os
 import re
-import subprocess
 import sys
 from pathlib import Path
 
@@ -338,7 +337,16 @@ def find_command_dir(
 
 
 def read_option(words: list[str], long: str, short: str) -> str | None:
-    """Return the last value a command gives an option, or None."""
+    """Return the last value a command gives an option.
+
+    Args:
+        words: The command's words, quotes kept.
+        long: The option's long name, such as "--base".
+        short: The option's short name, such as "-B".
+
+    Returns:
+        The value without its quotes, or None if the option is not given.
+    """
     value = None
     rest = iter(words)
     for word in rest:
@@ -360,6 +368,13 @@ def merge_readings(readings: list[list[tuple]]) -> list[tuple]:
     options after it. So a target is dropped when the other reading of the
     same command has all it names and more. Readings that find different
     numbers of commands cannot be paired, so all their targets are kept.
+
+    Args:
+        readings: For each reading, one tuple per PR command, in order. A
+            None in a tuple is a value the reading did not find.
+
+    Returns:
+        The tuples to check.
     """
     if len({len(found) for found in readings}) > 1:
         return [target for found in readings for target in found]
@@ -429,19 +444,15 @@ def find_pr_targets(
     ]
 
 
-def run_git(root: Path, *args: str) -> str:
-    """Return what a git command prints, or "" if it fails."""
-    result = subprocess.run(
-        ["git", "-C", str(root), *args],
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-    )
-    return result.stdout if result.returncode == 0 else ""
-
-
 def is_handoff_note(name: str) -> bool:
+    """Check whether a committed file is a handoff note.
+
+    Args:
+        name: The file's path in the repository, with "/" separators.
+
+    Returns:
+        True for a ``.md`` file with "handoff" in its name, in any case.
+    """
     lowered = name.rsplit("/", 1)[-1].lower()
     return lowered.endswith(".md") and "handoff" in lowered
 
@@ -461,28 +472,41 @@ def find_handoff_notes(root: Path, head: str | None) -> list[str]:
     """
     branch = (head or "").split(":")[-1]
     if not branch or "$" in branch:
-        branch = run_git(root, "branch", "--show-current").strip()
+        branch = hook_io.run_git(root, "branch", "--show-current") or ""
     refs = [f"refs/heads/{branch}", f"refs/remotes/origin/{branch}"]
     if not head:
         refs.append("HEAD")
     notes = set()
     for ref in refs:
-        listing = run_git(root, "ls-tree", "-r", "-z", "--name-only", ref)
-        notes.update(filter(is_handoff_note, listing.split("\0")))
+        listing = hook_io.run_git(
+            root, "ls-tree", "-r", "-z", "--name-only", ref
+        )
+        notes.update(filter(is_handoff_note, (listing or "").split("\0")))
     return sorted(notes)
 
 
 def find_handoff_problem(
     repo_dir: Path, targets: list[tuple[str | None, str | None]]
 ) -> str | None:
-    """Return why a pull request into main must wait, or None."""
+    """Check the branches of pull requests into main for handoff notes.
+
+    Args:
+        repo_dir: A folder in the repository the pull requests come from.
+        targets: The (base, head) of each pull request, from
+            ``find_pr_targets``.
+
+    Returns:
+        Why a pull request must wait, or None if all may open.
+    """
     root = hook_io.find_repo_root(repo_dir)
     if root is None:
         return None
     for base, head in targets:
         if not base:
-            ref = run_git(root, "symbolic-ref", "refs/remotes/origin/HEAD")
-            base = ref.strip().removeprefix("refs/remotes/origin/")
+            ref = hook_io.run_git(
+                root, "symbolic-ref", "refs/remotes/origin/HEAD"
+            )
+            base = (ref or "").removeprefix("refs/remotes/origin/")
         # An unknown or unexpanded base could be main.
         if base and "$" not in base and base != PROTECTED_BASE:
             continue
