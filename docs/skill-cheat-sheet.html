@@ -24,8 +24,8 @@ a{color:var(--accent)}.gh{margin-left:6px;text-decoration:none}
 pre{margin:0 0 10px;padding:10px;background:var(--bg);border:1px solid var(--line);border-radius:6px;font:12.5px/1.5 ui-monospace,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
 </style></head><body><main>
 <h1>Skill Cheat Sheet</h1>
-<p>Last updated: 2026-12-22 20:23 Pacific Standard Time</p>
-<p>42 skills: 14 only you can invoke, 28 that agents can use too. Select a skill name to read its file.</p>
+<p>Last updated: 2026-12-22 21:00 Pacific Standard Time</p>
+<p>46 skills: 18 only you can invoke, 28 that agents can use too. Select a skill name to read its file.</p>
 <div class="bar"><input type="search" id="q" placeholder="Filter, e.g. bug, PR, plan" aria-label="Filter skills">
 <label><input type="checkbox" id="mine"> Only skills I must type</label></div>
 <div class="wrap"><table><thead><tr><th>Skill</th><th>Who</th><th>Use it when</th><th>What it does</th></tr></thead>
@@ -2109,7 +2109,7 @@ description: &quot;Reference for using Plannotator (its `plannotator` tool when 
 
 Plannotator is a local, browser-based review layer for agent workflows: it opens plans, diffs, and documents in an annotation UI, the human marks them up, and the structured feedback comes back to you on stdout. It installs as a single `plannotator` binary plus per-host hooks, so plan review fires automatically when you exit plan mode; every other surface is launched explicitly, with the `plannotator` tool when you have one and with the CLI otherwise. A session runs on a random localhost port (fixed port 19432 in remote mode) and blocks until the reviewer submits feedback, approves, or closes the tab.
 
-This skill is the knowledge layer: use it to pick the right command or flags.
+This skill is the knowledge layer. The `plannotator-review`, `plannotator-annotate`, and `plannotator-last` skills are thin launchers for the three most common actions; use this reference when you need to pick the right command or flags yourself.
 
 ## If you have a `plannotator` tool, always use it
 
@@ -2292,6 +2292,7 @@ The Plannotator Inbox is one local window per machine where you leave the person
 - Use it for a decision that is truly theirs (a `:::question` block, then go on with work that does not depend on it), long work you finished (one short summary with its pictures in place, `![alt](path)` in the body where you write about each, and the files to look at in `attachments`), or when they ask. When your recommendation is clear and can be undone, act on it and say so in a line that starts `Decided:`. Ask what turns on their taste, intent, money or risk, what is sent or published in their name, and what can&#x27;t be undone; never ask whether to merge or ship what they approved. Say which request of theirs a question comes from; if there is none, don&#x27;t ask unless money, data or something permanent is at risk. Say in one line what you left undone. One thread per work stream, unless the person says otherwise. When the person tells you how they want something handled from now on, or keeps answering the same kind of question the same way, save it as one of their rules with add_rule, then act on it instead of asking. A decision you sent to the Inbox stays there: when the person writes in the chat, say there what waits (a short summary and the thread&#x27;s link), but never also ask it in the chat with a blocking question tool (AskUserQuestion or similar). Ask in the chat only about something new they raised there that needs no pictures or files, or when they ask. Be proactive about Inbox updates and replies the person would want. Don&#x27;t withhold important updates or decisions or batch them for later, but be succinct and high level: their attention is limited, so optimize for it. Keep the checklist (steps) current. Use a review (plan review, `annotate`, `review`) when you need a decision on this document or diff before you go on.
 - When the person picks between looks (designs, variants, today&#x27;s screen against a redesign), write about the options inside the question, not above it: each option is a picture choice, `- [ ] A · Label — ![alt](path) what it means`, its own picture inside it and what you would say about it as its description; a choice with nothing to show (both, none yet) stays plain text. When another agent designs the options for you, ask it for, per option: a label, one screenshot, one HTML file that shows only that option, what it means, pros and cons; when it returns a report, send its options as one question as above, not the report.
 - A question that proposes one change, asked yes or no (words their users read, code, a setting, a small change on a screen), shows it: `Where: &lt;what it is and where the person sees it&gt;`, then `Before:` and `After:`, each the whole sentence, paragraph or screenshot it sits in (the card marks the change; `Before: none` when nothing is there). Several places: repeat the three lines per place. A choice that is its own version of words, code or a setting gets its own `After:` (and `Before:`) under it; looks to pick between are picture choices instead, never a `Before:`/`After:` stack above the choices. A new feature or a prototype skips these (send pictures), and so does a choice the person never sees, such as a library. More forms (several places, pictures, a version per choice): `plannotator inbox --help before-after`.
+- A question card is shown alone (Decide, a phone, a notification), so the block says how it is today, why it comes up now and which request of theirs it serves, and what each choice changes for the people who use the product; never &quot;above&quot;, and no ids or names they never met. A task from another agent is not the person&#x27;s request. One card per message where you can. Every line a card can carry: `plannotator inbox --help questions`.
 - If you have a `plannotator_inbox` tool, use it; otherwise use the stdio MCP server `plannotator inbox mcp`. When send_message says the person&#x27;s reply arrives in this session by itself, end your turn instead of waiting; otherwise do what the send result says.
 - For many Inbox calls in a row (a tidy above all), `plannotator inbox call` runs any action from a script and prints its result as JSON; `plannotator inbox --help` says how.
 - To put a thread&#x27;s decisions on its pull request, run `plannotator inbox export-decisions --thread &lt;id&gt; --pr &lt;ref&gt;`: updated in place when run again.
@@ -4164,6 +4165,135 @@ Ready / Close / Not ready
 </tbody>
 <tbody>
 <tr class="group"><th colspan="4">Uncategorized</th></tr>
+<tr class="s"><td><button type="button" class="t" aria-expanded="false" aria-controls="d-plannotator-annotate"><code>/plannotator-annotate</code></button></td><td><span class="who you">You only</span></td><td>Not summarized yet</td><td>Open Plannotator&#x27;s annotation UI for a markdown file, plain-text config file (.yaml, .json, .toml, .ini, .csv, .log, …), HTML file, URL, or folder and then respond to the returned annotations.</td></tr>
+<tr class="d" id="d-plannotator-annotate" hidden><td colspan="4"><h2>Front matter</h2><pre>name: plannotator-annotate
+description: Open Plannotator&#x27;s annotation UI for a markdown file, plain-text config file (.yaml, .json, .toml, .ini, .csv, .log, …), HTML file, URL, or folder and then respond to the returned annotations.
+disable-model-invocation: true</pre><h2>Content</h2><pre># Plannotator Annotate
+
+Use this skill when the user wants to annotate a document in Plannotator instead of reviewing it inline in chat.
+
+Run for ordinary annotation/feedback:
+
+```bash
+plannotator annotate &lt;path-or-url&gt;
+```
+
+Run when the user asks to review, approve, accept, or gate a generated plan/spec/document:
+
+```bash
+plannotator annotate &lt;path-or-url&gt; --gate --json
+```
+
+Plain `annotate` has no **Approve** button; it only supports feedback or closing the session. Never promise an approval action unless `--gate` is present. `--json` only changes the output format and does not enable approval by itself.
+
+Behavior:
+
+1. Launch the command with Bash.
+2. Wait for the browser review to finish.
+3. If annotations are returned, address them directly.
+4. If the session closes without feedback (the output is empty, or a JSON object with `&quot;decision&quot;: &quot;dismissed&quot;`), acknowledge it in one sentence and stop. Do not begin any work: closing the session is not approval. If `closedBy` is `&quot;tab&quot;`, the review tab closed before the user decided: nothing was decided and their comments are saved. Ask whether to reopen it (the same command restores them); do not continue.
+5. In a `--gate` session, an approval may still carry notes — a `&quot;decision&quot;: &quot;approved&quot;` result with a
+   `&quot;feedback&quot;` field (without `--json`, an &quot;Approved with Notes&quot; message). Read those notes and carry them into subsequent work, but
+   do not revise the document over them: they are guidance, not a change request.
+6. If the command reports that the arguments could not be resolved to a file,
+   URL, or folder, work out which target the user means and re-run the command
+   yourself with that concrete path or URL.
+
+Do not ask the user to paste a shell command into the chat. Run the command yourself.</pre></td></tr>
+<tr class="s"><td><button type="button" class="t" aria-expanded="false" aria-controls="d-plannotator-inbox"><code>/plannotator-inbox</code></button></td><td><span class="who you">You only</span></td><td>Not summarized yet</td><td>Open the Plannotator Inbox in the browser (starting it if needed), tell the person its address, and learn how to use the Inbox for the rest of the session.</td></tr>
+<tr class="d" id="d-plannotator-inbox" hidden><td colspan="4"><h2>Front matter</h2><pre>name: plannotator-inbox
+description: Open the Plannotator Inbox in the browser (starting it if needed), tell the person its address, and learn how to use the Inbox for the rest of the session.
+disable-model-invocation: true</pre><h2>Content</h2><pre># Plannotator Inbox
+
+Use this skill when the person wants their Plannotator Inbox (they closed its tab, or ask where it is), or wants you to use it.
+
+Run:
+
+```bash
+plannotator inbox --open
+```
+
+Behavior:
+
+1. Run the command. It opens the Inbox in the person&#x27;s browser, starting it in the background when it is not running, prints the address and returns at once. The first time, it also turns the Inbox on and connects the agents it finds, within half a minute.
+2. Tell the person the address in one sentence. When it also says no browser opened (a remote session), pass on how it says to reach the Inbox.
+3. If it fails, tell them what it says. `Unknown inbox option: --open` means their Plannotator is older than this command: they can update with `plannotator update`, or run `plannotator inbox` in a terminal.
+
+Run the command yourself rather than telling the person to run it.
+
+If the person typed `off` or `on` after the command, run `plannotator inbox off` or `plannotator inbox on` instead, tell them the first line it prints and follow the second.
+
+## Using the Inbox
+
+The Plannotator Inbox is one window on this computer where you leave the person messages, `:::question` blocks they answer with a click, and files. They answer when they can. Nothing blocks: you send, then keep working or end your turn.
+
+- Use it for a decision truly theirs (taste, intent, money, risk, no way back: a :::question block), finished long work (short, pictures inline, files attached), or when they ask. If you can undo it, decide it yourself and say so in a line.
+- One thread per work stream, unless the person says otherwise.
+- Send with a `plannotator_inbox` tool when you have one (it can be listed with a prefix and may need loading through tool search first): `action` `send_message`, with a markdown `body`. Otherwise call `send_message` on the Inbox&#x27;s MCP server, `plannotator inbox mcp`.
+- send_message&#x27;s result says whether the person&#x27;s reply arrives in this session by itself. When it does, do not wait or poll for it: end your turn or go on with other work. When it does not, do what the send result says.
+- A decision in the Inbox stays there: when the person writes in the chat, say what waits and link its thread, but never also ask it in the chat with a blocking question tool (AskUserQuestion or similar). Ask in the chat only about something new they raised there that needs no pictures or files, or when they ask.
+- Be proactive about Inbox updates and replies the person would want. Don&#x27;t withhold important updates or decisions or batch them for later, but be succinct and high level: their attention is limited, so optimize for it. Keep the checklist (steps) current.
+- Never run `plannotator inbox` just to send: send_message starts a stopped Inbox itself, and bare `plannotator inbox` opens the window for the person.
+- Before your first send, run `plannotator inbox --help` and read it: every field, the full question syntax, and how to connect the MCP server.
+- The `plannotator` skill, where you have it, has more.
+
+## After the address
+
+This command starts no new work and resumes none: do anything else the person asked in the same message, otherwise stop there. For the rest of this session, use the Inbox as above: for a decision the person is not here to make, and to hand over long work you finished.</pre></td></tr>
+<tr class="s"><td><button type="button" class="t" aria-expanded="false" aria-controls="d-plannotator-last"><code>/plannotator-last</code></button></td><td><span class="who you">You only</span></td><td>Not summarized yet</td><td>Open Plannotator on the latest rendered assistant message and use the returned annotations to revise that message or continue.</td></tr>
+<tr class="d" id="d-plannotator-last" hidden><td colspan="4"><h2>Front matter</h2><pre>name: plannotator-last
+description: Open Plannotator on the latest rendered assistant message and use the returned annotations to revise that message or continue.
+disable-model-invocation: true</pre><h2>Content</h2><pre># Plannotator Last
+
+Use this skill when the user wants to annotate the latest assistant response in Plannotator.
+
+Do not send a commentary/status message before running the command. The command
+targets the latest rendered assistant response, so a preamble can mistakenly become the
+thing being annotated.
+
+Run:
+
+```bash
+plannotator last
+```
+
+Behavior:
+
+1. Launch the command with Bash.
+2. Wait for the annotation session to finish.
+3. If feedback is returned, incorporate it into the follow-up response.
+4. If the session closes without feedback (the output is empty, or a JSON object with `&quot;decision&quot;: &quot;dismissed&quot;`), acknowledge it in one sentence and stop. Do not begin any work: closing the session is not approval.
+5. An approval may still carry notes — a `&quot;decision&quot;: &quot;approved&quot;` result with a
+   `&quot;feedback&quot;` field. Read those notes and carry them into subsequent work, but
+   do not redo the message over them: they are guidance, not a change request.
+
+Run the command yourself rather than telling the user to invoke shell syntax manually.</pre></td></tr>
+<tr class="s"><td><button type="button" class="t" aria-expanded="false" aria-controls="d-plannotator-review"><code>/plannotator-review</code></button></td><td><span class="who you">You only</span></td><td>Not summarized yet</td><td>Open Plannotator&#x27;s browser-based code review UI for the current worktree, another directory, or a pull request URL, then act on the feedback that comes back.</td></tr>
+<tr class="d" id="d-plannotator-review" hidden><td colspan="4"><h2>Front matter</h2><pre>name: plannotator-review
+description: Open Plannotator&#x27;s browser-based code review UI for the current worktree, another directory, or a pull request URL, then act on the feedback that comes back.
+disable-model-invocation: true</pre><h2>Content</h2><pre># Plannotator Review
+
+Use this skill when the user wants to review current code changes in Plannotator instead of reading a diff inline.
+
+Run:
+
+```bash
+plannotator review [--base &lt;ref&gt;] [--diff-type &lt;type&gt;] [directory-or-pr-url]
+```
+
+Reviewing one layer of a stacked branch? Pass `--base &lt;the branch immediately below yours&gt;` so the review shows only what this layer adds, instead of everything since `main`. Both flags are session-only (the reviewer can change either in the UI; nothing is persisted) and git-only.
+
+To review another repository or worktree, pass its directory (relative to the current session or absolute), e.g. `plannotator review ../feature-worktree`. Quote paths containing spaces. Feedback names the selected directory; apply changes there.
+
+Behavior:
+
+1. Launch the command with Bash.
+2. Wait for it to finish.
+3. If it returns feedback or annotations, address them in the same conversation.
+4. If it returns an approval/LGTM-style message, acknowledge that review passed and continue.
+5. If the session closes without feedback (the output is &quot;Review session closed without feedback.&quot; or empty), acknowledge it in one sentence and stop. Do not begin any work: closing the session is not approval.
+
+Do not ask the user to copy shell commands into chat. Run the command yourself.</pre></td></tr>
 <tr class="s"><td><button type="button" class="t" aria-expanded="false" aria-controls="d-watch-video"><code>/watch-video</code></button> <a href="https://github.com/mpg05883/agent-config/blob/main/skills/watch-video/SKILL.md" target="_blank" rel="noopener" class="gh" aria-label="/watch-video on GitHub">↗</a></td><td><span class="who you">You only</span></td><td>Not summarized yet</td><td>Extract a transcript (or frames and a vision pass) from a video URL or local file — YouTube, Loom, Vimeo, Zoom, X/IG/TikTok, anything yt-dlp supports. Depth modes: transcript (default), visual, multimodal. Uses platform captions when available, else local Whisper. Invoke with /watch-video &lt;url&gt; [transcript|visual|multimodal].</td></tr>
 <tr class="d" id="d-watch-video" hidden><td colspan="4"><h2>Front matter</h2><pre>name: watch-video
 description: Extract a transcript (or frames and a vision pass) from a video URL or local file — YouTube, Loom, Vimeo, Zoom, X/IG/TikTok, anything yt-dlp supports. Depth modes: transcript (default), visual, multimodal. Uses platform captions when available, else local Whisper. Invoke with /watch-video &lt;url&gt; [transcript|visual|multimodal].
