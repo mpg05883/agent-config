@@ -274,8 +274,15 @@ def holds_untracked_data(folder: Path) -> bool:
     has not changed come back from the repo, so they do not count. If git
     fails, assume the worktree holds data.
     """
+    # Without quotePath=false a non-ASCII name is printed as escapes.
     status = hook_io.run_git(
-        folder, "status", "--porcelain", "--ignored", "-uall"
+        folder,
+        "-c",
+        "core.quotePath=false",
+        "status",
+        "--porcelain",
+        "--ignored",
+        "-uall",
     )
     if status is None:
         return True
@@ -622,7 +629,7 @@ def check_git(args: list[str], cwd: Path) -> tuple[str, str] | None:
     while rest and rest[0].startswith("-"):
         option = rest.pop(0)
         if option == "-C" and rest:
-            cwd = cwd / rest.pop(0)
+            cwd = cwd / next(iter(expand_word(rest.pop(0))), ".")
         elif option in pre_shell.GIT_VALUE_OPTIONS and rest:
             rest.pop(0)
     if not rest:

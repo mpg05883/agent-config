@@ -467,3 +467,20 @@ def test_git_removing_a_worktree_with_untracked_data_asks(
     command = f"git worktree remove {plain_tree.as_posix()}"
     assert judge(repo, command) == "ask"
     assert judge(repo, f"git worktree remove {plain_tree.name}") == "ask"
+
+
+def test_git_removal_of_a_non_ascii_results_folder_asks(repo, plain_tree):
+    path = plain_tree / "experiments/éx/results/m.csv"
+    path.parent.mkdir(parents=True)
+    path.write_text("1\n", encoding="utf-8")
+    assert judge(repo, f"git worktree remove {plain_tree.as_posix()}") == "ask"
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Git Bash paths")
+def test_git_removal_after_a_git_bash_c_option_asks(repo, plain_tree):
+    (plain_tree / "data/new.csv").write_text("1\n", encoding="utf-8")
+    drive, rest = repo.as_posix().split(":", 1)
+    command = (
+        f"git -C /{drive.lower()}{rest} worktree remove {plain_tree.name}"
+    )
+    assert judge(plain_tree.parent, command) == "ask"
