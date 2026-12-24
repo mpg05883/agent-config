@@ -138,6 +138,10 @@ SUMMARIES = {
             "You ask how a codebase or project fits together",
             "Builds a knowledge graph and answers from it",
         ),
+        "watch-video": (
+            "You want what a video says or shows",
+            "Gets the transcript, or also reads the frames",
+        ),
     },
     "Annotate and visualize": {
         "plannotator": (
@@ -193,6 +197,20 @@ SUMMARIES = {
         "repo-readiness": (
             "You want to know if a repo is ready for agents",
             "Scores docs, rules, lint, hooks, tests and CI",
+        ),
+    },
+    "Orca": {
+        "orca-cli": (
+            "You want Orca worktrees, terminals or another agent",
+            "Drives Orca through its orca command",
+        ),
+        "orca-computer-use": (
+            "A desktop app needs clicks or typing",
+            "Operates the window in the background",
+        ),
+        "orca-linear": (
+            "Working on a Linear ticket inside Orca",
+            "Reads, updates and creates tickets",
         ),
     },
 }
