@@ -286,3 +286,16 @@ def test_link_over_tracked_folder_does_not_block_removal(
     cleanup.clean_repo(repo, preview=False)
     assert not tree.exists()
     assert (repo / "kept" / ".gitkeep").exists()
+
+
+@pytest.mark.parametrize(
+    ("reason", "removed"),
+    (("linked to the main checkout", True), ("mine", False)),
+)
+def test_only_the_link_lock_is_released(
+    repo, pulls, tmp_path, reason, removed
+):
+    tree = add_worktree(repo, pulls, tmp_path)
+    git(repo, "worktree", "lock", "--reason", reason, str(tree))
+    cleanup.clean_repo(repo, preview=False)
+    assert tree.exists() is not removed

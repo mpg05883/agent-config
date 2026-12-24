@@ -51,6 +51,8 @@ CACHE_NAMES = (
     ".mypy_cache",
 )
 MAX_REPORT_LINES = 15
+# A worktree hook's lock on a worktree with links; unlinking makes it safe.
+LINK_LOCK = "linked to the main checkout"
 GH_TIMEOUT = 15
 
 
@@ -95,8 +97,13 @@ def list_worktrees(root: Path) -> list[Worktree]:
         )
         if "worktree" in fields:
             branch = fields.get("branch", "").removeprefix("refs/heads/")
+            reason = fields.get("locked")
             trees.append(
-                Worktree(Path(fields["worktree"]), branch, "locked" in fields)
+                Worktree(
+                    Path(fields["worktree"]),
+                    branch,
+                    reason not in (None, LINK_LOCK),
+                )
             )
     return trees
 
@@ -372,6 +379,8 @@ def remove_worktree(root: Path, tree: Worktree) -> str | None:
         part = Path(link.path).relative_to(tree.path).as_posix()
         if hook_io.run_git(tree.path, "ls-files", "--", part):
             hook_io.run_git(tree.path, "checkout", "--", part)
+    # Fails harmlessly if the worktree was never locked.
+    hook_io.run_git(root, "worktree", "unlock", str(tree.path))
     if hook_io.run_git(root, "worktree", "remove", str(tree.path)) is None:
         return "git refused to remove its worktree, after unlinking it"
     return None
