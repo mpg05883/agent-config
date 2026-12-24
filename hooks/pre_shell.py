@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """PreToolUse hook for Claude Code, Antigravity and Codex.
 
-Denies three kinds of call:
+Denies four kinds of call:
 
 - ``git commit --no-verify``, which would skip the repo's git hooks.
+- ``git clean -x`` or ``-X``, which deletes ignored files and can empty
+  linked ``data/`` or ``results/`` folders in a worktree.
 - A call that opens a pull request (``gh pr create``, ``gh_pr.py create``
   or a ``create_pull_request`` MCP tool), until the deslop skill has run.
   It has run when a receipt matches the current code and the transcript
@@ -33,6 +35,11 @@ RECEIPT_SCRIPT = (HOOKS_DIR / "deslop_receipt.py").as_posix()
 NO_VERIFY_REASON = (
     "git commit --no-verify skips the repo's git hooks. Commit without it "
     "and fix what the hooks report."
+)
+CLEAN_IGNORED_REASON = (
+    "git clean -x/-X removes ignored files and can empty linked data/ or "
+    "results/ directories in a worktree. Remove specific untracked files "
+    "instead."
 )
 
 # What may come before a command's executable: shell keywords, a PowerShell
@@ -260,6 +267,38 @@ def skips_commit_hooks(segment: str) -> bool:
                 if flag in "uS":  # The rest of the word is its value.
                     break
                 if flag in "mFCct":
+                    if index == len(word) - 1:
+                        next(rest, None)
+                    break
+    return False
+
+
+def cleans_ignored_files(segment: str) -> bool:
+    """Return True if a command is ``git clean`` with ``-x`` or ``-X``."""
+    command = PREFIX_RE.sub("", segment, count=1)
+    words = [w.strip("\"'") for w in WORD_RE.findall(command)]
+    if not words or Path(words[0]).name.lower() not in ("git", "git.exe"):
+        return False
+    rest = iter(words[1:])
+    for word in rest:
+        if word in GIT_VALUE_OPTIONS:
+            next(rest, None)
+        elif not word.startswith("-"):
+            if word != "clean":
+                return False
+            break
+    else:
+        return False
+    for word in rest:
+        if word == "--":
+            return False
+        if word in ("-e", "--exclude"):
+            next(rest, None)
+        elif re.match(r"-[^-]", word):
+            for index, flag in enumerate(word[1:], start=1):
+                if flag in ("x", "X"):
+                    return True
+                if flag == "e":
                     if index == len(word) - 1:
                         next(rest, None)
                     break
@@ -681,6 +720,12 @@ def main(argv: list[str]) -> int:
         for segment in segments
     ):
         reason = NO_VERIFY_REASON
+    elif any(
+        cleans_ignored_files(segment)
+        for segments in parse_commands(command, dialect)
+        for segment in segments
+    ):
+        reason = CLEAN_IGNORED_REASON
     elif is_pr_create_tool(tool, args) or is_pr_create_command(
         command, dialect
     ):

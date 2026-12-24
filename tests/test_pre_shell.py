@@ -587,3 +587,31 @@ def test_removal_that_is_not_pushed_is_denied(handoff_repo):
     write_receipt(handoff_repo)
     command = "gh pr create --base main"
     assert is_denied(run_codex_pr(command, handoff_repo))
+
+
+@pytest.mark.parametrize(
+    ("command", "denied"),
+    (
+        ("git clean -fdx", True),
+        ("git clean -fdX", True),
+        ("git clean -f -x", True),
+        ("git -C sub clean -X -f", True),
+        ("git status && git clean -fdx", True),
+        ("git clean -fd", False),
+        ("git clean -fd -e -x", False),
+        ("git clean -fd -- -x", False),
+        ("echo git clean -fdx", False),
+    ),
+)
+def test_git_clean_ignored_files_is_denied(command, denied, repo):
+    agy = run_hook(
+        build_agy_payload("run_command", {"CommandLine": command}), repo
+    )
+    codex = run_hook(
+        build_claude_payload("Bash", {"command": command}),
+        repo,
+        "--agent",
+        "codex",
+    )
+    assert (agy.get("decision") == "deny") is denied
+    assert is_denied(codex) is denied
