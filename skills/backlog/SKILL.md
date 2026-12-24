@@ -1,82 +1,61 @@
 ---
 name: backlog
-description: Manage a lightweight Markdown task backlog. Use when the user asks to add, list, triage, reprioritize, or complete backlog items, or capture deferred follow-ups.
+description: Manage the task backlog in Linear. Use when the user asks to add, list, triage, reprioritize, or complete backlog items, or capture deferred follow-ups.
 ---
 
 # Backlog
 
-Maintain a single lightweight Markdown backlog so deferred ideas and follow-ups survive across sessions.
+Keep one backlog per repo in Linear so deferred ideas and follow-ups survive across sessions.
 
-## Storage location
+## Where the backlog lives
 
-Resolve the backlog path in this order:
+1. **Repo not yet migrated:** if the workspace has a `backlog.md` (`notes/`, `docs/`, or repo root) that still holds `- [ ]` items, keep using that file in its existing format and offer to migrate it.
+2. **Otherwise:** Linear team `MPG`, in the project named after the **main checkout's** folder, so a worktree resolves to the same project:
+   `git rev-parse --path-format=absolute --git-common-dir` → the parent folder's name.
+3. **No matching project, or no repo:** ask which project to use. Create one only when the user says so.
+4. **Linear unavailable** (no connector or not signed in): list the follow-ups in the final reply and say they were not filed. Do not write them to a file.
 
-1. An existing `backlog.md` in the current workspace (`notes/backlog.md`, `docs/backlog.md`, or repo-root `backlog.md`).
-2. Otherwise, inside a workspace: `notes/backlog.md` if `notes/` exists, else `docs/backlog.md` if `docs/` exists, else `backlog.md` at the workspace root.
-3. If no workspace is open—or the user explicitly asks for an in-chat artifact—use the conversation artifact `backlog.md`.
+A `backlog.md` that only links to Linear is a pointer: follow it.
 
 ## Format
 
-```markdown
-# Backlog
+| Meaning | Linear state |
+|---|---|
+| Being worked on. Flag more than 3. | `In Progress` |
+| Do soon. Default for new items. | `Todo` |
+| Low priority or blocked | `Backlog` |
+| PR open | `In Review` |
+| Finished | `Done` |
+| Dropped | `Canceled` |
 
-Tags: `[data]` ... · `[model]` ... · `[eval]` ... · `[docs]` ...
+- **Title:** short and imperative.
+- **Description:** the goal or concrete context, in a few lines.
+- **Labels:** one area label. Reuse the team's labels (`data`, `eda`, `eval`, `docs`, `infra`, `skills`, ...) and create one only if none fits.
+- **Blockers:** use a `blocked by` relation when the blocker is an issue. Otherwise end the description with `(blocked by: ...)`.
 
-## Now
+### The `auto` label
 
-- [ ] `[area]` **Short imperative title** — One-line goal or concrete context.
+Add `auto` only when ALL hold:
 
-## Next
-
-- [ ] `[area]` `[auto]` **Self-contained item** — One-line goal.
-
-## Later
-
-- [ ] `[area]` **Polish or idea** — One-line goal. (blocked by: short prerequisite)
-
-## Done
-
-- [x] `[area]` **Finished item** — Outcome. (2026-12-11)
-```
-
-### Section rules
-
-- **`## Now`:** Being worked on. Flag when it holds more than 3 items.
-- **`## Next`:** Do soon. Default for new items.
-- **`## Later`:** Low priority or blocked. Safe to skip.
-- **`## Done`:** Finished, kept as a record. Newest first. Use `- [x]` and end the line with the completion date.
-
-### The `[auto]` flag
-
-Add `` `[auto]` `` after the area tag only when ALL hold:
-
-- The spec is concrete: the item names the file(s) and the exact change.
+- The spec is concrete: the issue names the file(s) and the exact change.
 - It touches one or two files.
 - A command or visible check proves it worked.
 - It needs no decision from the user (no "decide whether", no design choice).
 - It is not blocked.
 
-The flag marks items an agent could finish unattended. When unsure, leave it off.
-
-### Item rules
-
-- Keep every item to one line: ``- [ ] `[area]` `[auto]` **Title** — One-line goal.`` (`[auto]` is optional).
-- Pick 3–6 short lowercase `[area]` tags per repo (e.g., `[data]`, `[eda]`, `[model]`, `[training]`, `[eval]`, `[docs]`, `[infra]`).
-- Append `(blocked by: <short item>)` only when a real prerequisite exists.
+The label marks issues an agent could finish unattended. When unsure, leave it off.
 
 ## Steps
 
-1. **Read first:** Open the resolved backlog file (or create it with the template above if missing). If an existing file uses `Critical / High / Medium / Low` or a flat `## Open` section, offer to migrate to `Now / Next / Later / Done` during triage (Critical and High go to Now or Next, Medium to Next, Low to Later).
+1. **Search first:** list the project's open issues. Merge into or sharpen an existing issue instead of creating a duplicate.
 2. **Apply the operation:**
-   - **Add:** Place in `## Next` by default (`## Later` for speculative, low-priority or blocked ideas, `## Now` only when work starts immediately or the user asks). Add `[auto]` if it meets every condition above. Merge or sharpen an existing open item instead of duplicating it.
-   - **List / triage:** Show `## Now` and `## Next` in full first, then `## Later` (filter by `[area]` or `[auto]` when asked). Mention `## Done` only when asked.
-   - **Reprioritize:** Move items between `Now`, `Next` and `Later`.
-   - **Complete:** Move the item to the top of `## Done`, tick it `[x]`, and add the outcome and date.
-   - **Remove:** Delete the requested item only; leave all other items intact.
-3. **Confirm concisely:** Reply in 1–2 lines naming what changed and linking to the backlog file.
+   - **Add:** create it with team, project, state, and labels.
+   - **List / triage:** show `In Progress` and `Todo` in full first, then `Backlog` (filter by label when asked). Mention `Done` only when asked.
+   - **Reprioritize:** change the state.
+   - **Complete:** set `Done` after the work is merged, and comment with the outcome.
+   - **Remove:** set `Canceled`. Delete only when asked.
+3. **Confirm concisely:** reply in 1–2 lines with the issue identifier and title.
 
-## Parallel branches and worktrees
+## Parallel workers
 
-- Do not edit `backlog.md` inside parallel worker branches or worktrees (moving finished items to `## Done` causes merge conflicts).
-- Have each worker report its completed item outcome and any new follow-ups in its final summary.
-- Update `backlog.md` once from the coordinator on the target branch after merging worker branches.
+Workers do not create or update issues. Each reports its outcome and new follow-ups in its final summary, and the coordinator updates Linear once, which avoids duplicates.

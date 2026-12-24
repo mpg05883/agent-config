@@ -53,7 +53,7 @@ Cut filler hedges ("perhaps", "might") unless they carry real uncertainty, and i
 - **Before proposing a bug fix:** run `systematic-debugging` (it holds the 3-failed-fixes stop). Why: fixes without a reproduced root cause tend to miss.
 - **After merging a branch that has a worktree, and before deleting any worktree:** run `finishing-a-development-branch` (`interrogate` replicas use that skill's own cleanup). Why: `rm -rf` or `git worktree remove --force` through linked `data/` or `checkpoints/` destroys real data.
 - **Polish & audit stop rule (3-pass cap):** Before a proactive audit, refactor, doc/prompt polish, or re-plan on the same target, count passes with `git log -n 10 --oneline <target>`. Hard-cap at 3 consecutive passes with no real use in between. Real use resets the count. After pass 1 with no real use, push back on un-reproduced hypotheticals and low-impact tweaks unless they risk irreversible data loss. Fixing observed bugs, new features, and audits after real use are uncapped.
-- **Deferred follow-ups (`backlog`):** Whenever the user agrees to or expresses interest in a follow-up that is not being executed immediately, automatically add it to `backlog.md` (via the `backlog` skill) and confirm in one line — never leave agreed follow-ups only in chat history.
+- **Deferred follow-ups (`backlog`):** Whenever the user agrees to or expresses interest in a follow-up that is not being executed immediately, automatically file it in the Linear backlog (via the `backlog` skill) and confirm in one line — never leave agreed follow-ups only in chat history.
 
 ## Factual claims
 

@@ -19,7 +19,7 @@ Shared `AGENTS.md`, skills, and Linux setup script for Antigravity, Claude Code,
 | `web/skills/` | Skills not meant for coding tasks (e.g., literature review via web search or summarizing research papers). Version-controlled here, but not linked to coding agents by `setup.sh`. Download the skill files here and upload them to their corresponding platform (Gemini, Claude, ChatGPT, Grok, or Perplexity Web) to use them with the non-coding version of an agent. Archived platform-specific backups are in `web/skills/archive/`. |
 | `web/instructions/` | Platform-specific custom instructions for non-coding agents. Version-controlled here, not linked by `setup.sh`. Copy and paste into each platform's settings. |
 | `docs/` | Global reference docs that `AGENTS.md` points to (`code-style.md`, `testing.md`), plus the generated `skill-cheat-sheet.html` and `hooks.html`. |
-| `notes/` | This repo's `backlog.md` (managed by the `backlog` skill). |
+| `notes/` | Working notes, such as `agent-mistakes.md`. The backlog lives in Linear (`backlog` skill). |
 | `tests/` | Pytest tests for `scripts/` and `cli/`. Run with `bash cli/tests.sh` (all files) or `bash cli/tests.sh test_sync` (one file). |
 | `cli/` | Shell entry points. `setup.sh` creates all symlinks (per-skill symlinks into `~/.claude/skills/` so Claude Code CLI-only dirs like `synced/` stay isolated), installs missing agent CLIs, and configures default `agy` git permissions. Run it when setting up your coding agents on a new cluster. `sync.sh` safely pulls the repo and relinks skills, hourly via cron. `tests.sh` runs the tests: `bash cli/tests.sh [test_file ...]`, or no argument for all of them. |
 

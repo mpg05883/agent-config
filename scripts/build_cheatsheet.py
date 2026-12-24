@@ -132,7 +132,7 @@ SUMMARIES = {
         ),
         "backlog": (
             "You want to save or triage follow-ups",
-            "Manages a Markdown task list",
+            "Manages the backlog in Linear",
         ),
         "graphify": (
             "You ask how a codebase or project fits together",
