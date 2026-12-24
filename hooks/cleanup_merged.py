@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import filecmp
 import io
 import json
 import os
@@ -291,6 +292,18 @@ def find_hidden_file(folder: Path) -> str | None:
     return None
 
 
+def is_env_copy(folder: Path, name: str) -> bool:
+    """Return True if name is a ``.env`` identical to the main checkout's."""
+    trees = list_worktrees(folder)
+    if name != ".env" or not trees:
+        return False
+    try:
+        main_env = trees[0].path / ".env"
+        return filecmp.cmp(folder / ".env", main_env, shallow=False)
+    except OSError:
+        return False
+
+
 def find_loss(folder: Path) -> str | None:
     """Return what removing the worktree would destroy, or None."""
     scan = worktree_links.scan_worktree(str(folder))
@@ -321,6 +334,8 @@ def find_loss(folder: Path) -> str | None:
             or name.endswith(".pyc")
         ):
             continue
+        if code == "!!" and is_env_copy(folder, name):
+            continue
         kind = "ignored file" if code == "!!" else "uncommitted change"
         return f"has an {kind}: {name}"
     return find_hidden_file(folder)
@@ -343,6 +358,7 @@ def check_worktree(tree: Worktree, cwd: Path) -> str | None:
 
 def remove_worktree(root: Path, tree: Worktree) -> str | None:
     """Unlink, then remove a worktree. Return why it failed, or None."""
+    links = worktree_links.scan_worktree(str(tree.path)).links
     output = io.StringIO()
     with (
         contextlib.redirect_stdout(output),
@@ -351,6 +367,11 @@ def remove_worktree(root: Path, tree: Worktree) -> str | None:
         code = worktree_links.cmd_unlink(str(tree.path))
     if code != 0:
         return "its links could not be removed"
+    # A link may have stood where git tracks files, such as data/.gitkeep.
+    for link in links:
+        part = Path(link.path).relative_to(tree.path).as_posix()
+        if hook_io.run_git(tree.path, "ls-files", "--", part):
+            hook_io.run_git(tree.path, "checkout", "--", part)
     if hook_io.run_git(root, "worktree", "remove", str(tree.path)) is None:
         return "git refused to remove its worktree, after unlinking it"
     return None

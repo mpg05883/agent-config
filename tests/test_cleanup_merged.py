@@ -252,3 +252,37 @@ def test_hook_does_nothing_until_enabled(repo, tmp_path):
     cleanup.set_enabled(True)
     assert "deleted       feat/merged" in run_hook()
     assert "feat/merged" not in list_branches(repo)
+
+
+@pytest.mark.parametrize("edited", (False, True))
+def test_env_copy_blocks_removal_only_if_edited(repo, pulls, tmp_path, edited):
+    (repo / ".git" / "info" / "exclude").write_text(".env\n", "utf-8")
+    (repo / ".env").write_text("A=1\n", encoding="utf-8")
+    pulls.append(merged_pull("fix/a", make_branch(repo, "fix/a")))
+    tree = tmp_path / "tree"
+    git(repo, "worktree", "add", "-q", str(tree), "fix/a")
+    (tree / ".env").write_text("A=2\n" if edited else "A=1\n", "utf-8")
+    cleanup.clean_repo(repo, preview=False)
+    assert tree.exists() is edited
+    assert (repo / ".env").read_text(encoding="utf-8") == "A=1\n"
+
+
+def test_link_over_tracked_folder_does_not_block_removal(
+    repo, pulls, tmp_path
+):
+    (repo / "kept").mkdir()
+    commit(repo, "kept/.gitkeep")
+    pulls.append(merged_pull("fix/a", make_branch(repo, "fix/a")))
+    tree = tmp_path / "tree"
+    git(repo, "worktree", "add", "-q", str(tree), "fix/a")
+    (tree / "kept" / ".gitkeep").unlink()
+    (tree / "kept").rmdir()
+    if sys.platform == "win32":
+        import _winapi
+
+        _winapi.CreateJunction(str(repo / "kept"), str(tree / "kept"))
+    else:
+        (tree / "kept").symlink_to(repo / "kept", target_is_directory=True)
+    cleanup.clean_repo(repo, preview=False)
+    assert not tree.exists()
+    assert (repo / "kept" / ".gitkeep").exists()
