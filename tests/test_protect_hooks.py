@@ -453,3 +453,17 @@ def test_deleting_data_in_a_worktree_with_links_asks(repo, linked):
 
 def test_the_main_checkout_with_data_still_asks(repo):
     assert judge(repo, f"rm -rf {repo.as_posix()}") == "ask"
+
+
+@pytest.mark.parametrize(
+    "name", ("data/new.csv", "experiments/e/results/m.csv")
+)
+def test_git_removing_a_worktree_with_untracked_data_asks(
+    repo, plain_tree, name
+):
+    path = plain_tree / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("1\n", encoding="utf-8")
+    command = f"git worktree remove {plain_tree.as_posix()}"
+    assert judge(repo, command) == "ask"
+    assert judge(repo, f"git worktree remove {plain_tree.name}") == "ask"

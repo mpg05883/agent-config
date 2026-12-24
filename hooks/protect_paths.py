@@ -5,9 +5,10 @@
   Adding a new file there is allowed.
 - Deleting or moving ``data/``, ``checkpoints/`` or
   ``experiments/*/results/``, and ``git clean -x``, ask the user first.
-  A linked worktree as a whole asks only if it links to other folders or
-  holds changed, untracked or ignored files there; one with just tracked,
-  unchanged files can be removed without a prompt.
+  ``git worktree remove`` asks if the worktree holds such files that git
+  cannot restore. A linked worktree as a whole asks only if it links to
+  other folders or holds changed, untracked or ignored files there; one
+  with just tracked, unchanged files can be removed without a prompt.
 - Removing a worktree that still links to another folder is denied, because
   the removal can follow the link and delete the real files.
 
@@ -634,12 +635,17 @@ def check_git(args: list[str], cwd: Path) -> tuple[str, str] | None:
         if "x" in short.lower() and not dry:
             return "ask", "git clean -x deletes ignored files, such as data."
     elif command == "worktree" and operands[:1] == ["remove"]:
+        found = None
         for word in operands[1:]:
             # git also takes the last parts of a worktree's path.
             for path in resolve_words(word, cwd) + match_worktrees(word, cwd):
                 reason = check_worktree_removal(path)
                 if reason:
                     return "deny", reason
+                # git deletes ignored files without asking.
+                if (path / ".git").is_file() and holds_untracked_data(path):
+                    found = "ask", f"This deletes data or results: {path}."
+        return found
     elif command == "mv" and "-n" not in rest and "--dry-run" not in rest:
         return check_transfer("mv", {}, operands, cwd)
     elif command == "rm" and "--cached" not in rest:
