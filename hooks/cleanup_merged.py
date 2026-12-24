@@ -20,8 +20,12 @@ import filecmp
 import io
 import json
 import os
+import re
+import ssl
 import subprocess
 import sys
+import urllib.error
+import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -127,8 +131,76 @@ def find_default_branch(root: Path, branches: list[str]) -> str | None:
     )
 
 
+def get_github_token() -> str | None:
+    """Return a GitHub token from env or `gh auth token`, or None."""
+    for var in ("GH_TOKEN", "GITHUB_TOKEN"):
+        val = os.environ.get(var, "").strip()
+        if val:
+            return val
+    try:
+        result = subprocess.run(
+            ["gh", "auth", "token"],
+            capture_output=True,
+            text=True,
+            timeout=GH_TIMEOUT,
+        )
+        return (
+            result.stdout.strip() or None if result.returncode == 0 else None
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+
+
+def read_pull_requests_api(root: Path) -> list[dict] | None:
+    """Fetch pull requests via GitHub REST API with SSL_CERT_FILE support."""
+    url = hook_io.run_git(root, "remote", "get-url", "origin") or ""
+    match = re.search(r"github\.com[:/]([^/]+/[^/]+?)(?:\.git)?$", url)
+    token = get_github_token() if match else None
+    if not match or not token:
+        return None
+    req = urllib.request.Request(
+        f"https://api.github.com/repos/{match.group(1)}"
+        "/pulls?state=all&per_page=100",
+        headers={
+            "Authorization": f"Bearer {token}",
+            "Accept": "application/vnd.github+json",
+            "X-GitHub-Api-Version": "2022-11-28",
+            "User-Agent": "agents-cleanup-merged",
+        },
+    )
+    ca = os.environ.get("SSL_CERT_FILE") or os.environ.get(
+        "REQUESTS_CA_BUNDLE"
+    )
+    ctx = (
+        ssl.create_default_context(cafile=ca)
+        if ca
+        else ssl.create_default_context()
+    )
+    try:
+        with urllib.request.urlopen(req, context=ctx, timeout=GH_TIMEOUT) as r:
+            raw = json.loads(r.read().decode("utf-8"))
+    except (OSError, ValueError, urllib.error.URLError):
+        return None
+    if not isinstance(raw, list):
+        return None
+    return [
+        {
+            "headRefName": pr["head"]["ref"],
+            "headRefOid": pr["head"]["sha"],
+            "baseRefName": pr["base"]["ref"],
+            "state": (
+                "MERGED"
+                if pr.get("merged_at")
+                else str(pr.get("state", "")).upper()
+            ),
+        }
+        for pr in raw
+        if isinstance(pr, dict) and "head" in pr and "base" in pr
+    ]
+
+
 def read_pull_requests(root: Path) -> list[dict] | None:
-    """Return the repo's pull requests, or None if gh cannot tell."""
+    """Return the repo's pull requests, or None if GitHub cannot tell."""
     command = [
         "gh",
         "pr",
@@ -150,9 +222,11 @@ def read_pull_requests(root: Path) -> list[dict] | None:
             errors="replace",
             timeout=GH_TIMEOUT,
         )
-        return json.loads(result.stdout) if result.returncode == 0 else None
+        if result.returncode == 0:
+            return json.loads(result.stdout)
     except (OSError, ValueError, subprocess.TimeoutExpired):
-        return None
+        pass
+    return read_pull_requests_api(root)
 
 
 def find_merge_parents(root: Path, default: str) -> set[str]:
@@ -363,6 +437,40 @@ def check_worktree(tree: Worktree, cwd: Path) -> str | None:
     return find_loss(path) or is_in_use(path) or is_held(path)
 
 
+def resolve_orca_cli() -> str:
+    """Return the Orca CLI executable name for this environment."""
+    if command := os.environ.get("ORCA_CLI_COMMAND"):
+        return command
+    if os.environ.get("ORCA_DEV_REPO_ROOT"):
+        return "orca-dev"
+    if sys.platform.startswith("linux") and not os.environ.get(
+        "ORCA_TERMINAL_HANDLE"
+    ):
+        return "orca-ide"
+    return "orca"
+
+
+def remove_via_orca(root: Path, tree: Worktree) -> bool:
+    """Ask Orca to remove an unlinked worktree. Return True if removed."""
+    try:
+        result = subprocess.run(
+            [
+                resolve_orca_cli(),
+                "worktree",
+                "rm",
+                "--worktree",
+                f"path:{tree.path.resolve()}",
+            ],
+            cwd=str(root),
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    return result.returncode == 0 and not tree.path.exists()
+
+
 def remove_worktree(root: Path, tree: Worktree) -> str | None:
     """Unlink, then remove a worktree. Return why it failed, or None."""
     links = worktree_links.scan_worktree(str(tree.path)).links
@@ -381,6 +489,8 @@ def remove_worktree(root: Path, tree: Worktree) -> str | None:
             hook_io.run_git(tree.path, "checkout", "--", part)
     # Fails harmlessly if the worktree was never locked.
     hook_io.run_git(root, "worktree", "unlock", str(tree.path))
+    if remove_via_orca(root, tree):
+        return None
     if hook_io.run_git(root, "worktree", "remove", str(tree.path)) is None:
         return "git refused to remove its worktree, after unlinking it"
     return None

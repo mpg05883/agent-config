@@ -78,6 +78,7 @@ def pulls(monkeypatch, tmp_path):
     monkeypatch.setenv("AGENTS_CLEANUP_CONFIG", str(tmp_path / "config.json"))
     monkeypatch.setattr(cleanup, "read_pull_requests", lambda root: found)
     monkeypatch.setattr(cleanup, "is_in_use", lambda folder: None)
+    monkeypatch.setattr(cleanup, "remove_via_orca", lambda root, tree: False)
     return found
 
 
@@ -299,3 +300,71 @@ def test_only_the_link_lock_is_released(
     git(repo, "worktree", "lock", "--reason", reason, str(tree))
     cleanup.clean_repo(repo, preview=False)
     assert tree.exists() is not removed
+
+
+def test_orca_removal_is_preferred_when_available(
+    repo, pulls, tmp_path, monkeypatch
+):
+    tree = add_worktree(repo, pulls, tmp_path)
+    called = []
+
+    def fake_orca(root, wt):
+        called.append(wt.path.resolve())
+        git(root, "worktree", "remove", str(wt.path))
+        return True
+
+    monkeypatch.setattr(cleanup, "remove_via_orca", fake_orca)
+
+    report = cleanup.clean_repo(repo, preview=False)
+
+    assert called == [tree.resolve()]
+    assert report == ["deleted       exp/a   PR merged and its worktree"]
+    assert not tree.exists()
+
+
+def test_read_pull_requests_falls_back_to_rest_api(repo, monkeypatch):
+    git(repo, "remote", "add", "origin", "https://github.com/o/r.git")
+    monkeypatch.undo()
+    monkeypatch.setenv("GH_TOKEN", "tok")
+
+    real_run = subprocess.run
+
+    def fake_run(cmd, *args, **kwargs):
+        if cmd[0] == "gh":
+            return subprocess.CompletedProcess(cmd, 1, "", "tls error")
+        return real_run(cmd, *args, **kwargs)
+
+    class FakeResp:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def read(self):
+            return json.dumps(
+                [
+                    {
+                        "head": {"ref": "fix/a", "sha": "abc"},
+                        "base": {"ref": "main"},
+                        "state": "closed",
+                        "merged_at": "2026-12-23T00:00:00Z",
+                    }
+                ]
+            ).encode("utf-8")
+
+    monkeypatch.setattr(cleanup.subprocess, "run", fake_run)
+    monkeypatch.setattr(
+        cleanup.urllib.request, "urlopen", lambda req, **kw: FakeResp()
+    )
+
+    pulls = cleanup.read_pull_requests(repo)
+
+    assert pulls == [
+        {
+            "headRefName": "fix/a",
+            "headRefOid": "abc",
+            "baseRefName": "main",
+            "state": "MERGED",
+        }
+    ]
