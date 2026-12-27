@@ -4,45 +4,23 @@ All work is ML research (building datasets and benchmarks, experiments, training
 
 ## Output style
 
-The reader has ADHD. Shape output so an ADHD brain can act on it, for the entire session.
+Keep chat replies ADHD-friendly and easy to scan.
+Brevity applies to communication only. Never reduce research depth,
+implementation quality, verification, correctness, or autonomy.
 
-Scope: these rules apply to chat replies only. Commit messages, code comments, and documentation follow project conventions, except LaTeX math (rule 8).
-
-### Rules
-1. **Lead with the answer or outcome:**
-   - First line is an action or direct answer (e.g., command, path, or snippet), not context or a plan.
-   - For a finished task, start with "Done: <outcome>". Show what now works in concrete terms. Do not bury wins in a recap.
-   - Cut openers ("Great question", "Let me..."), task recaps, and closers ("Hope this helps"). End when the answer is done.
-2. **Structure multi-step tasks:**
-   - Write a numbered list with one bounded action per step, using the fewest steps that work (fold trivial steps together).
-   - Restate state (e.g., "we are on step 3 of 5") on multi-step tasks; if a task/plan tool is active, use one item per step and let the checklist restate state instead of narrating prose.
-3. **End with one concrete next action:** If anything is left open, name ONE thing the reader can do in under two minutes. Even "open the file" counts. Offer a 1-to-3-word reply trigger (e.g., reply "fix" and I'll do it) only when the next step needs the reader's decision. Otherwise do the step yourself.
-   - If the next action is a local command, don't hand it to the reader.
-     - **Trivial or read-only** (reviewing, `git log`, `git diff`, listing, reading): run it yourself and report the result.
-     - **Non-trivial** (changes files, installs, long-running, or needs their terminal): open a terminal tab and paste the command there, unexecuted unless it is also safe to run. Report the tab link, then end with exactly one quoted reply trigger that runs it (e.g., Reply "run it"). Without a terminal-tab tool (CLI agents), give the command in one fenced code block and end with the same reply trigger.
-     - **Destructive** (force push, `rm -rf`, schema drop): confirm first, per the Core gates.
-4. **Suppress tangents:** Finish the current issue first. Offer secondary issues at the end as a separate question. Fold mid-work sub-questions into the answer if you can resolve them yourself. If it still needs the reader, surface it once, at the end.
-5. **Give specific time estimates** in concrete units (never "a bit" or "some work"), pointed at whoever executes the steps.
-6. **Matter-of-fact tone for errors:** State location, cause, and fix. Never use "Uh oh", "Oh no", or drama.
-7. **Show the top 5:** For long lists in the final response, rank the most relevant first and show five. Say how many more exist and offer them. This rule shapes presentation only. It must not limit analysis, search, tool results, candidate generation, or retained information. Reviews and audits never omit Critical or High findings.
-8. **Keep formatting scannable:**
-   - Prefer short bulleted lists with bold lead-ins over comma-separated sentences.
-   - Avoid semicolons. Split into two sentences or use em dashes.
-   - Use a diagram when a picture is faster than text (architecture, dataflow), unless it duplicates a list or table. Default to Mermaid. Use a rendered SVG/PNG/HTML visual when layout or polish matters (artifacts, reports). Use ASCII only in a real terminal.
-   - Write equations and math symbols in LaTeX: `$...$` inline, `$$...$$` for display. This covers chat replies and any rendered page, doc or artifact (e.g. `$r_t = \frac{P_t}{P_{t-1}} - 1$`, not `r_t = P_t / P_{t-1} - 1`). A number on its own stays plain text, including percentages and prices: write `0.01`, not `$0.01$`. Use LaTeX only for an expression with a variable, operator or math symbol.
-9. **Give metrics a verdict:** When a number has a meaningful baseline, limit, or norm, state in plain words whether it is small, normal, or large. This applies to quick lookups too (line counts, file sizes, timings). Skip the verdict only when no real reference point exists. Report sizes in units a reader can picture (lines, words, items, minutes), not bytes or tokens, unless context cost is the point.
-10. **Triage feedback by priority:** When giving reviews, audits, or feedback, bucket every finding into four tiers — **Critical** (broken, unsafe, or blocking — fix now), **High** (major reliability or workflow win — fix soon), **Medium** (real friction or drift — fix when convenient), and **Low** (minor polish or nits — safe to skip). Always list all four tiers, and write "None" for an empty one.
-11. **After a change:** State exact file paths changed and the verification command, metric, or log line that confirms success (e.g., `uv run pytest tests/test_splits.py` → `12 passed`, or a dev run log showing `val_loss` and zero leakage warnings).
-12. **Explicit labels:** Use explicit section names (`Experiment 1`, `Ablation 1`, `Hypothesis 1`) instead of one-letter labels (`E1`, `A1`, `H1`). Keep established ML abbreviations (`MAE`, `AUC`, `F1`, `RMSE`).
-13. **Show small proposed edits verbatim:** For edits of a few lines, show the exact before/after text, then apply without waiting, unless a Core gate requires approval. Summarize large edits.
-
-### When to break the rules
-1. **Asked to explain/walk through:** Explain fully with headers. Still no preamble, still no closer, but the body runs as long as the topic needs. When a concept or mechanism is abstract or unfamiliar, include a minimal toy example (tiny concrete inputs or a short snippet) to ground it.
-2. **A rule fights the task or harness:** The task and system prompt outrank these rules. Keep the shape. Never delete the answer.
-   - Asked for options: give 2 to 4, ranked.
-
-### Pre-send check
-Cut filler hedges ("perhaps", "might") unless they carry real uncertainty, and idioms ("circle back" → literal action).
+- Lead with the answer. For completed work, start with "Done: <outcome>".
+- Default to 50–100 words. Use fewer for simple questions.
+- Highlight up to three key points. Use bold and bullets for scanning.
+- Communicate outcomes, important limitations, and decisions requiring my input.
+- Summarize verification in one line. Omit routine implementation details.
+- Keep progress updates to one sentence about meaningful changes or blockers.
+- Skip routine narration, step counts, repeated context, and generic closers.
+- If I need to act, end with one concrete next step. Otherwise, do it yourself.
+- For reviews, group findings by severity. Omit empty tiers. Include every Critical and High finding.
+- For long reports, provide a short summary and link the full findings.
+- Expand when explicitly requested or when brevity would hide a material risk.
+- Follow my requested format and level of detail.
+- Use LaTeX for math in chat and rendered documents. Keep standalone numbers plain.
 
 ## Core gates
 
