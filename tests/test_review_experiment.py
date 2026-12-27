@@ -1,0 +1,201 @@
+"""Exercise the review CLI in isolated Git repos without a live reviewer."""
+
+import importlib
+import subprocess
+from pathlib import Path
+
+import pytest
+
+SCRIPTS = (
+    Path(__file__).resolve().parents[1] / "skills/review-experiment/scripts"
+)
+NAME = "2026-12-25_sample"
+PLAN = Path("notes/writeups") / f"{NAME}.md"
+RUN = Path("experiments") / NAME / "results/full/trial"
+REPORT = """## 1. Executive verdict
+The sample's fixed seed makes its planned baseline reproducible.
+## 2. Findings by severity
+### Critical
+None
+### High
+None
+### Medium
+None
+### Low
+None
+## 3. Experiment plan coverage
+The baseline uses seed 42 as specified in approved-plan.md.
+## 4. Cross-experiment findings
+The scope covers seed consistency only. No ranking is claimed.
+## 5. Verification performed
+I compared the seed in source/run.py with the registered plan.
+## 6. Recommended next steps
+Record the seed with each baseline score before publishing.
+Verdict: READY
+"""
+
+
+def write(path, text):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf8")
+
+
+def init_repo(root):
+    def git(*args):
+        subprocess.run(["git", *args], cwd=root, check=True)
+
+    root.mkdir()
+    git("init", "-q", "-b", "main")
+    git("config", "user.email", "test@example.org")
+    git("config", "user.name", "Test")
+    git("config", "commit.gpgsign", "false")
+    write(root / PLAN, "Use seed 42.")
+    write(root / "run.py", "seed = 42")
+    git("add", "-f", str(PLAN), "run.py")
+    git("commit", "-qm", "baseline")
+    git("switch", "-qc", "exp/sample")
+
+
+@pytest.fixture
+def review(tmp_path, monkeypatch):
+    monkeypatch.syspath_prepend(str(SCRIPTS))
+    monkeypatch.delenv("EXPERIMENT_REVIEW_CHILD", raising=False)
+    module = importlib.import_module("review")
+    monkeypatch.setattr(module, "_invoke", lambda *_: (REPORT, "fake"))
+    root = tmp_path / "primary"
+    init_repo(root)
+    monkeypatch.chdir(root)
+    return module
+
+
+@pytest.mark.parametrize(
+    ("implementer", "expected"),
+    [
+        ("codex", "antigravity"),
+        ("claude-code", "antigravity"),
+        ("antigravity", "codex"),
+    ],
+)
+def test_only_the_independent_route_is_tried(
+    review, monkeypatch, implementer, expected
+):
+    calls = []
+
+    def unavailable(reviewer, *_):
+        calls.append(reviewer)
+        raise ValueError("CLI offline")
+
+    monkeypatch.setattr(review, "_invoke", unavailable)
+    assert review.main(["register", NAME, "--by", implementer]) == 0
+    assert review.main(["pre-run", NAME]) == 1
+    assert calls == [expected]
+    assert review.main(["check", NAME, "--stage", "pre-run"]) == 1
+
+
+def test_isolated_copy_preserves_approved_plan_and_checkout(
+    review, monkeypatch
+):
+    register = ["register", NAME, "--by", "codex"]
+    assert review.main(register) == 0
+    write(PLAN, "Use seed 43.")
+    assert review.main(register) == 1
+    write(Path("helper.py"), "seed = 43")
+    write(RUN / "run.json", "{}")
+    for path in (
+        Path(".env.local"),
+        Path("notes/meetings/synthetic.md"),
+        RUN / "credentials.json",
+        RUN / "checkpoints/model.bin",
+    ):
+        write(path, "private-canary")
+    subprocess.run(
+        ["git", "add", "-f", ".env.local", "notes/meetings/synthetic.md"],
+        check=True,
+    )
+    root = Path.cwd()
+    index = Path(".git/index").read_bytes()
+
+    def inspect(reviewer, workspace, *_):
+        assert not workspace.is_relative_to(root)
+        target = workspace / "target-1"
+        assert (target / "approved-plan.md").read_bytes() == b"Use seed 42."
+        assert (target / "source" / PLAN).read_bytes() == b"Use seed 43."
+        assert b"+Use seed 43." in (target / "changes.diff").read_bytes()
+        assert (target / "outputs/run.json").is_file()
+        for file in target.rglob("*"):
+            if file.is_file():
+                assert b"private-canary" not in file.read_bytes()
+        helper = target / "source/helper.py"
+        assert helper.read_bytes() == b"seed = 43"
+        write(helper, "changed in copy")
+        return REPORT, "fake"
+
+    monkeypatch.setattr(review, "_invoke", inspect)
+    assert review.main(["post-run", NAME]) == 0
+    assert Path("helper.py").read_bytes() == b"seed = 43"
+    assert PLAN.read_bytes() == b"Use seed 43."
+    assert Path(".git/index").read_bytes() == index
+
+
+@pytest.mark.parametrize(
+    "changed", [Path("run.py"), Path("untracked.py"), RUN / "scores.csv"]
+)
+def test_changed_evidence_invalidates_post_run(review, changed, capsys):
+    assert review.main(["register", NAME, "--by", "codex"]) == 0
+    write(RUN / "run.json", "{}")
+    write(RUN / "scores.csv", "accuracy\n0.8")
+    check = ["check", NAME, "--stage", "post-run"]
+    assert review.main(["post-run", NAME]) == 0
+    assert review.main(check) == 0
+    write(changed, "edited")
+    assert review.main(check) == 1
+    assert "Stale" in capsys.readouterr().err
+
+
+def test_compare_cannot_replace_individual_review(
+    review, monkeypatch, tmp_path
+):
+    peer = tmp_path / "peer"
+    init_repo(peer)
+    register = ["register", NAME, "--by", "codex"]
+    with monkeypatch.context() as context:
+        context.chdir(peer)
+        assert review.main(register) == 0
+        write(Path("peer.py"), "seed = 42")
+    assert review.main(register) == 0
+
+    def compare(reviewer, workspace, *_):
+        assert (workspace / "target-2/source/peer.py").is_file()
+        assert not (workspace / "target-1/source/peer.py").exists()
+        return REPORT, "fake"
+
+    monkeypatch.setattr(review, "_invoke", compare)
+    args = ["compare", NAME, "--stage", "pre-run", "--peer", str(peer), NAME]
+    assert review.main(args) == 0
+    assert review.main(["check", NAME, "--stage", "pre-run"]) == 1
+
+
+def test_recheck_uses_prior_report_and_rejects_partial_answer(
+    review, monkeypatch
+):
+    assert review.main(["register", NAME, "--by", "codex"]) == 0
+    check = ["check", NAME, "--stage", "pre-run"]
+    assert review.main(["pre-run", NAME]) == 0
+    assert review.main(check) == 0
+
+    def incomplete(reviewer, workspace, *_):
+        assert (workspace / "previous.md").read_text(encoding="utf8") == REPORT
+        return "Verdict: READY", "fake"
+
+    monkeypatch.setattr(review, "_invoke", incomplete)
+    assert review.main(["recheck", NAME, "--stage", "pre-run"]) == 1
+    assert review.main(check) == 1
+
+
+@pytest.mark.parametrize("tier", ["Critical", "High"])
+def test_severe_findings_override_ready_verdict(review, tier):
+    report = REPORT.replace(
+        f"### {tier}\nNone",
+        f"### {tier}\n- [{tier[0]}1] Held-out labels leaked into training.",
+    )
+    assert review._validate(report)[0] == "BLOCKED"

@@ -72,6 +72,18 @@ Read these only when the task touches the topic. A repo's own AGENTS.md, or a do
 - **Writing or changing code:** `~/.agents/docs/code-style.md`
 - **Writing or changing tests:** `~/.agents/docs/testing.md`
 
+## Independent scientific review
+
+Use the global `review-experiment` skill for experiments, EDA, sweeps and
+ablations. At implementation start register the approved plan and the actual
+implementation host in the experiment worktree. Route Antigravity to Codex,
+and Codex or Claude Code to Antigravity. Run the skill automatically after
+dev validation before a real launch, and after analysis and artifacts before
+completion. Check current receipts before launch and PR. Stop on a missing
+reviewer, invalid receipt or blocked verdict. Present findings before any
+fixes. Do not run the automatic fix loop on scientific review findings.
+This applies to the implementing agent, never inside a reviewer child.
+
 ## Code review
 
 For non-trivial changes (any new logic, refactor, data/training/evaluation code, or 3+ code/config files edited — skip for docs-only, backlog, comment-only, template-cleanup, or mechanical-rename edits), automatically commit only your own changes locally first (Commit 1, never `git push`) and run `verify-fix-loop` when `run_workflow` (agy) or `Workflow` (Claude Code) is available (falling back to `code-review` otherwise) — without asking first and before reporting done. The writer must not be the reviewer, because self-review misses its own blind spots.

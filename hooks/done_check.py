@@ -203,6 +203,15 @@ def main(argv: list[str]) -> int:
     root = hook_io.find_repo_root(Path(str(cwd or Path.cwd())))
     if root is None:
         return 0
+    # Let the implementing agent run the independent CLI outside the
+    # hook timeout. A reviewer must never trigger a review of itself.
+    if not payload.get("continuationActive" if is_agy else "stop_hook_active"):
+        import experiment_gate
+
+        if reason := experiment_gate.stop_reason(root):
+            decision = "continue" if is_agy else "block"
+            print(json.dumps({"decision": decision, "reason": reason}))
+            return 0
     state_path = hook_io.find_git_path(root, STATE_NAME)
     tree = hook_io.snapshot_tree(root)
     if state_path is None or tree is None:

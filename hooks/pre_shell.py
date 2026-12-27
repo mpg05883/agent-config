@@ -26,6 +26,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import deslop_receipt  # noqa: E402
+import experiment_gate  # noqa: E402
 import hook_io  # noqa: E402
 from hook_io import decode_quoted  # noqa: E402
 
@@ -351,7 +352,10 @@ def find_command_dir(
         current, unknown = cwd, None
         outer: list[tuple[Path, str | None]] = []
         for segment in segments:
-            if is_pr_create_segment(segment):
+            if is_pr_create_segment(segment) or (
+                not is_pr_create_command(cmd, dialect)
+                and ("--real" in segment or "sbatch" in segment.lower())
+            ):
                 return current, unknown
             if segment == "(":
                 outer.append((current, unknown))
@@ -739,9 +743,16 @@ def main(argv: list[str]) -> int:
         else:
             # Before deslop, since removing a note outdates its receipt.
             targets = find_pr_targets(tool, args, command, dialect)
-            reason = find_handoff_problem(
-                repo_dir, targets
-            ) or find_deslop_problem(agent, repo_dir, transcript)
+            reason = (
+                find_handoff_problem(repo_dir, targets)
+                or experiment_gate.pr_reason(repo_dir)
+                or find_deslop_problem(agent, repo_dir, transcript)
+            )
+    elif "--real" in command or "sbatch" in command.lower():
+        repo_dir, unknown = find_command_dir(command, cwd, dialect)
+        root = hook_io.find_repo_root(cwd if unknown else repo_dir)
+        if root:
+            reason = experiment_gate.launch_reason(root, command)
     # Other calls get no output. Antigravity documents "allow" as
     # auto-approving, while empty output keeps its own permission check.
     if reason:
