@@ -218,6 +218,8 @@ def test_waiver_cannot_follow_reused_number(review, monkeypatch):
     ]
     assert review.main(args) == 0
     assert review.main(["check", NAME, "--stage", "pre-run"]) == 0
+    high = high.replace("Coverage gap", "Coverage gap\n  Additional sites")
+    assert review.main(args) == 2
     high = high.replace("Coverage gap", "Test leakage")
     assert review.main(args) == 2
 
