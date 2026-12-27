@@ -199,3 +199,61 @@ def test_severe_findings_override_ready_verdict(review, tier):
         f"### {tier}\n- [{tier[0]}1] Held-out labels leaked into training.",
     )
     assert review._validate(report)[0] == "BLOCKED"
+
+
+def test_waiver_cannot_follow_reused_number(review, monkeypatch):
+    high = REPORT.replace("### High\nNone", "### High\n- [H1] Coverage gap")
+    assert review.main(["register", NAME, "--by", "codex"]) == 0
+    monkeypatch.setattr(review, "_invoke", lambda *_: (high, "fake"))
+    assert review.main(["pre-run", NAME]) == 2
+    args = [
+        "recheck",
+        NAME,
+        "--stage",
+        "pre-run",
+        "--accept-high",
+        "H1",
+        "--reason",
+        "Approved coverage exception",
+    ]
+    assert review.main(args) == 0
+    assert review.main(["check", NAME, "--stage", "pre-run"]) == 0
+    high = high.replace("Coverage gap", "Test leakage")
+    assert review.main(args) == 2
+
+
+def test_altered_receipt_cannot_clear_block(review, monkeypatch):
+    assert review.main(["register", NAME, "--by", "codex"]) == 0
+    bad = REPORT.replace("READY", "BLOCKED")
+    monkeypatch.setattr(review, "_invoke", lambda *_: (bad, "fake"))
+    assert review.main(["pre-run", NAME]) == 2
+    receipt = next(Path(".git/experiment-reviews").rglob("receipt.json"))
+    review._save(receipt, dict(review._read(receipt), verdict="READY"))
+    assert review.main(["check", NAME, "--stage", "pre-run"]) == 1
+
+
+@pytest.mark.parametrize("folder", ["dev", "figures", "wandb"])
+def test_related_outputs_and_history(review, monkeypatch, folder):
+    stage = "pre-run" if folder == "dev" else "post-run"
+    path = RUN.parents[1] / folder / "metrics.csv"
+    write(path, "score\n2\n6\n")
+    assert review.main(["register", NAME, "--by", "codex"]) == 0
+    sha = review.git(Path.cwd(), "rev-parse", "HEAD")
+    write(RUN / "run.json", '{"git_commit":"' + sha + '"}')
+    write(Path("run.py"), "seed = 43")
+
+    def inspect(reviewer, workspace, *_):
+        target = workspace / "target-1"
+        related = Path("related-results") / folder
+        assert (target / related / "metrics.csv").exists()
+        stats = review._read(target / "checks" / related / "metrics.csv.json")
+        assert stats["columns"]["score"]["sum"] == 8
+        if stage == "post-run":
+            assert "-seed = 42" in (target / "since-launch.diff").read_text()
+        return REPORT, "fake"
+
+    monkeypatch.setattr(review, "_invoke", inspect)
+    assert review.main([stage, NAME]) == 0
+    assert review.main(["check", NAME, "--stage", stage]) == 0
+    write(path, "score\n7\n")
+    assert review.main(["check", NAME, "--stage", stage]) == 1

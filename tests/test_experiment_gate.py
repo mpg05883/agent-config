@@ -98,7 +98,7 @@ def test_unrelated_context_is_ignored(repo, skip, monkeypatch):
         f"uv run python experiments/{NAME}/run.py --real",
         f'sbatch --array=1-4 "cli/{NAME}/run.sh"',
         rf"python .\experiments\{NAME}\run.py --real",
-        f"echo --dev && sbatch cli/{NAME}/run.sh",
+        f"echo --dev && sbatch cli/{NAME}/run.sh --real",
     ],
 )
 def test_launch_checks_pre_run(repo, command):
@@ -110,6 +110,7 @@ def test_launch_checks_pre_run(repo, command):
     [
         f"python experiments/{NAME}/run.py --dev",
         f"sbatch cli/{NAME}/run.sh --dev",
+        f"sbatch --job-name=sample cli/{NAME}/run.sh",
         f"sbatch cli/{NAME}/run.sh --render-only",
         f"sbatch cli/{NAME}/download_wandb.sh",
         f"sbatch cli/{NAME}_other/run.sh",

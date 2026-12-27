@@ -2,8 +2,12 @@
 
 from __future__ import annotations
 
+import csv
 import hashlib
+import io
 import json
+import math
+import re
 import subprocess
 from pathlib import Path
 
@@ -80,6 +84,45 @@ def _source(root: Path, path: Path) -> bool:
     )
 
 
+def _summarize_csv(data):
+    """Supply bounded arithmetic checks to reviewers without shell access."""
+    try:
+        rows = csv.reader(io.StringIO(data.decode("utf-8-sig")), strict=True)
+        header = next(rows)
+        if len(header) > 100 or len(set(header)) != len(header):
+            return {"skipped": "wide or ambiguous header"}
+        stats = [
+            {"finite": 0, "blank": 0, "sum": 0.0, "other": 0} for _ in header
+        ]
+        count = 0
+        for row in rows:
+            count += 1
+            if len(row) != len(header):
+                return {"skipped": "ragged CSV"}
+            for cell, stat in zip(row, stats, strict=True):
+                if not cell.strip():
+                    stat["blank"] += 1
+                    continue
+                try:
+                    value = float(cell)
+                except ValueError:
+                    value = math.nan
+                if math.isfinite(value):
+                    stat["finite"] += 1
+                    stat["sum"] += value
+                else:
+                    stat["other"] += 1
+        for stat in stats:
+            if not math.isfinite(stat["sum"]):
+                stat["sum"] = None
+        return {
+            "rows": count,
+            "columns": dict(zip(header, stats, strict=True)),
+        }
+    except (csv.Error, UnicodeError, StopIteration):
+        return {"skipped": "empty or unreadable CSV"}
+
+
 def _files(root, out, names, dest):
     """Read eligible files once, omitting oversized evidence explicitly."""
     total = 0
@@ -99,7 +142,45 @@ def _files(root, out, names, dest):
             copy = out / dest / name
             copy.parent.mkdir(parents=True, exist_ok=True)
             copy.write_bytes(data)
+            if dest != "source" and path.suffix.lower() == ".csv":
+                summary = out / "checks" / dest / (name + ".json")
+                summary.parent.mkdir(parents=True, exist_ok=True)
+                summary.write_text(
+                    json.dumps(_summarize_csv(data), indent=2),
+                    encoding="utf8",
+                )
     return hashes, excluded
+
+
+def _diff(root, base):
+    """Restrict patches to eligible tracked files, including deletions."""
+    changes = git(
+        root, "diff", "--no-renames", "--name-only", "-z", base, "--"
+    )
+    paths = [
+        n
+        for n in changes.split("\0")
+        if n and allowed(Path(n)) and "results" not in Path(n).parts
+    ]
+    patches = []
+    for i in range(0, len(paths), 60):
+        patches.append(
+            git(
+                root,
+                "--literal-pathspecs",
+                "diff",
+                "--no-ext-diff",
+                "--no-renames",
+                "--no-textconv",
+                base,
+                "--",
+                *paths[i : i + 60],
+            )
+        )
+    patch = "\n".join(patches)
+    if len(patch) > LIMIT:
+        raise ValueError("Diff too large for an independent review")
+    return paths, patch
 
 
 def collect(
@@ -123,7 +204,6 @@ def collect(
         raise ValueError("Worktree branch differs from registration")
     untracked = git(root, "ls-files", "-z", "--others", "--exclude-standard")
     tracked = git(root, "ls-files", "-z")
-    changes = git(root, "diff", "--name-only", "-z", base, "--")
     names = [
         n
         for n in (tracked + untracked).split("\0")
@@ -132,32 +212,30 @@ def collect(
     source, omitted = _files(root, out, names, "source")
     if reg["plan"] not in source:
         raise ValueError("Current plan inaccessible or excluded")
-    # Do not expose private paths or the contents of deleted secrets.
-    paths = [
-        n
-        for n in changes.split("\0")
-        if n and allowed(Path(n)) and "results" not in Path(n).parts
-    ]
-    patches = []
-    for i in range(0, len(paths), 60):
-        patches.append(
-            git(
-                root,
-                "--literal-pathspecs",
-                "diff",
-                "--no-ext-diff",
-                "--no-textconv",
-                base,
-                "--",
-                *paths[i : i + 60],
-            )
+    paths, patch = _diff(root, base)
+    launch = None
+    historical = ""
+    parent = root / "experiments" / reg["experiment"] / "results"
+    extras = {}
+    folders = ["dev"] if results is None else ["figures", "wandb"]
+    for folder in folders:
+        child = parent / folder
+        if results == "." or not child.is_dir():
+            continue
+        if not child.resolve().is_relative_to(parent.resolve()):
+            raise ValueError("Unsafe output link")
+        names = [
+            p.relative_to(parent).as_posix()
+            for p in child.rglob("*")
+            if p.is_file() and allowed(p.relative_to(child))
+        ]
+        hashes, skipped = _files(
+            parent.resolve(), out, names, "related-results"
         )
-    patch = "\n".join(patches)
-    if len(patch) > LIMIT:
-        raise ValueError("Diff too large for an independent review")
+        extras.update(hashes)
+        omitted.extend("related-results/" + n for n in skipped)
     files = {}
     if results is not None:
-        parent = root / "experiments" / reg["experiment"] / "results"
         rel = Path(results)
         if rel.is_absolute() or ".." in rel.parts or "dev" in rel.parts:
             raise ValueError("Select a full run relative to results/")
@@ -189,7 +267,26 @@ def collect(
                 != reg["experiment"]
             ):
                 raise ValueError("Development or mismatched run")
+            sha = next(
+                (
+                    meta[k]
+                    for k in ("git_commit", "git_sha", "code_commit", "commit")
+                    if meta.get(k)
+                ),
+                None,
+            )
+            if isinstance(sha, str) and re.fullmatch("[a-fA-F0-9]{7,40}", sha):
+                try:
+                    launch = git(
+                        root, "rev-parse", "--verify", sha + "^{commit}"
+                    )
+                except subprocess.CalledProcessError:
+                    launch = None
+                if launch:
+                    _, historical = _diff(root, launch)
     info = dict(
+        launch_commit=launch,
+        related_count=len(extras),
         experiment=reg["experiment"],
         branch=branch,
         commit=head,
@@ -203,12 +300,17 @@ def collect(
         changed=paths,
         output_count=len(files),
     )
-    payload = json.dumps([reg, info, source, files, patch], sort_keys=True)
+    payload = json.dumps(
+        [reg, info, source, files, patch, extras, historical], sort_keys=True
+    )
     info["fingerprint"] = hashlib.sha256(payload.encode()).hexdigest()
     if out:
+        if launch:
+            (out / "since-launch.diff").write_text(historical, encoding="utf8")
         (out / "changes.diff").write_text(patch, encoding="utf8")
         (out / "manifest.json").write_text(
-            json.dumps(dict(info, outputs=files), indent=2), encoding="utf8"
+            json.dumps(dict(info, outputs=files, related=extras), indent=2),
+            encoding="utf8",
         )
         (out / "approved-plan.md").write_bytes(reg["approved_plan"].encode())
     return info

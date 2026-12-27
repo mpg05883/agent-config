@@ -83,6 +83,13 @@ reads both. Use independent parallel reviewers when available. Disclose
 gaps rather than asserting end-to-end reproduction. Reviewers operate on
 an isolated source copy and selected local outputs, without raw data,
 credentials, checkpoints, private meetings, environment or Git database.
+Dev evidence under results/dev is included pre-run. Nested full runs also
+include shared results/figures and results/wandb. The launcher derives
+column counts and floating sums for rectangular UTF-8 CSV exports with
+up to 100 distinct columns. Antigravity uses read tools only. If scoring
+or rendering cannot be verified from the copy, report it as unverified
+and block decisions requiring that evidence. A locally resolvable top-level
+git_commit, git_sha, code_commit or commit in run.json adds a launch diff.
 Omitted files over 64 MiB are listed. More than 768 MiB per source or
 result set blocks collection. Only use with projects authorized for the
 designated agent provider. Exclusions are not automatic secret detection.

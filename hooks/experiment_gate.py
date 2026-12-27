@@ -151,6 +151,12 @@ def _launches(segment: str, name: str) -> bool:
     if not words or {"--dev", "--render-only"}.intersection(words):
         return False
     executable = Path(words[0]).name.lower().removesuffix(".exe")
+    if executable == "sbatch" and "--real" not in words:
+        # The documented single-run Slurm wrapper defaults to dev.
+        if words[-1].endswith(f"cli/{name}/run.sh") and not any(
+            w.startswith(("--array", "-a")) for w in words
+        ):
+            return False
     if executable != "sbatch":
         if "--real" not in words:
             return False
