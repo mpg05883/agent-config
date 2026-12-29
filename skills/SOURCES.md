@@ -48,3 +48,4 @@
 | `design-experiment` | Local custom (ML experiment, ablation, sweep, and EDA design with a dated writeup in `notes/writeups/`). |
 | `hparam-tuning` | Local custom (hyperparameter tuning playbook). |
 | `diagram` | Local custom (structured `.diagram.json` diagrams rendered with `@plannotator/diagrams`; user-only). |
+| `summarize-experiment` | Local custom (turns a finished experiment or EDA into a paper-oriented note under `notes/paper/`). |
