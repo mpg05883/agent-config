@@ -19,7 +19,7 @@ from evidence import allowed, collect, git
 
 SKILL = Path(__file__).resolve().parents[1]
 ROUTES = {
-    "antigravity": "codex",
+    "antigravity": "claude-code",
     "codex": "antigravity",
     "claude-code": "antigravity",
 }
@@ -192,7 +192,7 @@ def _validate(text, accepted=None):
 
 
 def _invoke(reviewer, workspace, model, timeout):
-    binary = "agy" if reviewer == "antigravity" else "codex"
+    binary = "agy" if reviewer == "antigravity" else "claude"
     exe = shutil.which(binary)
     if not exe:
         raise ValueError(f"{binary} unavailable. No self-review fallback.")
@@ -214,6 +214,11 @@ def _invoke(reviewer, workspace, model, timeout):
             + " Begin by using view_file on "
             + str(workspace / "REVIEW.md")
         )
+    else:
+        prompt = (
+            "Only Read, Glob and Grep are available. Do arithmetic yourself. "
+            + prompt
+        )
     flags = ["--model", model] if model else []
     env = {
         **os.environ,
@@ -224,27 +229,21 @@ def _invoke(reviewer, workspace, model, timeout):
         "PYTHONDONTWRITEBYTECODE": "1",
         "GIT_OPTIONAL_LOCKS": "0",
     }
-    if binary == "codex":
-        windows = (
-            ["-c", 'windows.sandbox="elevated"']
-            if sys.platform == "win32"
-            else []
-        )
+    if binary == "claude":
         cmd = [
             exe,
-            "exec",
-            "--skip-git-repo-check",
-            "--ignore-user-config",
-            "--ephemeral",
-            "--sandbox",
-            "read-only",
-            "-c",
-            'approval_policy="never"',
-            *windows,
+            "--print",
+            "--safe-mode",
+            "--restricted",
+            "--strict-mcp-config",
+            "--tools",
+            "Read,Glob,Grep",
+            "--permission-mode",
+            "dontAsk",
+            "--no-session-persistence",
+            "--output-format",
+            "json",
             *flags,
-            "--output-last-message",
-            "../answer.md",
-            "-",
         ]
     else:
         cmd = [
@@ -265,7 +264,7 @@ def _invoke(reviewer, workspace, model, timeout):
         cmd,
         cwd=workspace,
         env=env,
-        input=prompt if binary == "codex" else "",
+        input=prompt if binary == "claude" else "",
         text=True,
         encoding="utf8",
         errors="replace",
@@ -276,11 +275,18 @@ def _invoke(reviewer, workspace, model, timeout):
         raise ValueError(
             f"{binary} exit {result.returncode}. Check login and sandbox."
         )
-    if binary == "codex":
-        answer = (workspace.parent / "answer.md").read_text(encoding="utf8")
-        found = re.search(r"^model: (.+)$", result.stderr, re.M)
-        return answer, found[1] if found else model
     payload = json.loads(result.stdout)
+    if binary == "claude":
+        if payload.get("subtype") != "success" or payload.get("is_error"):
+            raise ValueError("Claude returned no completed response")
+        if not payload.get("result"):
+            raise ValueError("Claude returned no completed response")
+        # modelUsage also lists small helper models.
+        used = payload.get("modelUsage") or {}
+        main_model = max(
+            used, key=lambda m: used[m]["outputTokens"], default=None
+        )
+        return payload["result"], main_model or model or "unreported"
     if payload.get("status") != "SUCCESS" or not payload.get("response"):
         if payload.get("denied_actions"):
             raise ValueError("Antigravity tool access denied. No clearance.")

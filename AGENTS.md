@@ -54,7 +54,7 @@ Read these only when the task touches the topic. A repo's own AGENTS.md, or a do
 
 Use the global `review-experiment` skill for experiments, EDA, sweeps and
 ablations. At implementation start register the approved plan and the actual
-implementation host in the experiment worktree. Route Antigravity to Codex,
+implementation host in the experiment worktree. Route Antigravity to Claude Code,
 and Codex or Claude Code to Antigravity. Run the skill automatically after
 dev validation before a real launch, and after analysis and artifacts before
 completion. Check current receipts before launch and PR. Stop on a missing

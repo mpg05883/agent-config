@@ -1,6 +1,7 @@
 """Exercise the review CLI in isolated Git repos without a live reviewer."""
 
 import importlib
+import json
 import subprocess
 from pathlib import Path
 
@@ -73,7 +74,7 @@ def review(tmp_path, monkeypatch):
     [
         ("codex", "antigravity"),
         ("claude-code", "antigravity"),
-        ("antigravity", "codex"),
+        ("antigravity", "claude-code"),
     ],
 )
 def test_only_the_independent_route_is_tried(
@@ -259,3 +260,27 @@ def test_related_outputs_and_history(review, monkeypatch, folder):
     assert review.main(["check", NAME, "--stage", stage]) == 0
     write(path, "score\n7\n")
     assert review.main(["check", NAME, "--stage", stage]) == 1
+
+
+@pytest.mark.parametrize(
+    ("payload", "expected"),
+    [
+        ({"subtype": "success", "result": "report"}, "report"),
+        ({"subtype": "success", "result": "report", "is_error": True}, None),
+        ({"subtype": "error_max_turns"}, None),
+    ],
+)
+def test_claude_reviewer_accepts_only_completed_responses(
+    tmp_path, monkeypatch, payload, expected
+):
+    monkeypatch.syspath_prepend(str(SCRIPTS))
+    module = importlib.import_module("review")
+    done = subprocess.CompletedProcess([], 0, json.dumps(payload), "")
+    monkeypatch.setattr(module.shutil, "which", lambda name: name)
+    monkeypatch.setattr(module.subprocess, "run", lambda *_, **__: done)
+    if expected:
+        answer = module._invoke("claude-code", tmp_path, None, 1)[0]
+        assert answer == expected
+    else:
+        with pytest.raises(ValueError, match="no completed response"):
+            module._invoke("claude-code", tmp_path, None, 1)

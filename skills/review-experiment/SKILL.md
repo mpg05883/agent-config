@@ -1,6 +1,6 @@
 ---
 name: review-experiment
-description: Independently audit scientific validity, implementation, plan drift, reproducibility and reported results before launching or completing an experiment, EDA, ablation or sweep. Route Antigravity work to Codex and Codex or Claude Code work to Antigravity. Use also for comparisons and rechecks. Review only, no automatic fixes.
+description: Independently audit scientific validity, implementation, plan drift, reproducibility and reported results before launching or completing an experiment, EDA, ablation or sweep. Route Antigravity work to Claude Code and Codex or Claude Code work to Antigravity. Use also for comparisons and rechecks. Review only, no automatic fixes.
 ---
 
 # Independent experiment review
@@ -32,7 +32,7 @@ exact directory name under experiments/.
    `--plan PATH` or `--base origin/main` when appropriate. For existing work
    verify the original plan against approval history first. Registration alone
    does not establish approval. Preserve later amendments with rationale.
-3. Antigravity implementations go to **Codex**. Both Codex and Claude Code
+3. Antigravity implementations go to **Claude Code**. Both Codex and Claude Code
    implementations go to **Antigravity**. A missing CLI, access failure,
    conflicting registration, unavailable plan or invalid review is a blocker.
    Never use the implementing agent as a substitute or weaken sandbox settings.
@@ -86,7 +86,7 @@ credentials, checkpoints, private meetings, environment or Git database.
 Dev evidence under results/dev is included pre-run. Nested full runs also
 include shared results/figures and results/wandb. The launcher derives
 column counts and floating sums for rectangular UTF-8 CSV exports with
-up to 100 distinct columns. Antigravity uses read tools only. If scoring
+up to 100 distinct columns. Both reviewers use read tools only. If scoring
 or rendering cannot be verified from the copy, report it as unverified
 and block decisions requiring that evidence. A locally resolvable top-level
 git_commit, git_sha, code_commit or commit in run.json adds a launch diff.
