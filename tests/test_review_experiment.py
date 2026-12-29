@@ -284,3 +284,31 @@ def test_claude_reviewer_accepts_only_completed_responses(
     else:
         with pytest.raises(ValueError, match="no completed response"):
             module._invoke("claude-code", tmp_path, None, 1)
+
+
+def test_claude_reviewer_runs_read_only_and_isolated(tmp_path, monkeypatch):
+    monkeypatch.syspath_prepend(str(SCRIPTS))
+    module = importlib.import_module("review")
+    seen = {}
+
+    def run(cmd, **options):
+        seen.update(cmd=cmd, **options)
+        payload = {"subtype": "success", "result": "report"}
+        return subprocess.CompletedProcess(cmd, 0, json.dumps(payload), "")
+
+    monkeypatch.setattr(module.shutil, "which", lambda name: name)
+    monkeypatch.setattr(module.subprocess, "run", run)
+    module._invoke("claude-code", tmp_path, None, 1)
+    cmd = seen["cmd"]
+    assert {
+        "--print",
+        "--safe-mode",
+        "--restricted",
+        "--strict-mcp-config",
+        "--no-session-persistence",
+    } <= set(cmd)
+    assert cmd[cmd.index("--tools") + 1] == "Read,Glob,Grep"
+    assert cmd[cmd.index("--permission-mode") + 1] == "dontAsk"
+    assert seen["cwd"] == tmp_path
+    assert seen["env"]["EXPERIMENT_REVIEW_CHILD"] == "1"
+    assert "REVIEW.md" in seen["input"]
