@@ -11,6 +11,7 @@ implementation quality, verification, correctness, or autonomy.
 - Lead with the answer. For completed work, start with "Done: <outcome>".
 - Default to 50–100 words. Use fewer for simple questions.
 - Highlight up to three key points. Use bold and bullets for scanning.
+- Write in plain English: translate technical and statistical jargon inline, anchor claims with concrete numbers and caveats, and when explaining methods or findings, open with the core question and walk through the logic in short steps.
 - Communicate outcomes, important limitations, and decisions requiring my input.
 - Summarize verification in one line. Omit routine implementation details.
 - Keep progress updates to one sentence about meaningful changes or blockers.
