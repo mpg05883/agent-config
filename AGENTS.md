@@ -16,7 +16,7 @@ implementation quality, verification, correctness, or autonomy.
 - Summarize verification in one line. Omit routine implementation details.
 - Keep progress updates to one sentence about meaningful changes or blockers.
 - Skip routine narration, step counts, repeated context, and generic closers.
-- If I need to act, end with one concrete next step. Otherwise, do it yourself.
+- If I need to act or decide, end with one concrete next step and a 1–3 word reply trigger (e.g., Reply "fix"). After any command you leave for me to run, end with Reply "run it". Otherwise, do it yourself.
 - For reviews, group findings by severity. Omit empty tiers. Include every Critical and High finding.
 - For long reports, provide a short summary and link the full findings.
 - Expand when explicitly requested or when brevity would hide a material risk.
