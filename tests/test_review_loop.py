@@ -19,9 +19,13 @@ pytestmark = pytest.mark.skipif(
 HARNESS = """
 const fs = require('fs')
 const [script, scenario] = process.argv.slice(1)
-const { args, replies } = JSON.parse(scenario)
+const { args, replies, history } = JSON.parse(scenario)
 const calls = []
 const agent = async (prompt, options) => {
+  if (options.phase === 'History') {
+    calls.history = prompt
+    return history
+  }
   calls.push({ prompt, label: options.label })
   if (options.phase === 'Log') return { path: 'log.md' }
   return replies.shift()
@@ -34,7 +38,7 @@ new AsyncFunction('args', 'agent', 'log', 'phase', source)(
 """
 
 
-def run_loop(replies, **extra):
+def run_loop(replies, used=0, prior=False, **extra):
     """Return the workflow result and the agent calls it made."""
     args = {"name": NAME, "stage": "post-run", "worktree": "/wt", **extra}
     completed = subprocess.run(
@@ -43,7 +47,16 @@ def run_loop(replies, **extra):
             "-e",
             HARNESS,
             str(SCRIPT),
-            json.dumps({"args": args, "replies": replies}),
+            json.dumps(
+                {
+                    "args": args,
+                    "replies": replies,
+                    "history": {
+                        "reviews": used,
+                        "has_report": prior or used > 0,
+                    },
+                }
+            ),
         ],
         capture_output=True,
         text=True,
@@ -64,6 +77,7 @@ def review(verdict="BLOCKED", exit_code=2, error="", **findings):
         "plan": f"notes/writeups/{NAME}.md",
         "results": "full/a",
         "changed_waivers": [],
+        "resolved": [],
     }
 
 
@@ -99,6 +113,7 @@ def fix(files=("plots.py",), finding="High 1", blocker="", results=""):
 
 BLOCKED = review(High=["High 1"])
 CLEAN = review(verdict="READY", exit_code=0, Low=["Low 1"])
+CLEAN["resolved"] = ["High 1"]
 
 
 def labels(calls):
@@ -118,8 +133,8 @@ def test_fixed_finding_passes_and_is_reported():
     assert "plots.py (a1b2c3d)" in result["table"]
     assert "| Cleared |" in result["table"]
     reviews = [c for c in calls if c["label"].startswith("review")]
-    assert f"post-run {NAME}" in reviews[0]["prompt"]
-    assert f"recheck {NAME} --stage post-run" in reviews[1]["prompt"]
+    assert f"post-run '{NAME}'" in reviews[0]["prompt"]
+    assert f"recheck '{NAME}' --stage post-run" in reviews[1]["prompt"]
 
 
 def test_stops_after_three_reviews_with_findings_left():
@@ -173,7 +188,7 @@ def test_user_waiver_is_passed_to_recheck_and_not_fixed():
         [waived], acceptHigh=["High 1"], reason="accepted by user"
     )
     assert result["status"] == "passed"
-    assert '--accept-high "High 1"' in calls[0]["prompt"]
+    assert "--accept-high 'High 1'" in calls[0]["prompt"]
     assert "recheck" in calls[0]["prompt"]
 
 
@@ -199,8 +214,8 @@ def test_post_run_pins_the_reviewed_results(rerun_into, rechecked):
     replies = [BLOCKED, triage(), fix(results=rerun_into), CLEAN]
     _, calls = run_loop(replies, results=".")
     reviews = [c for c in calls if c["label"].startswith("review")]
-    assert '--results "."' in reviews[0]["prompt"]
-    assert f'--results "{rechecked}"' in reviews[1]["prompt"]
+    assert "--results '.'" in reviews[0]["prompt"]
+    assert f"--results '{rechecked}'" in reviews[1]["prompt"]
 
 
 def test_pre_run_never_passes_results():
@@ -222,3 +237,101 @@ def test_changed_waived_finding_stops_before_any_fix():
     assert result["status"] == "stopped"
     assert "High 1" in result["reason"]
     assert not any(c["label"].startswith("fix") for c in calls)
+
+
+@pytest.mark.parametrize(
+    "recheck",
+    [
+        review(verdict="CAVEATS", exit_code=0, Medium=["Medium 2"]),
+        review(Critical=["Critical 1"]),
+        review(verdict="READY", exit_code=0, Low=["Low 2"]),
+    ],
+)
+def test_finding_not_marked_resolved_is_not_cleared(recheck):
+    replies = [BLOCKED, triage(), fix(), recheck]
+    replies += [triage(finding="Medium 2"), fix(finding="Medium 2"), CLEAN]
+    result, _ = run_loop(replies)
+    first_row = result["table"].splitlines()[2]
+    assert "Cleared" not in first_row
+    assert "Not confirmed" in first_row
+
+
+def test_dead_fix_agent_is_not_reported_as_unchanged():
+    result, _ = run_loop([BLOCKED, triage(), None])
+    assert "Nothing changed" not in result["table"]
+    assert "check the worktree" in result["table"]
+
+
+def test_incomplete_fix_still_reports_its_commit_and_files():
+    reply = {**fix(blocker="tests failed"), "changes": []}
+    result, _ = run_loop([BLOCKED, triage(), reply])
+    assert "plots.py (a1b2c3d)" in result["table"]
+    assert "a1b2c3d" in result["reason"]
+
+
+def test_failed_review_does_not_claim_there_are_no_findings():
+    result, _ = run_loop([review(exit_code=1, error="agy missing")])
+    assert result["table"] == "No review completed."
+
+
+def test_waived_high_is_named_not_hidden():
+    waived = review(verdict="CAVEATS", exit_code=0, High=["High 1"])
+    result, _ = run_loop([waived], acceptHigh=["High 1"], reason="ok")
+    assert "Waived: High 1" in result["table"]
+    assert "unwaived" in result["reason"]
+
+
+def test_restarted_loop_rechecks_and_keeps_the_count():
+    result, calls = run_loop([BLOCKED], used=2)
+    assert f"recheck '{NAME}' --stage post-run" in calls[0]["prompt"]
+    assert result["status"] == "stopped"
+    assert "after 3 reviews" in result["reason"]
+
+
+def test_used_up_review_limit_stops_without_a_review():
+    result, calls = run_loop([], used=3)
+    assert result["status"] == "stopped"
+    assert "resetCount" in result["reason"]
+    assert labels(calls) == ["save round log"]
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [{"resetCount": True}, {"acceptHigh": ["High 1"], "reason": "ok"}],
+)
+def test_user_decision_allows_another_review(extra):
+    reply = {**CLEAN, "findings": review(High=[])["findings"]}
+    result, calls = run_loop([reply], used=3, **extra)
+    assert result["status"] == "passed"
+    assert "recheck" in calls[0]["prompt"]
+
+
+def test_review_output_is_kept_out_of_the_worktree():
+    _, calls = run_loop([CLEAN])
+    assert "mktemp -d" in calls[0]["prompt"]
+    assert "never inside the worktree" in calls[0]["prompt"]
+
+
+@pytest.mark.skipif(shutil.which("bash") is None, reason="bash is needed")
+def test_waiver_reason_reaches_the_launcher_unchanged(tmp_path):
+    reason = """it's $HOME `echo no` "quoted" 100% \\ ok"""
+    waived = review(verdict="CAVEATS", exit_code=0, High=["High 1"])
+    _, calls = run_loop([waived], acceptHigh=["High 1"], reason=reason)
+    command = (
+        calls[0]["prompt"].split("Command: ")[1].split("\nRun it with")[0]
+    )
+    script = tmp_path / "echo.sh"
+    script.write_text(
+        'python() { printf "%s\\0" "$@"; }\n' + command + "\n",
+        encoding="utf-8",
+        newline="\n",
+    )
+    output = subprocess.run(
+        [shutil.which("bash"), script.name],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        check=True,
+    ).stdout.split("\0")
+    assert output[output.index("--reason") + 1] == reason

@@ -61,8 +61,10 @@ dev validation before a real launch, and after analysis and artifacts before
 completion. Check current receipts before launch and PR. Stop on a missing
 reviewer or invalid receipt. Run each checkpoint as the skill's review loop:
 fix High and Medium findings for at most 3 reviews, then stop and ask if any
-remain. Stop at once on a Critical, or a fix that changes the approved plan,
-metrics, data or splits. Always report what changed in each round.
+remain. Stop at once on a failed review, a Critical, another BLOCKED reason, or
+a fix that changes the approved plan, question, metrics, thresholds, data or
+splits, or needs GPU, W&B, new paid API spend, a change under data/, a waiver or
+a judgement call. Always report what changed in each round.
 This applies to the implementing agent, never inside a reviewer child.
 
 ## Code review

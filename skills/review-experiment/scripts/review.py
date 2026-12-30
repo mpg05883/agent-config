@@ -347,6 +347,24 @@ def _check(root, folder, stage):
     print(receipt["verdict"], latest / "review.md")
 
 
+def _history(folder, stage):
+    """Count this stage's reviews since the last clean one."""
+    count, seen = 0, False
+    for file in sorted(folder.glob("*/receipt.json")):
+        receipt = _read(file)
+        if receipt["stage"] != stage:
+            continue
+        found = receipt["findings"]
+        clean = (
+            receipt["verdict"] != "BLOCKED"
+            and not found["Critical"]
+            and not found["Medium"]
+            and set(found["High"]) <= set(receipt["waivers"])
+        )
+        count, seen = 0 if clean else count + 1, True
+    print(json.dumps({"reviews": count, "has_report": seen}))
+
+
 def _audit(root, folder, args, stage):
     reg = _registration(folder)
     reviewer = ROUTES[reg["implementer"]]
@@ -512,7 +530,15 @@ def main(argv: list[str] | None = None) -> int:
     """
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "mode", choices=("register", *STAGES, "compare", "recheck", "check")
+        "mode",
+        choices=(
+            "register",
+            *STAGES,
+            "compare",
+            "recheck",
+            "check",
+            "history",
+        ),
     )
     parser.add_argument("name")
     parser.add_argument("--by", choices=ROUTES)
@@ -540,6 +566,8 @@ def main(argv: list[str] | None = None) -> int:
             raise ValueError("Select --stage pre-run or post-run")
         elif args.mode == "check":
             _check(root, folder, stage)
+        elif args.mode == "history":
+            _history(folder, stage)
         else:
             return _audit(root, folder, args, stage)
     except (OSError, ValueError, KeyError, subprocess.SubprocessError) as exc:

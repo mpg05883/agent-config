@@ -360,3 +360,24 @@ def test_claude_reviewer_runs_read_only_and_isolated(tmp_path, monkeypatch):
     assert seen["cwd"] == tmp_path
     assert seen["env"]["EXPERIMENT_REVIEW_CHILD"] == "1"
     assert "REVIEW.md" in seen["input"]
+
+
+def test_history_counts_reviews_since_the_last_clean_one(
+    review, monkeypatch, capsys
+):
+    def history():
+        capsys.readouterr()
+        assert review.main(["history", NAME, "--stage", "pre-run"]) == 0
+        return json.loads(capsys.readouterr().out)
+
+    assert review.main(["register", NAME, "--by", "codex"]) == 0
+    assert history() == {"reviews": 0, "has_report": False}
+    held = REPORT.replace("### Medium\nNone", "### Medium\n- [Medium 1] x")
+    assert held != REPORT
+    monkeypatch.setattr(review, "_invoke", lambda *_: (held, "fake"))
+    review.main(["pre-run", NAME])
+    review.main(["recheck", NAME, "--stage", "pre-run"])
+    assert history() == {"reviews": 2, "has_report": True}
+    monkeypatch.setattr(review, "_invoke", lambda *_: (REPORT, "fake"))
+    review.main(["recheck", NAME, "--stage", "pre-run"])
+    assert history() == {"reviews": 0, "has_report": True}

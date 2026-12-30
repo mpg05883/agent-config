@@ -27,6 +27,9 @@ const main = async () => {
   for (const { args, replies } of JSON.parse(fs.readFileSync(0, 'utf8'))) {
     const calls = []
     const agent = async (prompt, options) => {
+      if (options.phase === 'History') {
+        return { reviews: 0, has_report: false }
+      }
       if (options.phase === 'Log') return { path: 'log.md' }
       const reply = replies[options.phase].shift()
       calls.push({ phase: options.phase, prompt, reply })
@@ -67,6 +70,7 @@ def review(rng):
         "plan": "docs/plan.md",
         "results": "",
         "changed_waivers": ["High 1"] if changed else [],
+        "resolved": [],
     }
 
 

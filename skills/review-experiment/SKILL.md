@@ -81,6 +81,12 @@ args to select the run, as with `--results`. The loop keeps each recheck on the
 reviewed directory, or on the new one a fix reports. The plan it protects is the
 registered one.
 
+Calling the loop again after a stop continues the same count with a recheck. If
+3 reviews are used up without a clean result, it stops; add `resetCount: true`
+only when the user allows more. If the Stop hook asks for a review while a loop
+is running, wait for the loop. A row reads "Cleared" only when the next report
+marks that finding resolved.
+
 On hosts without the Workflow tool, follow the same rules by hand:
 
 1. At most 3 reviews: the first review, then up to 2 fix rounds, each

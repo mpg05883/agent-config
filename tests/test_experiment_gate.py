@@ -147,3 +147,10 @@ def test_completed_dev_run_prompts_pre_run_only(repo):
     assert f"pre-run {NAME}" in gate.stop_reason(repo)
     write(repo / REGISTRY / "one/attempt.json", 140, {"stage": "pre-run"})
     assert gate.stop_reason(repo) is None
+
+
+def test_stop_prompt_asks_for_the_loop_and_not_a_second_review(repo):
+    write(repo / RESULTS / "dev/trial/run.json", 120, {"dev": True})
+    reason = gate.stop_reason(repo)
+    assert "review loop" in reason
+    assert "already running" in reason

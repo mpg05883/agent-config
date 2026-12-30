@@ -97,8 +97,12 @@ def stop_reason(root: Path) -> str | None:
             for path in directory.glob("*/attempt.json")
         ):
             return (
-                f'Run python "{LAUNCHER}" {stage} {directory.name} '
-                "and report the review outcome to the user."
+                f"Run the review loop for {stage} {directory.name} "
+                "(review-experiment skill, Review loop) and report the "
+                "outcome to the user. If a loop is already running, wait "
+                "for it and start no other review. Without the Workflow "
+                f'tool, run python "{LAUNCHER}" {stage} {directory.name} '
+                "and follow the skill's loop rules."
             )
     return None
 

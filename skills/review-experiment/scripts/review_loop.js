@@ -4,7 +4,8 @@ export const meta = {
   phases: [{ title: 'Review' }, { title: 'Triage' }, { title: 'Fix' }, { title: 'Log' }],
 }
 
-// args: {name, stage: 'pre-run'|'post-run', worktree, results?, acceptHigh?: ['High 1'], reason?}
+// args: {name, stage: 'pre-run'|'post-run', worktree, results?, acceptHigh?: ['High 1'], reason?,
+//   resetCount?: true once the user allows 3 more reviews}
 // Returns {status: 'passed'|'stopped', reason, verdict, rounds, table, logPath}.
 const MAX_REVIEWS = 3
 const input = typeof args === 'string' ? JSON.parse(args) : args
@@ -35,6 +36,11 @@ const REVIEW = object({
   plan: { type: 'string' },
   results: { type: 'string' },
   changed_waivers: strings,
+  resolved: strings,
+})
+const HISTORY = object({
+  reviews: { type: 'integer' },
+  has_report: { type: 'boolean' },
 })
 const TRIAGE = object({
   decisions: {
@@ -63,14 +69,31 @@ const FIX = object({
   results: { type: 'string' },
 })
 
+let resume = false // An earlier review exists, so the next one is a recheck.
+
+/** Quote for a POSIX shell so that no character is expanded. */
+function quote(text) {
+  return `'${String(text).replace(/'/g, `'\\''`)}'`
+}
+
 function buildCommand(round) {
-  const waivers = waived.map((id) => `--accept-high "${id}"`).join(' ')
+  const waivers = waived.map((id) => `--accept-high ${quote(id)}`).join(' ')
   // A waiver only exists on a recheck, so it forces recheck even in round 1.
   const mode =
-    round === 1 && !waived.length ? `${stage} ${name}` : `recheck ${name} --stage ${stage}`
-  const reason = waived.length ? ` ${waivers} --reason ${JSON.stringify(waiverReason)}` : ''
-  const selected = results ? ` --results ${JSON.stringify(results)}` : ''
+    round === 1 && !resume && !waived.length
+      ? `${stage} ${quote(name)}`
+      : `recheck ${quote(name)} --stage ${stage}`
+  const reason = waived.length ? ` ${waivers} --reason ${quote(waiverReason)}` : ''
+  const selected = results ? ` --results ${quote(results)}` : ''
   return `python ${launcher} ${mode}${selected}${reason}`
+}
+
+function readHistory() {
+  return agent(
+    `Run this command with the Bash tool in ${worktree} and copy the two JSON values it prints. Do nothing else.
+Command: python ${launcher} history ${quote(name)} --stage ${stage}`,
+    { schema: HISTORY, phase: 'History', label: 'review history' },
+  )
 }
 
 function runReview(round) {
@@ -78,8 +101,10 @@ function runReview(round) {
     `Run one independent experiment review and report its result. Do not edit, fix or judge anything.
 Working directory: ${worktree}
 Command: ${buildCommand(round)}
-It can take 30 minutes: run it in the background with output and exit code saved to files, then wait with foreground loops under 10 minutes each until the exit code exists. Run it once only.
+Run it with the Bash tool (POSIX quoting), not PowerShell.
+It can take 30 minutes: run it in the background with output and exit code saved to files in a new "mktemp -d" directory, never inside the worktree, then wait with foreground loops under 10 minutes each until the exit code exists. Run it once only.
 Exit 0 or 2 means a report was written: read receipt.json beside the printed review.md and copy its verdict, findings ID lists, plan, results ("" if null) and changed_waivers exactly. Set error to "" then.
+Set resolved to the previous finding IDs that section 5 of review.md marks fully resolved. Leave out any that remain, were renumbered or changed tier. Use [] on a first review.
 Any other exit means no review: set error to the printed message, with empty lists and strings.`,
     { schema: REVIEW, phase: 'Review', label: `review round ${round}` },
   )
@@ -120,23 +145,37 @@ function buildTable() {
     const next = rounds[index + 1]
     for (const id of entry.open) {
       const done = entry.fix && entry.fix.changes.find((c) => c.finding === id)
+      // A missing ID is not proof: a finding can move to another tier.
       const after = !next
         ? 'Not re-reviewed'
-        : next.open.includes(id) || next.critical.includes(id)
+        : next.open.includes(id)
           ? 'Still open'
-          : 'Cleared'
+          : next.resolved.includes(id)
+            ? 'Cleared'
+            : 'Not confirmed; check report'
+      const unnoted = !entry.fixStarted
+        ? 'Nothing changed'
+        : entry.fix
+          ? 'No note from the fixer'
+          : 'Unknown: the fix agent failed; check the worktree'
+      const committed = entry.fix && entry.fix.commit
       const decision = entry.decisions.find((d) => d.finding === id)
       rows.push([
         entry.round,
         decision ? `${id}: ${decision.summary}` : id,
-        done ? done.change : 'Nothing changed',
-        done ? `${entry.fix.files.join(', ')} (${entry.fix.commit})` : '-',
+        done ? done.change : unnoted,
+        committed ? `${entry.fix.files.join(', ')} (${entry.fix.commit})` : '-',
         done ? done.rerun : '-',
         done ? after : 'Open',
       ])
     }
   })
-  if (!rows.length) return 'No High or Medium findings.'
+  if (!rounds.length) return 'No review completed.'
+  if (!rows.length) {
+    return waived.length
+      ? `No unwaived High or Medium findings. Waived: ${waived.join(', ')}.`
+      : 'No High or Medium findings.'
+  }
   const header = ['Round', 'Finding', 'What changed', 'Files (commit)', 'Rerun', 'Next review']
   return [header, header.map(() => '---'), ...rows]
     .map((row) => `| ${row.map(formatCell).join(' | ')} |`)
@@ -166,7 +205,20 @@ async function finish(status, reason) {
   return { ...result, logPath: saved ? saved.path : '' }
 }
 
-for (let round = 1; round <= MAX_REVIEWS; round++) {
+const history = await readHistory()
+if (!history) return finish('stopped', 'Could not read the review history.')
+resume = history.has_report
+const used = input.resetCount ? 0 : history.reviews
+// Recording a waiver needs one more review even when the limit is used up.
+const limit = waived.length ? Math.max(MAX_REVIEWS, used + 1) : MAX_REVIEWS
+if (used >= limit) {
+  return finish(
+    'stopped',
+    `${used} reviews already ran without a clean result. Ask the user; pass resetCount only if they allow more.`,
+  )
+}
+
+for (let round = used + 1; round <= limit; round++) {
   const review = await runReview(round)
   if (!review || review.error || ![0, 2].includes(review.exit_code)) {
     return finish('stopped', `Review ${round} gave no result: ${review ? review.error : 'agent failed'}`)
@@ -181,7 +233,9 @@ for (let round = 1; round <= MAX_REVIEWS; round++) {
     report: review.report_path,
     critical: findings.Critical,
     open,
+    resolved: review.resolved,
     decisions: [],
+    fixStarted: false,
     fix: null,
   }
   rounds.push(entry)
@@ -196,13 +250,15 @@ for (let round = 1; round <= MAX_REVIEWS; round++) {
   if (findings.Critical.length) {
     return finish('stopped', `Critical finding: ${findings.Critical.join(', ')}`)
   }
+  const scope = waived.length ? 'unwaived High or Medium' : 'High or Medium'
+  const article = waived.length ? 'an' : 'a'
   if (!open.length) {
     return verdict === 'BLOCKED'
-      ? finish('stopped', 'Blocked without a High or Medium finding; read the report.')
-      : finish('passed', `No High or Medium findings after ${round} review(s).`)
+      ? finish('stopped', `Blocked without ${article} ${scope} finding; read the report.`)
+      : finish('passed', `No ${scope} findings after ${round} review(s).`)
   }
-  if (round === MAX_REVIEWS) {
-    return finish('stopped', `Still open after ${MAX_REVIEWS} reviews: ${open.join(', ')}`)
+  if (round >= limit) {
+    return finish('stopped', `Still open after ${round} reviews: ${open.join(', ')}`)
   }
 
   const triaged = await triage(round, review, open)
@@ -219,6 +275,7 @@ for (let round = 1; round <= MAX_REVIEWS; round++) {
     return finish('stopped', `Needs your decision: ${why.join('; ')}`)
   }
 
+  entry.fixStarted = true
   const fixed = await fix(round, review, open)
   if (!fixed) return finish('stopped', 'Fix agent failed; check the worktree for partial edits.')
   entry.fix = fixed
@@ -228,7 +285,8 @@ for (let round = 1; round <= MAX_REVIEWS; round++) {
   }
   const missed = open.filter((id) => !fixed.changes.some((c) => c.finding === id && c.fixed))
   if (fixed.blocker || !fixed.commit || missed.length) {
-    return finish('stopped', `Fix incomplete: ${fixed.blocker || missed.join(', ') || 'no commit'}`)
+    const left = fixed.commit ? ` (commit ${fixed.commit}: ${fixed.files.join(', ')})` : ''
+    return finish('stopped', `Fix incomplete: ${fixed.blocker || missed.join(', ') || 'no commit'}${left}`)
   }
   if (stage === 'post-run' && fixed.results) results = fixed.results
 }
