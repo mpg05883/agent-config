@@ -76,6 +76,11 @@ the opt-in:
 
 `Workflow({scriptPath: "<home>/.agents/skills/review-experiment/scripts/review_loop.js", args: {name: NAME, stage: "pre-run" or "post-run", worktree: "<experiment worktree>"}})`
 
+For post-run, add `results: "full/RUN_ID"` (or `"."` for flat exports) to the
+args to select the run, as with `--results`. The loop keeps each recheck on the
+reviewed directory, or on the new one a fix reports. The plan it protects is the
+registered one.
+
 On hosts without the Workflow tool, follow the same rules by hand:
 
 1. At most 3 reviews: the first review, then up to 2 fix rounds, each
@@ -92,7 +97,9 @@ On hosts without the Workflow tool, follow the same rules by hand:
 5. Make one local commit per round. Never push, waive or edit the plan.
 
 Waive only what the user explicitly accepted: pass `acceptHigh` and `reason`
-in the args.
+in the args. A waiver stays bound to the text first accepted under that reason.
+If a later review changes it, the loop stops. Show the user the new text, and
+waive it only with their new acceptance and a new reason.
 
 ### Report to the user
 

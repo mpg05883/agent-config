@@ -44,8 +44,9 @@ For a task with 3+ separate deliverables, write the checklist before starting, o
 For an experiment implementation use `review-experiment`. Before a real
 launch verify the pre-run receipt. Before claiming experiment completion or
 opening its PR verify the post-run receipt against the current code and
-selected results. Run the missing checkpoint automatically. Findings are
-read-only until the user authorizes changes. Reviewers never recurse.
+selected results. Run the missing checkpoint automatically, as that skill's
+review loop: it fixes High and Medium findings within its limits and says when
+to stop and ask the user. Reviewers only review and never recurse.
 
 ## Scope
 

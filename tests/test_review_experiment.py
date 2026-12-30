@@ -227,6 +227,34 @@ def test_waiver_cannot_follow_reused_number(review, monkeypatch):
     assert review.main(args) == 2
 
 
+def test_changed_high_cannot_inherit_waiver_on_next_recheck(
+    review, monkeypatch
+):
+    high = REPORT.replace(
+        "### High\nNone", "### High\n- [High 1] Coverage gap"
+    )
+    assert review.main(["register", NAME, "--by", "codex"]) == 0
+    monkeypatch.setattr(review, "_invoke", lambda *_: (high, "fake"))
+    assert review.main(["pre-run", NAME]) == 2
+    args = ["recheck", NAME, "--stage", "pre-run"]
+    args += ["--accept-high", "High 1", "--reason", "Coverage exception"]
+    assert review.main(args) == 0
+    receipts = Path(".git/experiment-reviews") / NAME
+    latest = review._latest(receipts, "pre-run")
+    assert review._read(latest / "receipt.json")["changed_waivers"] == []
+    assert review._read(latest / "receipt.json")["plan"] == PLAN.as_posix()
+    high = high.replace("Coverage gap", "Test leakage")
+    # The second recheck must not bind the waiver to the changed text.
+    for _ in range(2):
+        assert review.main(args) == 2
+        latest = review._latest(receipts, "pre-run")
+        receipt = review._read(latest / "receipt.json")
+        assert receipt["changed_waivers"] == ["High 1"]
+    # A new reason is a new user decision about the latest report.
+    args[-1] = "Leakage accepted too"
+    assert review.main(args) == 0
+
+
 def test_altered_receipt_cannot_clear_block(review, monkeypatch):
     assert review.main(["register", NAME, "--by", "codex"]) == 0
     bad = REPORT.replace("READY", "BLOCKED")

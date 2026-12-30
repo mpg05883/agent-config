@@ -4,7 +4,7 @@ export const meta = {
   phases: [{ title: 'Review' }, { title: 'Triage' }, { title: 'Fix' }, { title: 'Log' }],
 }
 
-// args: {name, stage: 'pre-run'|'post-run', worktree, acceptHigh?: ['High 1'], reason?}
+// args: {name, stage: 'pre-run'|'post-run', worktree, results?, acceptHigh?: ['High 1'], reason?}
 // Returns {status: 'passed'|'stopped', reason, verdict, rounds, table, logPath}.
 const MAX_REVIEWS = 3
 const input = typeof args === 'string' ? JSON.parse(args) : args
@@ -16,7 +16,9 @@ if (!name || !worktree || !['pre-run', 'post-run'].includes(stage)) {
 if (waived.length && !waiverReason) throw new Error('acceptHigh needs the user reason')
 
 const launcher = '"$HOME/.agents/skills/review-experiment/scripts/review.py"'
-const plan = `notes/writeups/${name}.md`
+// Post-run only: the directory under results/ that the next review must check.
+let results = stage === 'post-run' ? input.results || '' : ''
+let plan = '' // The registered plan, read from each review's receipt.
 const strings = { type: 'array', items: { type: 'string' } }
 const object = (properties) => ({
   type: 'object',
@@ -30,6 +32,9 @@ const REVIEW = object({
   verdict: { type: 'string' },
   findings: object({ Critical: strings, High: strings, Medium: strings, Low: strings }),
   error: { type: 'string' },
+  plan: { type: 'string' },
+  results: { type: 'string' },
+  changed_waivers: strings,
 })
 const TRIAGE = object({
   decisions: {
@@ -55,6 +60,7 @@ const FIX = object({
     }),
   },
   blocker: { type: 'string' },
+  results: { type: 'string' },
 })
 
 function buildCommand(round) {
@@ -63,7 +69,8 @@ function buildCommand(round) {
   const mode =
     round === 1 && !waived.length ? `${stage} ${name}` : `recheck ${name} --stage ${stage}`
   const reason = waived.length ? ` ${waivers} --reason ${JSON.stringify(waiverReason)}` : ''
-  return `python ${launcher} ${mode}${reason}`
+  const selected = results ? ` --results ${JSON.stringify(results)}` : ''
+  return `python ${launcher} ${mode}${selected}${reason}`
 }
 
 function runReview(round) {
@@ -72,8 +79,8 @@ function runReview(round) {
 Working directory: ${worktree}
 Command: ${buildCommand(round)}
 It can take 30 minutes: run it in the background with output and exit code saved to files, then wait with foreground loops under 10 minutes each until the exit code exists. Run it once only.
-Exit 0 or 2 means a report was written: read receipt.json beside the printed review.md and copy its verdict and findings ID lists exactly. Set error to "" then.
-Any other exit means no review: set error to the printed message, with empty lists.`,
+Exit 0 or 2 means a report was written: read receipt.json beside the printed review.md and copy its verdict, findings ID lists, plan, results ("" if null) and changed_waivers exactly. Set error to "" then.
+Any other exit means no review: set error to the printed message, with empty lists and strings.`,
     { schema: REVIEW, phase: 'Review', label: `review round ${round}` },
   )
 }
@@ -92,9 +99,10 @@ function fix(round, review, open) {
   return agent(
     `Fix these review findings and nothing else: ${open.join(', ')}.
 Working directory: ${worktree}. Report: ${review.report_path}; follow each finding's Recommendation and acceptance check. Approved plan: ${plan} (never edit it).
-Do not change the question, metrics, thresholds, data or test split. Never modify existing files under data/. No GPU jobs, W&B, waivers, push or PR.
-${stage === 'pre-run' ? 'Rerun the dev validation your fix affects. Do not launch a full run.' : 'Rerun what your fix affects into a new run directory, keeping earlier results.'}
+Do not change the question, metrics, thresholds, data or test split. Never modify existing files under data/. No GPU jobs, W&B, new paid API spend (including model inference in a rerun), waivers, push or PR.
+${stage === 'pre-run' ? 'Rerun the dev validation your fix affects. Do not launch a full run.' : `Rerun what your fix affects into a new run directory, keeping earlier results. The next review checks only one directory${results ? ` (now "${results}")` : ''}, so make the new one a complete run by copying unaffected outputs into it.`}
 Run the relevant tests, then make one local commit of only your own changes. Return its hash, the files from "git show --name-only", and one plain sentence per finding on what changed and what was rerun ("none" if nothing).
+Set results to that new directory, relative to experiments/${name}/results/, or to "" if this is pre-run or you wrote no new one.
 If a fix cannot be done within these limits or a check fails, set blocker to the reason; otherwise set it to "".`,
     { schema: FIX, phase: 'Fix', label: `fix round ${round}` },
   )
@@ -164,6 +172,8 @@ for (let round = 1; round <= MAX_REVIEWS; round++) {
     return finish('stopped', `Review ${round} gave no result: ${review ? review.error : 'agent failed'}`)
   }
   const { findings, verdict } = review
+  plan = review.plan
+  if (stage === 'post-run') results = review.results
   const open = [...findings.High, ...findings.Medium].filter((id) => !waived.includes(id))
   const entry = {
     round,
@@ -176,6 +186,13 @@ for (let round = 1; round <= MAX_REVIEWS; round++) {
   }
   rounds.push(entry)
   log(`Review ${round}: ${verdict}, ${open.length} High/Medium open`)
+  if (!plan) return finish('stopped', `Review ${round} returned no registered plan.`)
+  if (review.changed_waivers.length) {
+    return finish(
+      'stopped',
+      `Waived finding changed, so the waiver no longer applies: ${review.changed_waivers.join(', ')}`,
+    )
+  }
   if (findings.Critical.length) {
     return finish('stopped', `Critical finding: ${findings.Critical.join(', ')}`)
   }
@@ -213,4 +230,5 @@ for (let round = 1; round <= MAX_REVIEWS; round++) {
   if (fixed.blocker || !fixed.commit || missed.length) {
     return finish('stopped', `Fix incomplete: ${fixed.blocker || missed.join(', ') || 'no commit'}`)
   }
+  if (stage === 'post-run' && fixed.results) results = fixed.results
 }

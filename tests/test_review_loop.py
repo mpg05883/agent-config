@@ -61,6 +61,9 @@ def review(verdict="BLOCKED", exit_code=2, error="", **findings):
         "verdict": verdict,
         "findings": {t: findings.get(t, []) for t in tiers},
         "error": error,
+        "plan": f"notes/writeups/{NAME}.md",
+        "results": "full/a",
+        "changed_waivers": [],
     }
 
 
@@ -77,7 +80,7 @@ def triage(action="fix", finding="High 1"):
     }
 
 
-def fix(files=("plots.py",), finding="High 1", blocker=""):
+def fix(files=("plots.py",), finding="High 1", blocker="", results=""):
     return {
         "commit": "a1b2c3d",
         "files": list(files),
@@ -90,6 +93,7 @@ def fix(files=("plots.py",), finding="High 1", blocker=""):
             }
         ],
         "blocker": blocker,
+        "results": results,
     }
 
 
@@ -171,3 +175,50 @@ def test_user_waiver_is_passed_to_recheck_and_not_fixed():
     assert result["status"] == "passed"
     assert '--accept-high "High 1"' in calls[0]["prompt"]
     assert "recheck" in calls[0]["prompt"]
+
+
+def test_registered_plan_is_named_and_protected():
+    plan = "docs/approved_plan.md"
+    blocked = {**BLOCKED, "plan": plan}
+    result, calls = run_loop([blocked, triage(), fix(files=[plan])])
+    assert result["status"] == "stopped"
+    assert "protected files" in result["reason"]
+    for call in calls[1:3]:
+        assert f"Approved plan: {plan}" in call["prompt"]
+
+
+def test_review_without_a_plan_stops():
+    result, _ = run_loop([{**CLEAN, "plan": ""}])
+    assert result["status"] == "stopped"
+
+
+@pytest.mark.parametrize(
+    ("rerun_into", "rechecked"), [("", "full/a"), ("full/b", "full/b")]
+)
+def test_post_run_pins_the_reviewed_results(rerun_into, rechecked):
+    replies = [BLOCKED, triage(), fix(results=rerun_into), CLEAN]
+    _, calls = run_loop(replies, results=".")
+    reviews = [c for c in calls if c["label"].startswith("review")]
+    assert '--results "."' in reviews[0]["prompt"]
+    assert f'--results "{rechecked}"' in reviews[1]["prompt"]
+
+
+def test_pre_run_never_passes_results():
+    _, calls = run_loop([CLEAN], stage="pre-run", results=".")
+    assert "--results" not in calls[0]["prompt"]
+
+
+def test_fix_agent_is_told_not_to_spend():
+    _, calls = run_loop([BLOCKED, triage(), fix(), CLEAN])
+    assert "new paid API spend" in calls[2]["prompt"]
+
+
+def test_changed_waived_finding_stops_before_any_fix():
+    changed = review(High=["High 1"], Medium=["Medium 1"])
+    changed["changed_waivers"] = ["High 1"]
+    result, calls = run_loop(
+        [changed], acceptHigh=["High 1"], reason="accepted by user"
+    )
+    assert result["status"] == "stopped"
+    assert "High 1" in result["reason"]
+    assert not any(c["label"].startswith("fix") for c in calls)

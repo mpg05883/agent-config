@@ -31,7 +31,8 @@ Before scaffolding, use `review-experiment` in the experiment worktree
 to register the approved writeup and actual implementation host. If handing
 off a design only, leave registration for the implementing host. Include
 pre-run and post-run review commands in the handoff. The implementing agent
-runs both checkpoints automatically and stops on a blocked verdict.
+runs both checkpoints automatically as the skill's review loop, and stops
+where that loop says to ask the user.
 
 1. **Scaffold the experiment folder** `experiments/YYYY-MM-DD_<short-name>/` (using the example experiment as a template):
    - `README.md` (setup, commands, results table, observations — record configs, seeds, and launch commit)
