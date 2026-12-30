@@ -197,13 +197,15 @@ def test_recheck_uses_prior_report_and_rejects_partial_answer(
 def test_severe_findings_override_ready_verdict(review, tier):
     report = REPORT.replace(
         f"### {tier}\nNone",
-        f"### {tier}\n- [{tier[0]}1] Held-out labels leaked into training.",
+        f"### {tier}\n- [{tier} 1] Held-out labels leaked into training.",
     )
     assert review._validate(report)[0] == "BLOCKED"
 
 
 def test_waiver_cannot_follow_reused_number(review, monkeypatch):
-    high = REPORT.replace("### High\nNone", "### High\n- [H1] Coverage gap")
+    high = REPORT.replace(
+        "### High\nNone", "### High\n- [High 1] Coverage gap"
+    )
     assert review.main(["register", NAME, "--by", "codex"]) == 0
     monkeypatch.setattr(review, "_invoke", lambda *_: (high, "fake"))
     assert review.main(["pre-run", NAME]) == 2
@@ -213,7 +215,7 @@ def test_waiver_cannot_follow_reused_number(review, monkeypatch):
         "--stage",
         "pre-run",
         "--accept-high",
-        "H1",
+        "High 1",
         "--reason",
         "Approved coverage exception",
     ]
@@ -260,6 +262,24 @@ def test_related_outputs_and_history(review, monkeypatch, folder):
     assert review.main(["check", NAME, "--stage", stage]) == 0
     write(path, "score\n7\n")
     assert review.main(["check", NAME, "--stage", stage]) == 1
+
+
+def test_retained_finding_may_keep_its_number(review):
+    report = REPORT.replace("### High\nNone", "### High\n- [High 3] Kept.")
+    findings = review._validate(report)[1]
+    assert findings["High"] == ["High 3"]
+    accepted = {"High 3": "Kept."}
+    assert review._validate(report, accepted)[0] != "BLOCKED"
+
+
+@pytest.mark.parametrize(
+    "bullets",
+    ["- [High 1] a\n- [High 1] b", "- [Medium 1] wrong tier"],
+)
+def test_duplicate_or_misplaced_ids_are_rejected(review, bullets):
+    report = REPORT.replace("### High\nNone", f"### High\n{bullets}")
+    with pytest.raises(ValueError, match="Malformed findings"):
+        review._validate(report)
 
 
 @pytest.mark.parametrize(

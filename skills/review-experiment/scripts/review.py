@@ -141,7 +141,9 @@ def _high_findings(text):
     return {
         match[1]: match[2].rstrip()
         for match in re.finditer(
-            r"^- \[(H\d+)\] (.*?)(?=^- \[H\d+\] |\Z)", tier, re.M | re.S
+            r"^- \[(High \d+)\] (.*?)(?=^- \[High \d+\] |\Z)",
+            tier,
+            re.M | re.S,
         )
     }
 
@@ -167,13 +169,16 @@ def _validate(text, accepted=None):
         start = lines.index(tier)
         end = lines.index(tiers[i + 1] if i < 3 else sections[2])
         part = "\n".join(lines[start + 1 : end]).strip()
-        ids = re.findall(r"^- \[([CHML]\d+)\] .+", part, re.M)
-        expected = [TIERS[i][0] + str(n + 1) for n in range(len(ids))]
+        ids = re.findall(
+            r"^- \[((?:Critical|High|Medium|Low) \d+)\] .+", part, re.M
+        )
         if start <= lines.index(sections[1]) or (
             part != "None"
             and (
                 not ids
-                or ids != expected
+                # A recheck keeps old numbers, so gaps are valid.
+                or len(set(ids)) != len(ids)
+                or any(not x.startswith(f"{TIERS[i]} ") for x in ids)
                 or not part.startswith("- [")
                 or len(re.findall(r"^- ", part, re.M)) != len(ids)
             )

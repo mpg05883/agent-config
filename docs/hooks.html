@@ -16,7 +16,7 @@ th{background:var(--band)}code,pre{font:13px/1.5 ui-monospace,Consolas,monospace
 pre{margin:0;padding:10px;background:var(--band);border-radius:6px;white-space:pre-wrap;overflow-wrap:anywhere}
 </style></head><body><main>
 <h1>Your hooks</h1>
-<p>Last updated: 2026-12-22 20:52 Pacific Standard Time</p>
+<p>Last updated: 2026-12-23 23:10 Pacific Standard Time</p>
 <p>A hook is a command that runs by itself at a fixed moment.</p>
 <div class="wrap"><table><thead><tr><th>Hook</th><th>Fires</th><th>Agents</th><th>Can block</th><th>What it does</th></tr></thead><tbody>
 <tr><td><a href="https://github.com/mpg05883/agent-config/blob/main/scripts/link_skills.py" target="_blank" rel="noopener"><code>link_skills.py</code></a></td><td>Session starts</td><td>Claude Code</td><td>No</td><td>Links shared skills into Claude Code</td></tr>
@@ -79,9 +79,11 @@ Usage:
 <h2><a href="https://github.com/mpg05883/agent-config/blob/main/hooks/pre_shell.py" target="_blank" rel="noopener">pre_shell.py</a></h2>
 <pre>PreToolUse hook for Claude Code, Antigravity and Codex.
 
-Denies three kinds of call:
+Denies four kinds of call:
 
 - ``git commit --no-verify``, which would skip the repo&#x27;s git hooks.
+- ``git clean -x`` or ``-X``, which deletes ignored files and can empty
+  linked ``data/`` or ``results/`` folders in a worktree.
 - A call that opens a pull request (``gh pr create``, ``gh_pr.py create``
   or a ``create_pull_request`` MCP tool), until the deslop skill has run.
   It has run when a receipt matches the current code and the transcript
@@ -97,9 +99,10 @@ Codex is registered with ``--agent codex``.</pre>
   Adding a new file there is allowed.
 - Deleting or moving ``data/``, ``checkpoints/`` or
   ``experiments/*/results/``, and ``git clean -x``, ask the user first.
-  A linked worktree as a whole asks only if it links to other folders or
-  holds changed, untracked or ignored files there; one with just tracked,
-  unchanged files can be removed without a prompt.
+  ``git worktree remove`` asks if the worktree holds such files that git
+  cannot restore. A linked worktree as a whole asks only if it links to
+  other folders or holds changed, untracked or ignored files there; one
+  with just tracked, unchanged files can be removed without a prompt.
 - Removing a worktree that still links to another folder is denied, because
   the removal can follow the link and delete the real files.
 

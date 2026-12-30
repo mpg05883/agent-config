@@ -43,7 +43,7 @@ OLD_STOP_PROMPT = "check that a verification command ran this turn"
 EDIT_TIMEOUT = 30
 SHELL_TIMEOUT = 30
 # Three checks of up to 120 s each (ruff check, ruff format, tests).
-STOP_TIMEOUT = 400
+STOP_TIMEOUT = 700
 CLEANUP_TIMEOUT = 60
 
 

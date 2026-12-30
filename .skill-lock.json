@@ -2,14 +2,14 @@
   "dismissed": {},
   "skills": {
     "answer-me-with-html": {
-      "commit": "735ae1ae60beef1b8d148855d6c655fe75752293",
+      "commit": "c68659545901507d99b9f0ed1d4d6397f591f2ce",
       "installedAt": "2026-12-11T03:17:09.421Z",
-      "skillFolderHash": "6a814a42219f2f0a887e60686fef4c8a4f924f1a",
+      "skillFolderHash": "9da6edac5cd583f098273cb38f7b364d6a8b11cc",
       "skillPath": "skills/answer-me-with-html/SKILL.md",
       "source": "QingYunA/answer-me-with-html",
       "sourceType": "github",
       "sourceUrl": "https://github.com/QingYunA/answer-me-with-html.git",
-      "updatedAt": "2026-12-11T03:17:09.421Z"
+      "updatedAt": "2026-12-24T00:40:08.387Z"
     },
     "archify": {
       "installedAt": "2026-12-11T03:16:37.019Z",

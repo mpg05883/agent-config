@@ -1,6 +1,6 @@
 ---
 name: review-experiment
-description: Independently audit scientific validity, implementation, plan drift, reproducibility and reported results before launching or completing an experiment, EDA, ablation or sweep. Route Antigravity work to Claude Code and Codex or Claude Code work to Antigravity. Use also for comparisons and rechecks. Review only, no automatic fixes.
+description: Independently audit scientific validity, implementation, plan drift, reproducibility and reported results before launching or completing an experiment, EDA, ablation or sweep. Route Antigravity work to Claude Code and Codex or Claude Code work to Antigravity. Use also for comparisons and rechecks. The reviewer only reviews; the implementing agent then fixes High and Medium findings in a loop of at most 3 reviews.
 ---
 
 # Independent experiment review
@@ -55,7 +55,7 @@ exact directory name under experiments/.
   `--stage pre-run`. Use a fresh reviewer, preserving past reports. Recheck
   changes against the original plan, including downstream artifacts.
   Only on explicit human acceptance of a named High finding, pass
-  `--accept-high H1 --reason "Approved scope and rationale"` on recheck.
+  `--accept-high "High 1" --reason "Approved scope and rationale"` on recheck.
   Never waive a Critical. Never edit science or rerun from the audit.
 - **Compare** registered worktrees with
   `python review.py compare NAME --stage post-run --peer OTHER_WORKTREE OTHER_NAME`.
@@ -66,9 +66,44 @@ exact directory name under experiments/.
 ## Handle the result
 
 Exit 0 means READY or CAVEATS (surface every limitation). Exit 2 means
-BLOCKED. Exit 1 or a CLI error means no usable clearance. Present the complete
-report and path, retain every Critical and High, and stop for the human before
-fixes. Do not pass findings to an automatic verify-and-fix loop.
+BLOCKED. Exit 1 or a CLI error means no usable clearance.
+
+### Review loop (both checkpoints)
+
+At each checkpoint, run the review through the loop instead of calling the
+launcher once. In Claude Code, call the Workflow tool; this instruction is
+the opt-in:
+
+`Workflow({scriptPath: "<home>/.agents/skills/review-experiment/scripts/review_loop.js", args: {name: NAME, stage: "pre-run" or "post-run", worktree: "<experiment worktree>"}})`
+
+On hosts without the Workflow tool, follow the same rules by hand:
+
+1. At most 3 reviews: the first review, then up to 2 fix rounds, each
+   followed by a fresh `recheck`.
+2. No Critical, High or Medium finding left means continue. This does not
+   replace the launch, logging or `check` approvals.
+3. Stop and ask the user when a review fails, any Critical appears, High or
+   Medium findings remain after the third review, or it is BLOCKED for another
+   reason.
+4. Before each fix round, stop and ask if any fix would change the approved
+   plan, question, metrics, thresholds, data or test split; needs a GPU job,
+   W&B, new paid API spend or a change under data/; needs a waiver or a
+   judgement call; or you think the finding is wrong.
+5. Make one local commit per round. Never push, waive or edit the plan.
+
+Waive only what the user explicitly accepted: pass `acceptHigh` and `reason`
+in the args.
+
+### Report to the user
+
+Whether the loop passed or stopped, show its round table (finding, what
+changed, files and commit, rerun, next review result), the latest report
+path and the log path. Retain every Critical and High. For findings still
+open, show the recommendation (fix and how, OK to ignore, or acceptable with
+waiver), including Medium and Low, and state any disagreement beside it. A
+recommendation is not approval to waive. The "what changed" text is the
+fixer's description, so say if you did not verify it against the commit.
+
 Review reports, receipts, original plan and failed attempts live under
 `git rev-parse --git-path experiment-reviews`, outside checked-out files.
 Preserve the history elsewhere before removing a worktree. Use --model only
