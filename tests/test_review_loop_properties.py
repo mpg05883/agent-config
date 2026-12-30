@@ -28,7 +28,7 @@ const main = async () => {
     const calls = []
     const agent = async (prompt, options) => {
       if (options.phase === 'History') {
-        return { reviews: 0, has_report: false }
+        return { reviews: 0, has_report: false, report: '', error: '' }
       }
       if (options.phase === 'Log') return { path: 'log.md' }
       const reply = replies[options.phase].shift()
@@ -76,7 +76,9 @@ def review(rng):
 
 def open_ids(reply, waived):
     found = reply["findings"]["High"] + reply["findings"]["Medium"]
-    return [i for i in found if i not in waived]
+    # A changed finding loses its waiver.
+    covered = set(waived) - set(reply["changed_waivers"])
+    return [i for i in found if i not in covered]
 
 
 def scenario(rng):
@@ -185,6 +187,7 @@ def test_loop_invariants_hold_for_random_reviews():
             assert len(cells) == 6, index
             assert cells[0] == number, index
             assert cells[1].split(":")[0] == finding, index
-            assert finding not in waived, index
+            entry = result["rounds"][int(number) - 1]
+            assert finding not in entry["waived"], index
     assert {("passed", n) for n in (1, 2, 3)} <= seen
     assert {("stopped", n) for n in (1, 2, 3)} <= seen

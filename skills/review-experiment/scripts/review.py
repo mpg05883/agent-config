@@ -353,10 +353,22 @@ def _check(root, folder, stage):
     print(receipt["verdict"], latest / "review.md")
 
 
-def _history(folder, stage):
-    """Count this stage's reviews since the last clean one."""
-    count, seen = 0, False
-    for file in sorted(folder.glob("*/receipt.json")):
+def _history(folder, stage, reset):
+    """Count this stage's reviews since the last clean one or reset.
+
+    Args:
+        folder: The experiment's review records.
+        stage: pre-run or post-run.
+        reset: Record that the user allows a new count from here.
+    """
+    marker = folder / f"reset-{stage}.json"
+    files = sorted(folder.glob("*/receipt.json"))
+    if reset:
+        folder.mkdir(parents=True, exist_ok=True)
+        _save(marker, {"after": files[-1].parent.name if files else ""})
+    after = _read(marker)["after"] if marker.is_file() else ""
+    count, latest = 0, ""
+    for file in files:
         receipt = _read(file)
         if receipt["stage"] != stage:
             continue
@@ -367,8 +379,13 @@ def _history(folder, stage):
             and not found["Medium"]
             and set(found["High"]) <= set(receipt["waivers"])
         )
-        count, seen = 0 if clean else count + 1, True
-    print(json.dumps({"reviews": count, "has_report": seen}))
+        latest = str(file.parent / "review.md")
+        count = 0 if clean or file.parent.name <= after else count + 1
+    print(
+        json.dumps(
+            {"reviews": count, "has_report": bool(latest), "report": latest}
+        )
+    )
 
 
 def _audit(root, folder, args, stage):
@@ -414,12 +431,19 @@ def _audit(root, folder, args, stage):
             }
         if not args.results and stage == "post-run":
             old = _read(prior.parent / "attempt.json")
-            # A full run selects the newest one, as post-run does, so that
-            # an earlier choice cannot hide it. Outputs without run.json
-            # cannot be found that way and keep the earlier directory.
+            # Keep the earlier choice unless a run landed after it, so that
+            # it cannot hide newer results. Outputs without run.json are
+            # dated by when their review started.
             parent = root / "experiments" / args.name / "results"
-            if not old["auto_results"] and not _runs(parent):
-                args.results = old["results"]
+            if not old["auto_results"]:
+                chosen = parent / old["results"] / "run.json"
+                since = (
+                    chosen.stat().st_mtime
+                    if chosen.is_file()
+                    else datetime.fromisoformat(old["started_utc"]).timestamp()
+                )
+                if all(p.stat().st_mtime <= since for p in _runs(parent)):
+                    args.results = old["results"]
     elif args.accept_high or args.reason:
         raise ValueError("Use recheck for human acceptance")
     started = datetime.now(timezone.utc)
@@ -563,6 +587,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--timeout", type=int, default=1800)
     parser.add_argument("--accept-high", action="append", default=[])
     parser.add_argument("--reason")
+    parser.add_argument("--reset", action="store_true")
     args = parser.parse_args(argv)
     try:
         if os.getenv("EXPERIMENT_REVIEW_CHILD") == "1":
@@ -577,7 +602,7 @@ def main(argv: list[str] | None = None) -> int:
         elif args.mode == "check":
             _check(root, folder, stage)
         elif args.mode == "history":
-            _history(folder, stage)
+            _history(folder, stage, args.reset)
         else:
             return _audit(root, folder, args, stage)
     except (OSError, ValueError, KeyError, subprocess.SubprocessError) as exc:

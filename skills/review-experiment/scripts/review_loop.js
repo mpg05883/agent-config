@@ -1,7 +1,7 @@
 export const meta = {
   name: 'review-experiment-loop',
   description: 'Review an experiment and fix High/Medium findings, at most 3 reviews',
-  phases: [{ title: 'Review' }, { title: 'Triage' }, { title: 'Fix' }, { title: 'Log' }],
+  phases: [{ title: 'History' }, { title: 'Review' }, { title: 'Triage' }, { title: 'Fix' }, { title: 'Log' }],
 }
 
 // args: {name, stage: 'pre-run'|'post-run', worktree, results?, acceptHigh?: ['High 1'], reason?,
@@ -41,6 +41,8 @@ const REVIEW = object({
 const HISTORY = object({
   reviews: { type: 'integer' },
   has_report: { type: 'boolean' },
+  report: { type: 'string' },
+  error: { type: 'string' },
 })
 const TRIAGE = object({
   decisions: {
@@ -89,9 +91,12 @@ function buildCommand(round) {
 }
 
 function readHistory() {
+  // The launcher records the reset, so it still holds after another stop.
+  const reset = input.resetCount ? ' --reset' : ''
   return agent(
-    `Run this command with the Bash tool in ${worktree} and copy the two JSON values it prints. Do nothing else.
-Command: python ${launcher} history ${quote(name)} --stage ${stage}`,
+    `Run this command with the Bash tool in ${worktree} and copy the JSON values it prints, setting error to "". Do nothing else.
+If it exits nonzero or prints no JSON, set error to the printed message, reviews to 0, has_report to false and report to "". Never guess values.
+Command: python ${launcher} history ${quote(name)} --stage ${stage}${reset}`,
     { schema: HISTORY, phase: 'History', label: 'review history' },
   )
 }
@@ -126,7 +131,7 @@ function fix(round, review, open) {
 Working directory: ${worktree}. Report: ${review.report_path}; follow each finding's Recommendation and acceptance check. Approved plan: ${plan} (never edit it).
 Do not change the question, metrics, thresholds, data or test split. Never modify existing files under data/. No GPU jobs, W&B, new paid API spend (including model inference in a rerun), waivers, push or PR.
 ${stage === 'pre-run' ? 'Rerun the dev validation your fix affects. Do not launch a full run.' : `Rerun what your fix affects into a new run directory, keeping earlier results. The next review checks only one directory${results ? ` (now "${results}")` : ''}, so make the new one a complete run by copying unaffected outputs into it.`}
-Run the relevant tests, then make one local commit of only your own changes. Return its hash, the files from "git show --name-only", and one plain sentence per finding on what changed and what was rerun ("none" if nothing).
+Run the relevant tests, then make one local commit of only your own changes. Return its hash, the files from "git show --name-only" (or, with no commit, an empty hash and every file you edited), and one plain sentence per finding on what changed and what was rerun ("none" if nothing).
 Set results to that new directory, relative to experiments/${name}/results/, or to "" if this is pre-run or you wrote no new one.
 If a fix cannot be done within these limits or a check fails, set blocker to the reason; otherwise set it to "".`,
     { schema: FIX, phase: 'Fix', label: `fix round ${round}` },
@@ -138,6 +143,8 @@ const rounds = []
 function formatCell(text) {
   return String(text).replace(/\|/g, '/').replace(/\s+/g, ' ')
 }
+
+let history = null
 
 function buildTable() {
   const rows = []
@@ -158,13 +165,13 @@ function buildTable() {
         : entry.fix
           ? 'No note from the fixer'
           : 'Unknown: the fix agent failed; check the worktree'
-      const committed = entry.fix && entry.fix.commit
+      const edited = entry.fix && entry.fix.files.length
       const decision = entry.decisions.find((d) => d.finding === id)
       rows.push([
         entry.round,
         decision ? `${id}: ${decision.summary}` : id,
         done ? done.change : unnoted,
-        committed ? `${entry.fix.files.join(', ')} (${entry.fix.commit})` : '-',
+        edited ? `${entry.fix.files.join(', ')} (${entry.fix.commit || 'not committed'})` : '-',
         done ? done.rerun : '-',
         done ? after : 'Open',
       ])
@@ -172,9 +179,13 @@ function buildTable() {
   })
   if (!rounds.length) return 'No review completed.'
   if (!rows.length) {
-    return waived.length
-      ? `No unwaived High or Medium findings. Waived: ${waived.join(', ')}.`
-      : 'No High or Medium findings.'
+    const last = rounds[rounds.length - 1]
+    const critical = last.critical.length
+      ? `Critical: ${last.critical.join(', ')}; see the report. `
+      : ''
+    return last.waived.length
+      ? `${critical}No unwaived High or Medium findings. Waived: ${last.waived.join(', ')}.`
+      : `${critical}No High or Medium findings.`
   }
   const header = ['Round', 'Finding', 'What changed', 'Files (commit)', 'Rerun', 'Next review']
   return [header, header.map(() => '---'), ...rows]
@@ -188,7 +199,7 @@ async function finish(status, reason) {
     status,
     reason,
     verdict: last ? last.verdict : '',
-    report: last ? last.report : '',
+    report: last ? last.report : history ? history.report : '',
     rounds,
     table: buildTable(),
   }
@@ -205,10 +216,13 @@ async function finish(status, reason) {
   return { ...result, logPath: saved ? saved.path : '' }
 }
 
-const history = await readHistory()
-if (!history) return finish('stopped', 'Could not read the review history.')
+history = await readHistory()
+if (!history || history.error) {
+  const why = history ? history.error : 'agent failed'
+  return finish('stopped', `Could not read the review history: ${why}`)
+}
 resume = history.has_report
-const used = input.resetCount ? 0 : history.reviews
+const used = history.reviews
 // Recording a waiver needs one more review even when the limit is used up.
 const limit = waived.length ? Math.max(MAX_REVIEWS, used + 1) : MAX_REVIEWS
 if (used >= limit) {
@@ -226,13 +240,16 @@ for (let round = used + 1; round <= limit; round++) {
   const { findings, verdict } = review
   plan = review.plan
   if (stage === 'post-run') results = review.results
-  const open = [...findings.High, ...findings.Medium].filter((id) => !waived.includes(id))
+  // A changed finding is no longer covered by the user's waiver.
+  const accepted = waived.filter((id) => !review.changed_waivers.includes(id))
+  const open = [...findings.High, ...findings.Medium].filter((id) => !accepted.includes(id))
   const entry = {
     round,
     verdict,
     report: review.report_path,
     critical: findings.Critical,
     open,
+    waived: accepted,
     resolved: review.resolved,
     decisions: [],
     fixStarted: false,
@@ -285,7 +302,8 @@ for (let round = used + 1; round <= limit; round++) {
   }
   const missed = open.filter((id) => !fixed.changes.some((c) => c.finding === id && c.fixed))
   if (fixed.blocker || !fixed.commit || missed.length) {
-    const left = fixed.commit ? ` (commit ${fixed.commit}: ${fixed.files.join(', ')})` : ''
+    const where = fixed.commit ? `commit ${fixed.commit}` : `uncommitted edits in ${worktree}`
+    const left = fixed.files.length ? ` (${where}: ${fixed.files.join(', ')})` : ''
     return finish('stopped', `Fix incomplete: ${fixed.blocker || missed.join(', ') || 'no commit'}${left}`)
   }
   if (stage === 'post-run' && fixed.results) results = fixed.results

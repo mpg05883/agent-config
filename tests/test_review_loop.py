@@ -34,11 +34,13 @@ const source = fs.readFileSync(script, 'utf8').replace('export const', 'const')
 const AsyncFunction = Object.getPrototypeOf(async () => {}).constructor
 new AsyncFunction('args', 'agent', 'log', 'phase', source)(
   args, agent, () => {}, () => {},
-).then((result) => console.log(JSON.stringify({ result, calls })))
+).then((result) => console.log(
+  JSON.stringify({ result, calls, asked: calls.history }),
+))
 """
 
 
-def run_loop(replies, used=0, prior=False, **extra):
+def run_loop(replies, used=0, prior=False, history=None, **extra):
     """Return the workflow result and the agent calls it made."""
     args = {"name": NAME, "stage": "post-run", "worktree": "/wt", **extra}
     completed = subprocess.run(
@@ -54,6 +56,9 @@ def run_loop(replies, used=0, prior=False, **extra):
                     "history": {
                         "reviews": used,
                         "has_report": prior or used > 0,
+                        "report": "old.md" if used else "",
+                        "error": "",
+                        **(history or {}),
                     },
                 }
             ),
@@ -63,7 +68,8 @@ def run_loop(replies, used=0, prior=False, **extra):
         check=True,
     )
     output = json.loads(completed.stdout)
-    return output["result"], output["calls"]
+    result = {**output["result"], "asked": output.get("asked", "")}
+    return result, output["calls"]
 
 
 def review(verdict="BLOCKED", exit_code=2, error="", **findings):
@@ -295,15 +301,52 @@ def test_used_up_review_limit_stops_without_a_review():
     assert labels(calls) == ["save round log"]
 
 
-@pytest.mark.parametrize(
-    "extra",
-    [{"resetCount": True}, {"acceptHigh": ["High 1"], "reason": "ok"}],
-)
-def test_user_decision_allows_another_review(extra):
+def test_user_waiver_allows_another_review():
     reply = {**CLEAN, "findings": review(High=[])["findings"]}
-    result, calls = run_loop([reply], used=3, **extra)
+    result, calls = run_loop(
+        [reply], used=3, acceptHigh=["High 1"], reason="ok"
+    )
     assert result["status"] == "passed"
     assert "recheck" in calls[0]["prompt"]
+
+
+@pytest.mark.parametrize(("extra", "asked"), [({}, False), (True, True)])
+def test_reset_is_recorded_by_the_launcher(extra, asked):
+    args = {"resetCount": True} if extra else {}
+    result, _ = run_loop([CLEAN], prior=True, **args)
+    assert ("--reset" in result["asked"]) is asked
+
+
+def test_failed_history_command_stops_the_loop():
+    result, calls = run_loop([], history={"error": "bad receipt"})
+    assert result["status"] == "stopped"
+    assert "bad receipt" in result["reason"]
+    assert labels(calls) == ["save round log"]
+
+
+def test_used_up_limit_still_names_the_latest_report():
+    result, _ = run_loop([], used=3)
+    assert result["report"] == "old.md"
+
+
+def test_uncommitted_edits_are_listed():
+    reply = {**fix(blocker="tests failed"), "changes": [], "commit": ""}
+    result, _ = run_loop([BLOCKED, triage(), reply])
+    assert "plots.py (not committed)" in result["table"]
+    assert "plots.py" in result["reason"]
+
+
+def test_changed_waiver_is_shown_as_open_not_waived():
+    changed = review(High=["High 1"])
+    changed["changed_waivers"] = ["High 1"]
+    result, _ = run_loop([changed], acceptHigh=["High 1"], reason="ok")
+    assert "Waived: High 1" not in result["table"]
+    assert "| High 1 |" in result["table"]
+
+
+def test_critical_only_stop_names_the_critical_in_the_table():
+    result, _ = run_loop([review(Critical=["Critical 1"])])
+    assert "Critical 1" in result["table"]
 
 
 def test_review_output_is_kept_out_of_the_worktree():

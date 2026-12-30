@@ -78,7 +78,7 @@ def stop_reason(root: Path) -> str | None:
         root: Git worktree root.
 
     Returns:
-        A manual review command or None if no review is due.
+        A prompt to run the review loop, or None if no review is due.
     """
     for registration in _registrations(root):
         directory = registration.parent

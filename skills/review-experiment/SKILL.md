@@ -79,13 +79,15 @@ the opt-in:
 For post-run, add `results: "full/RUN_ID"` (or `"."` for flat exports) to the
 args to select the run, as with `--results`. Within one call, the loop keeps
 each recheck on the reviewed directory, or on the new one a fix reports. A later
-call, like a manual `recheck`, takes the newest run unless you pass the
-selection again. Outputs without any run.json keep the earlier directory. The
+call, like a manual `recheck`, keeps the earlier selection unless a newer
+run.json has landed. New outputs without run.json are not detected, so pass
+`results` for them. The
 plan it protects is the registered one.
 
 Calling the loop again after a stop continues the same count with a recheck. If
 3 reviews are used up without a clean result, it stops; add `resetCount: true`
-only when the user allows more. If the Stop hook asks for a review while a loop
+only when the user allows more. The launcher records that reset, so do not pass
+it again to resume. If the Stop hook asks for a review while a loop
 is running, wait for the loop. A row reads "Cleared" only when the next report
 marks that finding resolved.
 

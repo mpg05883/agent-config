@@ -372,16 +372,18 @@ def test_history_counts_reviews_since_the_last_clean_one(
         return json.loads(capsys.readouterr().out)
 
     assert review.main(["register", NAME, "--by", "codex"]) == 0
-    assert history() == {"reviews": 0, "has_report": False}
+    assert history()["reviews"] == 0
     held = REPORT.replace("### Medium\nNone", "### Medium\n- [Medium 1] x")
     assert held != REPORT
     monkeypatch.setattr(review, "_invoke", lambda *_: (held, "fake"))
     review.main(["pre-run", NAME])
     review.main(["recheck", NAME, "--stage", "pre-run"])
-    assert history() == {"reviews": 2, "has_report": True}
+    assert history()["reviews"] == 2
+    assert history()["report"].endswith("review.md")
     monkeypatch.setattr(review, "_invoke", lambda *_: (REPORT, "fake"))
     review.main(["recheck", NAME, "--stage", "pre-run"])
-    assert history() == {"reviews": 0, "has_report": True}
+    assert history()["reviews"] == 0
+    assert history()["has_report"]
 
 
 def test_recheck_moves_to_a_newer_run_than_the_pinned_one(review, capsys):
@@ -410,3 +412,41 @@ def test_recheck_keeps_outputs_that_have_no_run_manifest(review, capsys):
     assert review.main(pinned) == 0
     assert review.main(["recheck", NAME, "--stage", "post-run"]) == 0
     assert review.main(["check", NAME, "--stage", "post-run"]) == 0
+
+
+def test_history_reset_lasts_beyond_one_call(review, monkeypatch, capsys):
+    def reviews(*flags):
+        capsys.readouterr()
+        argv = ["history", NAME, "--stage", "pre-run", *flags]
+        assert review.main(argv) == 0
+        return json.loads(capsys.readouterr().out)["reviews"]
+
+    held = REPORT.replace("### Medium\nNone", "### Medium\n- [Medium 1] x")
+    monkeypatch.setattr(review, "_invoke", lambda *_: (held, "fake"))
+    assert review.main(["register", NAME, "--by", "codex"]) == 0
+    review.main(["pre-run", NAME])
+    review.main(["recheck", NAME, "--stage", "pre-run"])
+    assert reviews("--reset") == 0
+    review.main(["recheck", NAME, "--stage", "pre-run"])
+    assert reviews() == 1
+
+
+@pytest.mark.parametrize("copied_time", [False, True])
+def test_recheck_keeps_a_chosen_export_over_an_older_run(
+    review, capsys, copied_time
+):
+    assert review.main(["register", NAME, "--by", "codex"]) == 0
+    write(RUN / "run.json", "{}")
+    export = RUN.parent / "export"
+    write(export / "scores.csv", "accuracy\n0.8")
+    if copied_time:
+        write(export / "run.json", "{}")
+        stamp = (RUN / "run.json").stat().st_mtime_ns
+        os.utime(export / "run.json", ns=(stamp, stamp))
+    pinned = ["post-run", NAME, "--results", "full/export"]
+    assert review.main(pinned) == 0
+    capsys.readouterr()
+    assert review.main(["recheck", NAME, "--stage", "post-run"]) == 0
+    path = Path(capsys.readouterr().out.split("READY ")[1].strip())
+    receipt = json.loads((path.parent / "receipt.json").read_bytes())
+    assert receipt["results"] == "full/export"
