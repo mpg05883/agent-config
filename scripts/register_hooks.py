@@ -42,8 +42,8 @@ OLD_AGY_NAMES = ("pre-pr-deslop", "python-quality", "agent-hooks")
 OLD_STOP_PROMPT = "check that a verification command ran this turn"
 EDIT_TIMEOUT = 30
 SHELL_TIMEOUT = 30
-# Three checks of up to 120 s each (ruff check, ruff format, tests).
-STOP_TIMEOUT = 700
+# Above done_check.TEST_TIMEOUT, so a full test run is not cut off early.
+STOP_TIMEOUT = 1900
 CLEANUP_TIMEOUT = 60
 
 

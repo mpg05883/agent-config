@@ -31,7 +31,7 @@ except ModuleNotFoundError:  # Python 3.10 and older
     tomllib = None
 
 MAX_ATTEMPTS = 3
-TEST_TIMEOUT = 600
+TEST_TIMEOUT = 1800
 STATE_NAME = "agent-done-check.json"
 BASE_REFS = ("origin/main", "origin/HEAD", "main", "HEAD")
 
