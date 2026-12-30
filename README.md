@@ -108,7 +108,7 @@ To use `git` on a remote server over SSH, set up an SSH key on the server and ad
    git clone git@github.com:mpg05883/agent-config.git ~/.agents
    ```
 
-2. Run `cli/setup.sh` to symlink `AGENTS.md`, `skills/` (per-skill symlinks into `~/.claude/skills/`), and `skills-extra/`, install missing `agy`, `claude`, `codex`, `grok`, and `gh` (GitHub) CLIs, configure `agy` CLI git permissions in `~/.gemini/antigravity-cli/settings.json`, and register shared hooks in `~/.gemini/config/hooks.json` and `~/.claude/settings.json`:
+2. Run `cli/setup.sh` to symlink `AGENTS.md`, `skills/` (per-skill symlinks into `~/.claude/skills/`), and `skills-extra/`, install missing `agy`, `claude`, `codex`, `grok`, and `gh` (GitHub) CLIs, configure `agy` CLI git permissions in `~/.gemini/antigravity-cli/settings.json`, add Claude Code deny rules (force push, hard reset, reading `~/.ssh`) to `~/.claude/settings.json`, and register shared hooks in `~/.gemini/config/hooks.json` and `~/.claude/settings.json`:
 
    ```bash
    bash ~/.agents/cli/setup.sh
@@ -121,6 +121,20 @@ To use `git` on a remote server over SSH, set up an SSH key on the server and ad
    ```
 
 3. Restart your shell (or run `source ~/.bashrc`) to pick up any newly installed CLIs.
+
+### Optional: newer Python for the hooks
+
+The hooks run with whatever `python3` is on your `PATH`, and some need Python 3.10 or newer. If `python3 --version` shows something older (common on cluster login nodes), use [uv](https://docs.astral.sh/uv/) to make 3.12 your default, then rerun setup:
+
+```bash
+command -v uv || curl -LsSf https://astral.sh/uv/install.sh | sh
+export PATH="$HOME/.local/bin:$PATH"
+uv python install 3.12 --default
+hash -r; python3 --version
+bash ~/.agents/cli/setup.sh
+```
+
+This changes `python` and `python3` for your whole account, although an active conda environment or venv can still override it. Keep `~/.local/bin` first on your `PATH` in new shells, or the hooks fall back to the older Python (this can also happen after a `module load`).
 
 ## Keeping Machines in Sync
 

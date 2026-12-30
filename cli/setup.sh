@@ -265,6 +265,9 @@ fi
 
 register_hooks
 
+echo "==> Adding Claude Code deny rules..."
+"${PYTHON}" "${AGENTS_DIR}/scripts/merge_claude_rules.py" --home "${HOME}"
+
 if ! command -v claude >/dev/null 2>&1; then
   echo "==> Installing Claude Code CLI..."
   curl -fsSL https://claude.ai/install.sh | bash
