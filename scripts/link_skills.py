@@ -14,6 +14,7 @@ link is skipped and retried on the next run.
 """
 
 import os
+import stat
 import sys
 from pathlib import Path
 
@@ -24,8 +25,15 @@ ERROR_PRIVILEGE_NOT_HELD = (
 )
 
 
+# Cluster login nodes run Python older than 3.12, which has no
+# Path.is_junction() or Path.exists(follow_symlinks=False).
 def _is_junction(path):
-    return path.is_junction()
+    try:
+        info = path.lstat()
+    except OSError:
+        return False
+    mount_point = getattr(stat, "IO_REPARSE_TAG_MOUNT_POINT", None)
+    return getattr(info, "st_reparse_tag", None) == mount_point is not None
 
 
 def _remove_link(path):
@@ -78,7 +86,7 @@ def _clean_leftovers(dest):
             continue
         if entry.name.endswith(OLD_SUFFIX):
             link = entry.with_name(entry.name[: -len(OLD_SUFFIX)])
-            if not link.exists(follow_symlinks=False):
+            if not os.path.lexists(link):
                 entry.replace(link)
                 continue
             _remove_link(entry)
@@ -87,7 +95,7 @@ def _clean_leftovers(dest):
 
 
 def _link_one(skill, link):
-    if link.exists(follow_symlinks=False):
+    if os.path.lexists(link):
         if not link.exists():
             _remove_link(link)  # dangling link: its target is gone
         elif _is_junction(link) and link.samefile(skill):

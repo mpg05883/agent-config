@@ -45,7 +45,7 @@ def _can_create_junctions(tmp_path: Path) -> bool:
     except OSError:
         return False
     finally:
-        if probe.exists(follow_symlinks=False):
+        if os.path.lexists(probe):
             probe.rmdir()
         target.rmdir()
     return True
