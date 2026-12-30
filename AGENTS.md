@@ -59,8 +59,10 @@ implementation host in the experiment worktree. Route Antigravity to Claude Code
 and Codex or Claude Code to Antigravity. Run the skill automatically after
 dev validation before a real launch, and after analysis and artifacts before
 completion. Check current receipts before launch and PR. Stop on a missing
-reviewer, invalid receipt or blocked verdict. Present findings before any
-fixes. Do not run the automatic fix loop on scientific review findings.
+reviewer or invalid receipt. Run each checkpoint as the skill's review loop:
+fix High and Medium findings for at most 3 reviews, then stop and ask if any
+remain. Stop at once on a Critical, or a fix that changes the approved plan,
+metrics, data or splits. Always report what changed in each round.
 This applies to the implementing agent, never inside a reviewer child.
 
 ## Code review
