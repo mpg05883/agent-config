@@ -108,7 +108,7 @@ To use `git` on a remote server over SSH, set up an SSH key on the server and ad
    git clone git@github.com:mpg05883/agent-config.git ~/.agents
    ```
 
-2. Run `cli/setup.sh` to symlink `AGENTS.md`, `skills/` (per-skill symlinks into `~/.claude/skills/`), and `skills-extra/`, install missing `agy`, `claude`, `codex`, `grok`, and `gh` (GitHub) CLIs, configure `agy` CLI git permissions in `~/.gemini/antigravity-cli/settings.json`, add Claude Code deny rules (force push, hard reset, reading `~/.ssh`) to `~/.claude/settings.json`, and register shared hooks in `~/.gemini/config/hooks.json` and `~/.claude/settings.json`:
+2. Run `cli/setup.sh` to symlink `AGENTS.md`, `skills/` (per-skill symlinks into `~/.claude/skills/`), and `skills-extra/`, install missing `agy`, `claude`, `codex`, `grok`, and `gh` (GitHub) CLIs, configure `agy` CLI git permissions in `~/.gemini/antigravity-cli/settings.json`, add Claude Code deny rules (force push, hard reset, reading `~/.ssh`) to `~/.claude/settings.json` (a guardrail that matches common command spellings, not every one), and register shared hooks in `~/.gemini/config/hooks.json` and `~/.claude/settings.json`:
 
    ```bash
    bash ~/.agents/cli/setup.sh
@@ -134,7 +134,7 @@ hash -r; python3 --version
 bash ~/.agents/cli/setup.sh
 ```
 
-This changes `python` and `python3` for your whole account, although an active conda environment or venv can still override it. Keep `~/.local/bin` first on your `PATH` in new shells, or the hooks fall back to the older Python (this can also happen after a `module load`).
+`python3 -m pip install` will refuse to install into this uv-managed Python, so use a venv or `uv pip` for packages. This changes `python` and `python3` for your whole account, although an active conda environment or venv can still override it. Keep `~/.local/bin` first on your `PATH` in new shells, or the hooks fall back to the older Python (this can also happen after a `module load`).
 
 ## Keeping Machines in Sync
 
