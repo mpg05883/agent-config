@@ -298,7 +298,7 @@ for (let round = used + 1; round <= limit; round++) {
   entry.fix = fixed
   const forbidden = fixed.files.filter((file) => file === plan || file.startsWith('data/'))
   if (forbidden.length) {
-    return finish('stopped', `Fix touched protected files: ${forbidden.join(', ')} (${fixed.commit})`)
+    return finish('stopped', `Fix touched protected files: ${forbidden.join(', ')} (${fixed.commit || 'not committed'})`)
   }
   const missed = open.filter((id) => !fixed.changes.some((c) => c.finding === id && c.fixed))
   if (fixed.blocker || !fixed.commit || missed.length) {

@@ -64,7 +64,8 @@ fix High and Medium findings for at most 3 reviews, then stop and ask if any
 remain. Stop at once on a failed review, a Critical, another BLOCKED reason, or
 a fix that changes the approved plan, question, metrics, thresholds, data or
 splits, or needs GPU, W&B, new paid API spend, a change under data/, a waiver or
-a judgement call, or a finding you think is wrong. Always report what changed in each round.
+a judgement call. Stop too if you think a finding
+is wrong. Always report what changed in each round.
 This applies to the implementing agent, never inside a reviewer child.
 
 ## Code review

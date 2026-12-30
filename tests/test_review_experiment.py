@@ -450,3 +450,17 @@ def test_recheck_keeps_a_chosen_export_over_an_older_run(
     path = Path(capsys.readouterr().out.split("READY ")[1].strip())
     receipt = json.loads((path.parent / "receipt.json").read_bytes())
     assert receipt["results"] == "full/export"
+
+
+def test_check_flags_a_newer_run_after_a_bare_recheck(review, capsys):
+    assert review.main(["register", NAME, "--by", "codex"]) == 0
+    write(RUN / "run.json", "{}")
+    pinned = ["post-run", NAME, "--results", "full/trial"]
+    assert review.main(pinned) == 0
+    assert review.main(["recheck", NAME, "--stage", "post-run"]) == 0
+    newer = RUN.parent / "newer"
+    write(newer / "run.json", "{}")
+    later = (RUN / "run.json").stat().st_mtime_ns + 10**9
+    os.utime(newer / "run.json", ns=(later, later))
+    assert review.main(["check", NAME, "--stage", "post-run"]) == 1
+    assert "A different run is current" in capsys.readouterr().err

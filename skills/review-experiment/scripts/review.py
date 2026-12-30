@@ -442,7 +442,12 @@ def _audit(root, folder, args, stage):
                     if chosen.is_file()
                     else datetime.fromisoformat(old["started_utc"]).timestamp()
                 )
-                if all(p.stat().st_mtime <= since for p in _runs(parent)):
+                runs = _runs(parent)
+                # Leave the newest run unpinned, so check can flag a later one.
+                newest = _results(root, args.name, None) if runs else None
+                if newest != old["results"] and all(
+                    p.stat().st_mtime <= since for p in runs
+                ):
                     args.results = old["results"]
     elif args.accept_high or args.reason:
         raise ValueError("Use recheck for human acceptance")
