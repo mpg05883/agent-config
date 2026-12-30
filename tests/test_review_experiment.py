@@ -2,6 +2,7 @@
 
 import importlib
 import json
+import os
 import subprocess
 from pathlib import Path
 
@@ -381,3 +382,31 @@ def test_history_counts_reviews_since_the_last_clean_one(
     monkeypatch.setattr(review, "_invoke", lambda *_: (REPORT, "fake"))
     review.main(["recheck", NAME, "--stage", "pre-run"])
     assert history() == {"reviews": 0, "has_report": True}
+
+
+def test_recheck_moves_to_a_newer_run_than_the_pinned_one(review, capsys):
+    def recheck():
+        capsys.readouterr()
+        assert review.main(["recheck", NAME, "--stage", "post-run"]) == 0
+        path = Path(capsys.readouterr().out.split("READY ")[1].strip())
+        receipt = json.loads((path.parent / "receipt.json").read_bytes())
+        return receipt["results"], receipt["auto_results"]
+
+    assert review.main(["register", NAME, "--by", "codex"]) == 0
+    write(RUN / "run.json", "{}")
+    pinned = ["post-run", NAME, "--results", "full/trial"]
+    assert review.main(pinned) == 0
+    newer = RUN.parent / "newer"
+    write(newer / "run.json", "{}")
+    later = (RUN / "run.json").stat().st_mtime_ns + 10**9
+    os.utime(newer / "run.json", ns=(later, later))
+    assert recheck() == ("full/newer", True)
+
+
+def test_recheck_keeps_outputs_that_have_no_run_manifest(review, capsys):
+    assert review.main(["register", NAME, "--by", "codex"]) == 0
+    write(RUN / "scores.csv", "accuracy\n0.8")
+    pinned = ["post-run", NAME, "--results", "full/trial"]
+    assert review.main(pinned) == 0
+    assert review.main(["recheck", NAME, "--stage", "post-run"]) == 0
+    assert review.main(["check", NAME, "--stage", "post-run"]) == 0

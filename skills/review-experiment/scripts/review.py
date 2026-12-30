@@ -114,13 +114,19 @@ def _latest(folder, stage):
     return None
 
 
+def _runs(parent):
+    """List the full run manifests under an experiment's results/."""
+    runs = list((parent / "full").glob("*/run.json"))
+    if (parent / "run.json").is_file():
+        runs.append(parent / "run.json")
+    return runs
+
+
 def _results(root, name, choice):
     parent = root / "experiments" / name / "results"
     if choice:
         return choice
-    runs = list((parent / "full").glob("*/run.json"))
-    if (parent / "run.json").is_file():
-        runs.append(parent / "run.json")
+    runs = _runs(parent)
     if not runs:
         raise ValueError(
             "Specify --results DIR under results/ (. for flat outputs)"
@@ -408,7 +414,11 @@ def _audit(root, folder, args, stage):
             }
         if not args.results and stage == "post-run":
             old = _read(prior.parent / "attempt.json")
-            if not old["auto_results"]:
+            # A full run selects the newest one, as post-run does, so that
+            # an earlier choice cannot hide it. Outputs without run.json
+            # cannot be found that way and keep the earlier directory.
+            parent = root / "experiments" / args.name / "results"
+            if not old["auto_results"] and not _runs(parent):
                 args.results = old["results"]
     elif args.accept_high or args.reason:
         raise ValueError("Use recheck for human acceptance")

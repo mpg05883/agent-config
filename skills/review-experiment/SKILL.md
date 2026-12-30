@@ -77,9 +77,11 @@ the opt-in:
 `Workflow({scriptPath: "<home>/.agents/skills/review-experiment/scripts/review_loop.js", args: {name: NAME, stage: "pre-run" or "post-run", worktree: "<experiment worktree>"}})`
 
 For post-run, add `results: "full/RUN_ID"` (or `"."` for flat exports) to the
-args to select the run, as with `--results`. The loop keeps each recheck on the
-reviewed directory, or on the new one a fix reports. The plan it protects is the
-registered one.
+args to select the run, as with `--results`. Within one call, the loop keeps
+each recheck on the reviewed directory, or on the new one a fix reports. A later
+call, like a manual `recheck`, takes the newest run unless you pass the
+selection again. Outputs without any run.json keep the earlier directory. The
+plan it protects is the registered one.
 
 Calling the loop again after a stop continues the same count with a recheck. If
 3 reviews are used up without a clean result, it stops; add `resetCount: true`
