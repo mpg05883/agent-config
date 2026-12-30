@@ -464,3 +464,19 @@ def test_check_flags_a_newer_run_after_a_bare_recheck(review, capsys):
     os.utime(newer / "run.json", ns=(later, later))
     assert review.main(["check", NAME, "--stage", "post-run"]) == 1
     assert "A different run is current" in capsys.readouterr().err
+
+
+def test_validate_allows_subheadings_outside_section_two(review):
+    with_sub = REPORT.replace(
+        "## 5. Verification performed\n",
+        "## 5. Verification performed\n### Executed checks\n### High\n",
+    )
+    verdict, findings = review._validate(with_sub)
+    assert verdict == "READY"
+    assert findings == {"Critical": [], "High": [], "Medium": [], "Low": []}
+
+    bad_sec2 = REPORT.replace(
+        "### Low\nNone\n", "### Low\nNone\n### Extra\nNone\n"
+    )
+    with pytest.raises(ValueError, match="Incomplete or malformed report"):
+        review._validate(bad_sec2)

@@ -138,11 +138,16 @@ def _results(root, name, choice):
     )
 
 
+def _section_two(lines):
+    sections = [f"## {i}. {title}" for i, title in enumerate(HEADINGS, 1)]
+    return lines[lines.index(sections[1]) + 1 : lines.index(sections[2])]
+
+
 def _high_findings(text):
     """Bind exceptions to the entire finding, including scope details."""
-    lines = text.splitlines()
+    sec2 = _section_two(text.splitlines())
     tier = "\n".join(
-        lines[lines.index("### High") + 1 : lines.index("### Medium")]
+        sec2[sec2.index("### High") + 1 : sec2.index("### Medium")]
     )
     return {
         match[1]: match[2].rstrip()
@@ -160,11 +165,13 @@ def _validate(text, accepted=None):
     tiers = ["### " + tier for tier in TIERS]
     if (
         [s for s in lines if s.startswith("## ")] != sections
-        or [s for s in lines if s.startswith("### ")] != tiers
         or [s for s in lines if s.startswith("Verdict:")] != [lines[-1]]
         or lines[-1]
         not in ("Verdict: READY", "Verdict: CAVEATS", "Verdict: BLOCKED")
     ):
+        raise ValueError("Incomplete or malformed report")
+    sec2 = _section_two(lines)
+    if [s for s in sec2 if s.startswith("### ")] != tiers:
         raise ValueError("Incomplete or malformed report")
     for i, section in enumerate(sections):
         end = lines.index(sections[i + 1]) if i < 5 else len(lines) - 1
@@ -172,22 +179,19 @@ def _validate(text, accepted=None):
             raise ValueError("Empty report section")
     findings = {}
     for i, tier in enumerate(tiers):
-        start = lines.index(tier)
-        end = lines.index(tiers[i + 1] if i < 3 else sections[2])
-        part = "\n".join(lines[start + 1 : end]).strip()
+        start = sec2.index(tier)
+        end = sec2.index(tiers[i + 1]) if i < 3 else len(sec2)
+        part = "\n".join(sec2[start + 1 : end]).strip()
         ids = re.findall(
             r"^- \[((?:Critical|High|Medium|Low) \d+)\] .+", part, re.M
         )
-        if start <= lines.index(sections[1]) or (
-            part != "None"
-            and (
-                not ids
-                # A recheck keeps old numbers, so gaps are valid.
-                or len(set(ids)) != len(ids)
-                or any(not x.startswith(f"{TIERS[i]} ") for x in ids)
-                or not part.startswith("- [")
-                or len(re.findall(r"^- ", part, re.M)) != len(ids)
-            )
+        if part != "None" and (
+            not ids
+            # A recheck keeps old numbers, so gaps are valid.
+            or len(set(ids)) != len(ids)
+            or any(not x.startswith(f"{TIERS[i]} ") for x in ids)
+            or not part.startswith("- [")
+            or len(re.findall(r"^- ", part, re.M)) != len(ids)
         ):
             raise ValueError("Malformed findings in " + tier)
         findings[TIERS[i]] = ids
