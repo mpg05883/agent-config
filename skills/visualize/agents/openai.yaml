@@ -1,5 +1,5 @@
 interface:
-  display_name: "Visualise"
+  display_name: "Visualize"
   short_description: "Render inline interactive diagrams, charts, and widgets"
 policy:
   allow_implicit_invocation: false

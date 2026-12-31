@@ -1,5 +1,5 @@
 ---
-name: visualise
+name: visualize
 description: "Render inline interactive visuals: SVG diagrams, HTML widgets, charts, and explainers."
 disable-model-invocation: true
 ---

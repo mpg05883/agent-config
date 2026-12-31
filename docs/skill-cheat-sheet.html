@@ -24,7 +24,7 @@ a{color:var(--accent)}.gh{margin-left:6px;text-decoration:none}
 pre{margin:0 0 10px;padding:10px;background:var(--bg);border:1px solid var(--line);border-radius:6px;font:12.5px/1.5 ui-monospace,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
 </style></head><body><main>
 <h1>Skill Cheat Sheet</h1>
-<p>Last updated: 2026-12-30 02:40 Pacific Standard Time</p>
+<p>Last updated: 2026-12-31 15:36 Pacific Standard Time</p>
 <p>53 skills: 18 only you can invoke, 35 that agents can use too. Select a skill name to read its file.</p>
 <div class="bar"><input type="search" id="q" placeholder="Filter, e.g. bug, PR, plan" aria-label="Filter skills">
 <label><input type="checkbox" id="mine"> Only skills I must type</label></div>
@@ -3491,8 +3491,8 @@ When the skill itself fails or falls short, draft a GitHub issue. That covers a 
 4. File one issue per distinct problem. If `gh` is missing or not logged in, `--submit` prints a prefilled link instead; give it to the user.
 
 Never file a suspected security problem as an issue. Point the user to the private advisory form: https://github.com/cathrynlavery/diagram-design/security/advisories/new.</pre></td></tr>
-<tr class="s"><td><button type="button" class="t" aria-expanded="false" aria-controls="d-visualise"><code>/visualise</code></button> <a href="https://github.com/mpg05883/agent-config/blob/main/skills/visualise/SKILL.md" target="_blank" rel="noopener" class="gh" aria-label="/visualise on GitHub">↗</a></td><td><span class="who you">You only</span></td><td>An inline visual beats plain text</td><td>Shows an SVG or HTML widget in chat</td></tr>
-<tr class="d" id="d-visualise" hidden><td colspan="4"><h2>Front matter</h2><pre>name: visualise
+<tr class="s"><td><button type="button" class="t" aria-expanded="false" aria-controls="d-visualize"><code>/visualize</code></button> <a href="https://github.com/mpg05883/agent-config/blob/main/skills/visualize/SKILL.md" target="_blank" rel="noopener" class="gh" aria-label="/visualize on GitHub">↗</a></td><td><span class="who you">You only</span></td><td>An inline visual beats plain text</td><td>Shows an SVG or HTML widget in chat</td></tr>
+<tr class="d" id="d-visualize" hidden><td colspan="4"><h2>Front matter</h2><pre>name: visualize
 description: &quot;Render inline interactive visuals: SVG diagrams, HTML widgets, charts, and explainers.&quot;
 disable-model-invocation: true</pre><h2>Content</h2><pre># Inline Visualizer
 
@@ -5114,9 +5114,19 @@ the opt-in:
 `Workflow({scriptPath: &quot;&lt;home&gt;/.agents/skills/review-experiment/scripts/review_loop.js&quot;, args: {name: NAME, stage: &quot;pre-run&quot; or &quot;post-run&quot;, worktree: &quot;&lt;experiment worktree&gt;&quot;}})`
 
 For post-run, add `results: &quot;full/RUN_ID&quot;` (or `&quot;.&quot;` for flat exports) to the
-args to select the run, as with `--results`. The loop keeps each recheck on the
-reviewed directory, or on the new one a fix reports. The plan it protects is the
-registered one.
+args to select the run, as with `--results`. Within one call, the loop keeps
+each recheck on the reviewed directory, or on the new one a fix reports. A later
+call, like a manual `recheck`, keeps the earlier selection unless a newer
+run.json has landed. New outputs without run.json are not detected, so pass
+`results` for them. The
+plan it protects is the registered one.
+
+Calling the loop again after a stop continues the same count with a recheck. If
+3 reviews are used up without a clean result, it stops; add `resetCount: true`
+only when the user allows more. The launcher records that reset, so do not pass
+it again to resume. If the Stop hook asks for a review while a loop
+is running, wait for the loop. A row reads &quot;Cleared&quot; only when the next report
+marks that finding resolved.
 
 On hosts without the Workflow tool, follow the same rules by hand:
 

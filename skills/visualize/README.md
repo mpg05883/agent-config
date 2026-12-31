@@ -1,4 +1,4 @@
-# visualise
+# visualize
 
 An [Agent Skill](https://agentskills.io) that lets coding agents render rich interactive visuals — SVG diagrams, HTML widgets, charts, and explainers — directly inline in conversations.
 
@@ -11,13 +11,13 @@ built by [droid](http://factory.ai/)
 **User-level (recommended)**
 
 ```
-git clone https://github.com/bentossell/visualise.git ~/.agents/skills/visualise
+git clone https://github.com/bentossell/visualise.git ~/.agents/skills/visualize
 ```
 
 **Project-level**
 
 ```
-git clone https://github.com/bentossell/visualise.git .agents/skills/visualise
+git clone https://github.com/bentossell/visualise.git .agents/skills/visualize
 ```
 
 ## Usage

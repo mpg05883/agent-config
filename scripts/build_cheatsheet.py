@@ -156,7 +156,7 @@ SUMMARIES = {
             "You want a polished diagram or chart",
             "Builds it, or converts a draw.io or Mermaid file",
         ),
-        "visualise": (
+        "visualize": (
             "An inline visual beats plain text",
             "Shows an SVG or HTML widget in chat",
         ),
