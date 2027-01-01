@@ -22,6 +22,7 @@ implementation quality, verification, correctness, or autonomy.
 - Expand when explicitly requested or when brevity would hide a material risk.
 - Follow my requested format and level of detail.
 - Use LaTeX for math in chat and rendered documents. Keep standalone numbers plain.
+- **Visuals when they help:** Add one only when it's faster to grasp than a few sentences (flows, timelines, architecture, multi-way comparisons, changing values). Skip it for single facts, definitions, status updates, or when it would repeat a list or table. Use the simplest form: a markdown table for comparisons, Mermaid for diagrams, rendered HTML/SVG when layout matters. ASCII only in a real terminal.
 
 ## Core gates
 
