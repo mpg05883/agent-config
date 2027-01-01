@@ -13,7 +13,7 @@ Read the repo's instructions first; they own its experiment layout, status track
 ## 1. Gate
 
 - **Finished:** the repo's status record says completed. With no status record, ask the user to confirm. Otherwise stop and report the status.
-- **Review:** find the newest `post-run` review of this experiment that has a `receipt.json`, under `experiment-reviews/<experiment-folder-name>/*/` in the git common dir and its `worktrees/*/` (`git rev-parse --git-common-dir`).
+- **Review:** find the newest `post-run` review of this experiment that has a `receipt.json`, under `experiments/<experiment-folder-name>/results/reviews/*/*/` in the main checkout (the first entry of `git worktree list`). Older records may still be under `experiment-reviews/<experiment-folder-name>/*/` in the git common dir and its `worktrees/*/`.
   - Verdict `BLOCKED`: stop and report the High and Critical findings.
   - `READY` or `CAVEATS`: record the verdict and reviewed commit, and carry every caveat into Limits. If results or code changed after that commit, say the review predates them.
   - No receipt: continue, and label the note `Unreviewed`.
