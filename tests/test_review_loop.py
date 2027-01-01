@@ -141,6 +141,30 @@ def test_medium_findings_are_listed_not_fixed():
     assert labels(calls) == ["review round 1", "save round log"]
 
 
+MIXED = review(High=["High 1"], Medium=["Medium 1", "Medium 2"])
+
+
+def test_easy_medium_is_fixed_alongside_a_high():
+    decisions = triage()["decisions"]
+    decisions += triage(finding="Medium 1")["decisions"]
+    decisions += triage("ask_user", finding="Medium 2")["decisions"]
+    done = fix()
+    done["changes"] += fix(finding="Medium 1")["changes"]
+    result, calls = run_loop([MIXED, {"decisions": decisions}, done, CLEAN])
+    assert result["status"] == "passed"
+    assert "nothing else: High 1, Medium 1." in calls[2]["prompt"]
+    assert "| Medium 1" in result["table"]
+    assert "Medium 2" not in result["table"]
+
+
+def test_failed_medium_fix_does_not_stop_the_loop():
+    decisions = triage()["decisions"]
+    decisions += triage(finding="Medium 1")["decisions"]
+    result, _ = run_loop([MIXED, {"decisions": decisions}, fix(), CLEAN])
+    assert result["status"] == "passed"
+    assert "No note from the fixer" in result["table"]
+
+
 def test_fixed_finding_passes_and_is_reported():
     result, calls = run_loop([BLOCKED, triage(), fix(), CLEAN])
     assert result["status"] == "passed"

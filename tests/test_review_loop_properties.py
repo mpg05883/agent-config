@@ -91,6 +91,7 @@ def scenario(rng):
             reply["changed_waivers"] = []
         replies["Review"].append(reply)
         todo = open_ids(reply, waived) if reply else []
+        mediums = reply["findings"]["Medium"] if reply else []
         replies["Triage"].append(
             {
                 "decisions": [
@@ -100,7 +101,7 @@ def scenario(rng):
                         "action": "ask_user" if rng.random() < 0.05 else "fix",
                         "why": "why",
                     }
-                    for i in todo
+                    for i in todo + mediums
                     if rng.random() > 0.03
                 ]
             }
@@ -118,7 +119,7 @@ def scenario(rng):
                         "rerun": "none",
                         "fixed": rng.random() > 0.03,
                     }
-                    for i in todo
+                    for i in todo + mediums
                 ],
                 "blocker": "no" if rng.random() < 0.03 else "",
                 "results": "",
@@ -174,12 +175,14 @@ def test_loop_invariants_hold_for_random_reviews():
                 fixable = {
                     d["finding"] for d in decisions if d["action"] == "fix"
                 }
-                assert set(todo) == fixable, index
+                earlier = calls[position - 2]["reply"]["findings"]
+                mediums = set(earlier["Medium"])
+                assert set(todo) == fixable - mediums, index
         rows = result["table"].splitlines()[2:]
         expected = [
             (str(entry["round"]), i)
             for entry in result["rounds"]
-            for i in entry["open"]
+            for i in entry["open"] + entry["extra"]
         ]
         assert len(rows) == len(expected), index
         for row, (number, finding) in zip(rows, expected, strict=True):

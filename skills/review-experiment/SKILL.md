@@ -1,6 +1,6 @@
 ---
 name: review-experiment
-description: Independently audit scientific validity, implementation, plan drift, reproducibility and reported results before launching or completing an experiment, EDA, ablation or sweep. Route Antigravity work to Claude Code and Codex or Claude Code work to Antigravity, falling back to another agent only when quota is full. Use also for comparisons and rechecks. The reviewer only reviews; the implementing agent then fixes High findings in a loop of at most 3 reviews, before a run and after it.
+description: Independently audit scientific validity, implementation, plan drift, reproducibility and reported results before launching or completing an experiment, EDA, ablation or sweep. Route Antigravity work to Claude Code and Codex or Claude Code work to Antigravity, falling back to another agent only when quota is full. Use also for comparisons and rechecks. The reviewer only reviews; the implementing agent then fixes High findings and easy Mediums in a loop of at most 3 reviews, before a run and after it.
 ---
 
 # Independent experiment review
@@ -119,8 +119,10 @@ On hosts without the Workflow tool, follow the same rules by hand:
    W&B, new paid API spend or a change under data/; needs a waiver or a
    judgement call; or you think the finding is wrong.
 5. Make one local commit per round. Never push, waive or edit the plan.
-6. Never fix Medium or Low findings inside the loop. List the Mediums for the
-   user to choose from.
+6. While fixing Highs, also fix Mediums that are cheap and clear-cut (wording,
+   a label, a result already computed). A Medium never starts a fix round or
+   stops the loop: if its fix fails, revert it. List the other Mediums for the
+   user to choose from. Never fix Lows inside the loop.
 
 Waive only what the user explicitly accepted: pass `acceptHigh` and `reason`
 in the args. A waiver stays bound to the text first accepted under that reason.
