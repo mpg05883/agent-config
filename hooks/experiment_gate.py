@@ -82,7 +82,12 @@ def stop_reason(root: Path) -> str | None:
     Returns:
         A prompt to run the review loop, or None if no review is due.
     """
-    for name, registration in _registrations(root):
+    try:
+        registrations = list(_registrations(root))
+    except OSError:
+        # The launch and PR guards report this. Other stop checks still run.
+        return None
+    for name, registration in registrations:
         directory = registration.parent
         marker = _latest_marker(root, name)
         stage = "post-run"
@@ -140,9 +145,12 @@ def pr_reason(root: Path) -> str | None:
     Returns:
         The first unsuccessful receipt check's reason or None.
     """
-    for name, _ in _registrations(root):
-        if reason := _check(root, name, "post-run"):
-            return reason
+    try:
+        for name, _ in _registrations(root):
+            if reason := _check(root, name, "post-run"):
+                return reason
+    except OSError as exc:
+        return f"Could not read the review records. {exc}"
     return None
 
 
@@ -188,14 +196,17 @@ def launch_reason(root: Path, command: str) -> str | None:
     """
     if "--real" not in command and "sbatch" not in command.lower():
         return None
-    for name, _ in _registrations(root):
-        from pre_shell import parse_commands
+    try:
+        for name, _ in _registrations(root):
+            from pre_shell import parse_commands
 
-        if any(
-            _launches(segment, name)
-            for reading in parse_commands(command)
-            for segment in reading
-        ):
-            if reason := _check(root, name, "pre-run"):
-                return reason
+            if any(
+                _launches(segment, name)
+                for reading in parse_commands(command)
+                for segment in reading
+            ):
+                if reason := _check(root, name, "pre-run"):
+                    return reason
+    except OSError as exc:
+        return f"Could not read the review records. {exc}"
     return None

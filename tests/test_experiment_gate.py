@@ -154,3 +154,14 @@ def test_stop_prompt_asks_for_the_loop_and_not_a_second_review(repo):
     reason = gate.stop_reason(repo)
     assert "review loop" in reason
     assert "already running" in reason
+
+
+def test_unreadable_records_block_launch_and_pr(repo, monkeypatch):
+    def fail(*_):
+        raise PermissionError("locked record")
+
+    monkeypatch.setattr(gate.records, "adopt_worktree_records", fail)
+    assert "locked record" in gate.pr_reason(repo)
+    launch = f"sbatch cli/{NAME}/run.sh --real"
+    assert "locked record" in gate.launch_reason(repo, launch)
+    assert gate.stop_reason(repo) is None

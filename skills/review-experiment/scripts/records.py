@@ -6,6 +6,7 @@ import json
 import shutil
 from pathlib import Path
 from urllib.parse import quote
+from uuid import uuid4
 
 from evidence import git
 
@@ -60,7 +61,10 @@ def _copy_newer(source, destination):
         not target.exists()
         or Path(source).stat().st_mtime_ns > target.stat().st_mtime_ns
     ):
-        shutil.copy2(source, target)
+        # Renamed into place, so an interrupted copy is never taken as whole.
+        temp = target.with_name(f"{target.name}.{uuid4().hex[:8]}.tmp")
+        shutil.copy2(source, temp)
+        temp.replace(target)
 
 
 def _read_identity(folder):

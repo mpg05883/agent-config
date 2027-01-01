@@ -562,3 +562,22 @@ def test_old_records_still_clear_the_check(review, command):
 def test_path_prints_the_record_folder(review, capsys):
     assert review.main(["path", NAME]) == 0
     assert capsys.readouterr().out.strip() == RECORDS.resolve().as_posix()
+
+
+def test_interrupted_copy_is_repaired(review, monkeypatch):
+    assert review.main(["register", NAME, "--by", "codex"]) == 0
+    old = Path(".git/experiment-reviews") / NAME
+    old.parent.mkdir()
+    RECORDS.rename(old)
+    records = importlib.import_module("records")
+
+    def die(source, target):
+        Path(target).write_text("{", encoding="utf8")
+        raise OSError("disk full")
+
+    with monkeypatch.context() as context:
+        context.setattr(records.shutil, "copy2", die)
+        assert review.main(["migrate"]) == 1
+    assert review.main(["migrate"]) == 0
+    copied = RECORDS / "registration.json"
+    assert copied.read_bytes() == (old / "registration.json").read_bytes()
