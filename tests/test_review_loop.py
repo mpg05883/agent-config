@@ -132,6 +132,15 @@ def test_clean_first_review_passes_without_fixes():
     assert labels(calls) == ["review round 1", "save round log"]
 
 
+def test_medium_findings_are_listed_not_fixed():
+    medium = review(verdict="CAVEATS", exit_code=0, Medium=["Medium 1"])
+    result, calls = run_loop([medium])
+    assert result["status"] == "passed"
+    assert result["medium"] == ["Medium 1"]
+    assert "Medium findings left for you: Medium 1" in calls[-1]["prompt"]
+    assert labels(calls) == ["review round 1", "save round log"]
+
+
 def test_fixed_finding_passes_and_is_reported():
     result, calls = run_loop([BLOCKED, triage(), fix(), CLEAN])
     assert result["status"] == "passed"
@@ -144,9 +153,8 @@ def test_fixed_finding_passes_and_is_reported():
 
 
 def test_stops_after_three_reviews_with_findings_left():
-    medium = review(verdict="CAVEATS", exit_code=0, Medium=["Medium 1"])
-    step = [medium, triage(finding="Medium 1"), fix(finding="Medium 1")]
-    result, calls = run_loop([*step, *step, medium])
+    step = [BLOCKED, triage(), fix()]
+    result, calls = run_loop([*step, *step, BLOCKED])
     assert result["status"] == "stopped"
     assert "after 3 reviews" in result["reason"]
     assert sum(c["label"].startswith("review") for c in calls) == 3
@@ -159,7 +167,7 @@ def test_stops_after_three_reviews_with_findings_left():
     [
         ([review(Critical=["Critical 1"])], "Critical finding"),
         ([review(exit_code=1, error="agy missing")], "agy missing"),
-        ([review()], "without a High or Medium"),
+        ([review()], "without a High"),
         ([BLOCKED, triage("ask_user")], "changes a threshold"),
         ([BLOCKED, {"decisions": []}], "no decision returned"),
     ],

@@ -4,6 +4,7 @@ import importlib
 import json
 import os
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -374,7 +375,7 @@ def test_history_counts_reviews_since_the_last_clean_one(
 
     assert review.main(["register", NAME, "--by", "codex"]) == 0
     assert history()["reviews"] == 0
-    held = REPORT.replace("### Medium\nNone", "### Medium\n- [Medium 1] x")
+    held = REPORT.replace("### High\nNone", "### High\n- [High 1] x")
     assert held != REPORT
     monkeypatch.setattr(review, "_invoke", lambda *_: (held, "fake"))
     review.main(["pre-run", NAME])
@@ -422,7 +423,7 @@ def test_history_reset_lasts_beyond_one_call(review, monkeypatch, capsys):
         assert review.main(argv) == 0
         return json.loads(capsys.readouterr().out)["reviews"]
 
-    held = REPORT.replace("### Medium\nNone", "### Medium\n- [Medium 1] x")
+    held = REPORT.replace("### High\nNone", "### High\n- [High 1] x")
     monkeypatch.setattr(review, "_invoke", lambda *_: (held, "fake"))
     assert review.main(["register", NAME, "--by", "codex"]) == 0
     review.main(["pre-run", NAME])
@@ -581,3 +582,163 @@ def test_interrupted_copy_is_repaired(review, monkeypatch):
     assert review.main(["migrate"]) == 0
     copied = RECORDS / "registration.json"
     assert copied.read_bytes() == (old / "registration.json").read_bytes()
+
+
+def quota_full(*names):
+    """Fake reviewers of which the named ones have no usage left."""
+
+    def invoke(reviewer, workspace, model, timeout):
+        calls.append((reviewer, model))
+        if reviewer in names:
+            raise sys.modules["review"].QuotaError("Quota is full.")
+        return REPORT, "fake"
+
+    calls = []
+    return invoke, calls
+
+
+@pytest.mark.parametrize(
+    ("implementer", "full", "used"),
+    [
+        ("claude-code", ["antigravity"], "codex"),
+        ("claude-code", ["antigravity", "codex"], "claude-code"),
+        ("codex", ["antigravity"], "claude-code"),
+        ("antigravity", ["claude-code", "codex"], "antigravity"),
+    ],
+)
+def test_full_quota_falls_back_in_order(
+    review, monkeypatch, implementer, full, used
+):
+    invoke, calls = quota_full(*full)
+    monkeypatch.setattr(review, "_invoke", invoke)
+    assert review.main(["register", NAME, "--by", implementer]) == 0
+    assert review.main(["pre-run", NAME, "--model", "first-model"]) == 0
+    assert calls[0] == (full[0], "first-model")
+    assert calls[-1] == (used, None)
+    assert review.main(["check", NAME, "--stage", "pre-run"]) == 0
+    receipt = next(RECORDS.rglob("receipt.json"))
+    data = review._read(receipt)
+    assert (data["reviewer"], data["skipped"]) == (used, full)
+    # A fallback receipt is only valid with the skips that justify it.
+    review._save(receipt, dict(data, skipped=[]))
+    review._save(
+        receipt.parent / "attempt.json",
+        dict(review._read(receipt.parent / "attempt.json"), skipped=[]),
+    )
+    assert review.main(["check", NAME, "--stage", "pre-run"]) == 1
+
+
+def test_every_quota_full_gives_no_clearance(review, monkeypatch):
+    invoke, calls = quota_full("antigravity", "codex", "claude-code")
+    monkeypatch.setattr(review, "_invoke", invoke)
+    assert review.main(["register", NAME, "--by", "codex"]) == 0
+    assert review.main(["pre-run", NAME]) == 1
+    assert len(calls) == 3
+    assert not list(RECORDS.rglob("receipt.json"))
+
+
+@pytest.mark.parametrize(
+    ("reviewer", "stdout", "stderr", "full"),
+    [
+        ("claude-code", "You've hit your session limit", "", True),
+        ("antigravity", "", "RESOURCE_EXHAUSTED: Individual quota", True),
+        ("codex", "", "You've hit your usage limit. Upgrade", True),
+        ("codex", "", "sandbox setup failed", False),
+        ("claude-code", "not logged in", "", False),
+    ],
+)
+def test_only_quota_errors_allow_fallback(
+    tmp_path, monkeypatch, reviewer, stdout, stderr, full
+):
+    monkeypatch.syspath_prepend(str(SCRIPTS))
+    module = importlib.import_module("review")
+    done = subprocess.CompletedProcess([], 1, stdout, stderr)
+    monkeypatch.setattr(module.shutil, "which", lambda name: name)
+    monkeypatch.setattr(module.subprocess, "run", lambda *_, **__: done)
+    with pytest.raises(ValueError) as caught:
+        module._invoke(reviewer, tmp_path, None, 1)
+    assert isinstance(caught.value, module.QuotaError) is full
+
+
+def test_codex_reviewer_runs_read_only(tmp_path, monkeypatch):
+    monkeypatch.syspath_prepend(str(SCRIPTS))
+    module = importlib.import_module("review")
+    workspace = tmp_path / "audit"
+    workspace.mkdir()
+    seen = {}
+
+    def run(cmd, **options):
+        seen.update(cmd=cmd, **options)
+        path = Path(cmd[cmd.index("--output-last-message") + 1])
+        assert not path.is_relative_to(workspace)
+        write(path, "report")
+        return subprocess.CompletedProcess(cmd, 0, "", "")
+
+    monkeypatch.setattr(module.shutil, "which", lambda name: name)
+    monkeypatch.setattr(module.subprocess, "run", run)
+    assert module._invoke("codex", workspace, None, 1)[0] == "report"
+    cmd = seen["cmd"]
+    assert cmd[cmd.index("--sandbox") + 1] == "read-only"
+    assert {"--ephemeral", "--ignore-user-config"} <= set(cmd)
+    assert "REVIEW.md" in seen["input"]
+    assert seen["env"]["EXPERIMENT_REVIEW_CHILD"] == "1"
+
+
+@pytest.mark.parametrize("stage", ["pre-run", "post-run"])
+def test_launcher_refuses_a_fourth_review(review, monkeypatch, stage):
+    high = REPORT.replace("### High\nNone", "### High\n- [High 1] Gap")
+    monkeypatch.setattr(review, "_invoke", lambda *_: (high, "fake"))
+    write(RUN / "run.json", "{}")
+    assert review.main(["register", NAME, "--by", "codex"]) == 0
+    recheck = ["recheck", NAME, "--stage", stage]
+    assert review.main([stage, NAME]) == 2
+    assert review.main(recheck) == 2
+    assert review.main(recheck) == 2
+    assert review.main(recheck) == 1
+    assert review.main([stage, NAME]) == 1
+    assert review.main(["history", NAME, "--stage", stage, "--reset"]) == 0
+    assert review.main(recheck) == 2
+
+
+def test_issues_are_tracked_across_rounds(review, monkeypatch):
+    def report(*bullets):
+        body = "\n".join(bullets) or "None"
+        return REPORT.replace("### High\nNone", f"### High\n{body}")
+
+    def answer(text):
+        def invoke(reviewer, workspace, *_):
+            if (workspace / "previous.md").exists():
+                issues = (workspace / "issues.md").read_text(encoding="utf8")
+                assert "Leaky split" in issues
+            return text, "fake"
+
+        monkeypatch.setattr(review, "_invoke", invoke)
+
+    assert review.main(["register", NAME, "--by", "codex"]) == 0
+    answer(report("- [High 1] Leaky split", "- [High 2] Wrong seed"))
+    review.main(["pre-run", NAME])
+    answer(report("- [High 2] Wrong seed", "- [High 3] New bug"))
+    review.main(["recheck", NAME, "--stage", "pre-run"])
+    issues = (RECORDS / "issues.md").read_text(encoding="utf8")
+    assert "| 2 | antigravity | BLOCKED | High 3 | High 2 | High 1 |" in issues
+    assert "| High 1 | Leaky split | 1 | Not listed |" in issues
+    assert "| High 2 | Wrong seed | 1, 2 | Listed |" in issues
+
+
+def test_approved_amendment_is_recorded_once(review, monkeypatch):
+    assert review.main(["register", NAME, "--by", "codex"]) == 0
+    assert review.main(["amend", NAME, "--reason", "user ok"]) == 1
+    write(PLAN, "Use seed 43.")
+    assert review.main(["amend", NAME]) == 1
+    assert review.main(["amend", NAME, "--reason", "user ok"]) == 0
+
+    def inspect(reviewer, workspace, *_):
+        target = workspace / "target-1"
+        approved = (target / "approved-plan.md").read_text(encoding="utf8")
+        original = (target / "original-plan.md").read_text(encoding="utf8")
+        assert (approved, original) == ("Use seed 43.", "Use seed 42.")
+        assert "user ok" in (target / "amendments.json").read_text()
+        return REPORT, "fake"
+
+    monkeypatch.setattr(review, "_invoke", inspect)
+    assert review.main(["pre-run", NAME]) == 0

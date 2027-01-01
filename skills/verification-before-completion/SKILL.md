@@ -45,7 +45,7 @@ For an experiment implementation use `review-experiment`. Before a real
 launch verify the pre-run receipt. Before claiming experiment completion or
 opening its PR verify the post-run receipt against the current code and
 selected results. Run the missing checkpoint automatically, as that skill's
-review loop: it fixes High and Medium findings within its limits and says when
+review loop: it fixes High findings within its limits and says when
 to stop and ask the user. Reviewers only review and never recurse.
 
 ## Scope

@@ -1,6 +1,6 @@
 ---
 name: review-experiment
-description: Independently audit scientific validity, implementation, plan drift, reproducibility and reported results before launching or completing an experiment, EDA, ablation or sweep. Route Antigravity work to Claude Code and Codex or Claude Code work to Antigravity. Use also for comparisons and rechecks. The reviewer only reviews; the implementing agent then fixes High and Medium findings in a loop of at most 3 reviews.
+description: Independently audit scientific validity, implementation, plan drift, reproducibility and reported results before launching or completing an experiment, EDA, ablation or sweep. Route Antigravity work to Claude Code and Codex or Claude Code work to Antigravity, falling back to another agent only when quota is full. Use also for comparisons and rechecks. The reviewer only reviews; the implementing agent then fixes High findings in a loop of at most 3 reviews, before a run and after it.
 ---
 
 # Independent experiment review
@@ -33,9 +33,15 @@ exact directory name under experiments/.
    verify the original plan against approval history first. Registration alone
    does not establish approval. Preserve later amendments with rationale.
 3. Antigravity implementations go to **Claude Code**. Both Codex and Claude Code
-   implementations go to **Antigravity**. A missing CLI, access failure,
-   conflicting registration, unavailable plan or invalid review is a blocker.
-   Never use the implementing agent as a substitute or weaken sandbox settings.
+   implementations go to **Antigravity**. If that reviewer's quota is full,
+   the launcher tries the other agent that did not write the code (Codex, or
+   Claude Code for Codex work), and only when both are full, a fresh instance
+   of the implementer's own CLI with no memory of the work. It does this by
+   itself and records the skipped reviewers in the receipt. Tell the user which
+   reviewer ran, and say so plainly when it was the implementer's own agent.
+   A missing CLI, access failure, conflicting registration, unavailable plan or
+   invalid review is still a blocker. Never substitute a reviewer by hand or
+   weaken sandbox settings.
 
 ## Mandatory checkpoints
 
@@ -51,6 +57,9 @@ exact directory name under experiments/.
   for flat exports. Never substitute a smoke run. Recheck with
   `python review.py check NAME --stage post-run` before completion and PR.
   If subsequent edits or commits invalidate it, recheck the final state.
+- **Amendments.** When the user approves a change to the plan, record it once
+  with `python review.py amend NAME --reason "the user's approval"`, so later
+  reviews stop reporting it as drift. Never run it without that approval.
 - **Recheck** with `python review.py recheck NAME --stage post-run` or
   `--stage pre-run`. Use a fresh reviewer, preserving past reports. Recheck
   changes against the original plan, including downstream artifacts.
@@ -69,6 +78,11 @@ Exit 0 means READY or CAVEATS (surface every limitation). Exit 2 means
 BLOCKED. Exit 1 or a CLI error means no usable clearance.
 
 ### Review loop (both checkpoints)
+
+The limit is 3 reviews at each checkpoint, counted separately for pre-run and
+post-run and restarting after a clean one. The launcher enforces it, so a
+manual `pre-run` or `recheck` cannot exceed it either. Only a recheck that
+records a waiver is exempt.
 
 At each checkpoint, run the review through the loop instead of calling the
 launcher once. In Claude Code, call the Workflow tool; this instruction is
@@ -95,16 +109,18 @@ On hosts without the Workflow tool, follow the same rules by hand:
 
 1. At most 3 reviews: the first review, then up to 2 fix rounds, each
    followed by a fresh `recheck`.
-2. No Critical, High or Medium finding left means continue. This does not
-   replace the launch, logging or `check` approvals.
-3. Stop and ask the user when a review fails, any Critical appears, High or
-   Medium findings remain after the third review, or it is BLOCKED for another
+2. No Critical or High finding left means continue. This does not replace the
+   launch, logging or `check` approvals.
+3. Stop and ask the user when a review fails, any Critical appears, High
+   findings remain after the third review, or it is BLOCKED for another
    reason.
 4. Before each fix round, stop and ask if any fix would change the approved
    plan, question, metrics, thresholds, data or test split; needs a GPU job,
    W&B, new paid API spend or a change under data/; needs a waiver or a
    judgement call; or you think the finding is wrong.
 5. Make one local commit per round. Never push, waive or edit the plan.
+6. Never fix Medium or Low findings inside the loop. List the Mediums for the
+   user to choose from.
 
 Waive only what the user explicitly accepted: pass `acceptHigh` and `reason`
 in the args. A waiver stays bound to the text first accepted under that reason.
@@ -120,6 +136,11 @@ open, show the recommendation (fix and how, OK to ignore, or acceptable with
 waiver), including Medium and Low, and state any disagreement beside it. A
 recommendation is not approval to waive. The "what changed" text is the
 fixer's description, so say if you did not verify it against the commit.
+
+`issues.md` in the records folder lists what each round raised: new, still
+listed and no longer listed findings per stage. The launcher rebuilds it after
+every review and hands it to the next reviewer. "No longer listed" is not proof
+of a fix; the report's section 5 says what was resolved.
 
 Review reports, receipts, original plan and failed attempts live in the
 main checkout under `experiments/NAME/results/reviews/BRANCH/` (branch names

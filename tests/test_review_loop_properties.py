@@ -75,7 +75,7 @@ def review(rng):
 
 
 def open_ids(reply, waived):
-    found = reply["findings"]["High"] + reply["findings"]["Medium"]
+    found = reply["findings"]["High"]
     # A changed finding loses its waiver.
     covered = set(waived) - set(reply["changed_waivers"])
     return [i for i in found if i not in covered]

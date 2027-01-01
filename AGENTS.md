@@ -57,11 +57,13 @@ Read these only when the task touches the topic. A repo's own AGENTS.md, or a do
 Use the global `review-experiment` skill for experiments, EDA, sweeps and
 ablations. At implementation start register the approved plan and the actual
 implementation host in the experiment worktree. Route Antigravity to Claude Code,
-and Codex or Claude Code to Antigravity. Run the skill automatically after
+and Codex or Claude Code to Antigravity (the launcher falls back to another
+agent only when quota is full). Run the skill automatically after
 dev validation before a real launch, and after analysis and artifacts before
 completion. Check current receipts before launch and PR. Stop on a missing
 reviewer or invalid receipt. Run each checkpoint as the skill's review loop:
-fix High and Medium findings for at most 3 reviews, then stop and ask if any
+fix High findings for at most 3 reviews, before a run and after it, list
+Mediums for the user, then stop and ask if any Highs
 remain. Stop at once on a failed review, a Critical, another BLOCKED reason, or
 a fix that changes the approved plan, question, metrics, thresholds, data or
 splits, or needs GPU, W&B, new paid API spend, a change under data/, a waiver or
