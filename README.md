@@ -43,7 +43,7 @@ A repo opts its tests into the done check in `pyproject.toml`:
 done_test_command = "uv run pytest -q"
 ```
 
-Commit checks are each repo's git hook, not an agent hook. This repo's is `.githooks/pre-commit`.
+Commit checks are each repo's git hook, not an agent hook. This repo's are `.githooks/pre-commit` and `.githooks/pre-push`, which lint and test only what changed.
 
 **Branch cleanup** deletes nothing until you turn it on. Preview a repo first:
 
