@@ -242,14 +242,16 @@ def collect(
         run = (parent / rel).resolve()
         if not run.is_relative_to(parent.resolve()) or not run.is_dir():
             raise ValueError("Missing or unsafe results directory")
+        # Review records live in results/reviews and are not evidence.
+        skip = {"dev", "legacy"}
+        if run == parent.resolve():
+            skip.add("reviews")
+        elif run.is_relative_to(parent.resolve() / "reviews"):
+            raise ValueError("Review records are not a run")
         selected = []
         for p in run.rglob("*"):
             name = p.relative_to(run)
-            if (
-                name.parts[0] not in {"dev", "legacy"}
-                and allowed(name)
-                and p.is_file()
-            ):
+            if name.parts[0] not in skip and allowed(name) and p.is_file():
                 selected.append(name.as_posix())
         files, skipped = _files(run, out, selected, "outputs")
         omitted.extend("outputs/" + n for n in skipped)

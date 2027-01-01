@@ -210,7 +210,7 @@ async function finish(status, reason) {
     result.table,
   ].join('\n\n')
   const saved = await agent(
-    `In ${worktree}, write the text below, unchanged, to a new file "loop-${stage}-<UTC timestamp>.md" inside the directory printed by "git rev-parse --git-path experiment-reviews/${name}". Create nothing else. Return the absolute path.\n\n${record}`,
+    `In ${worktree}, write the text below, unchanged, to a new file "loop-${stage}-<UTC timestamp>.md" inside the directory printed by "python ${launcher} path ${quote(name)}". Create nothing else. Return the absolute path.\n\n${record}`,
     { schema: object({ path: { type: 'string' } }), phase: 'Log', label: 'save round log' },
   )
   return { ...result, logPath: saved ? saved.path : '' }

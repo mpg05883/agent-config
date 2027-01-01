@@ -12,8 +12,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "hooks"))
 import experiment_gate as gate  # noqa: E402
 
 NAME = "2026-12-25_sample"
-REGISTRY = Path(".git/experiment-reviews") / NAME
 RESULTS = Path("experiments") / NAME / "results"
+REGISTRY = RESULTS / "reviews/exp%2Fsample"
 
 
 def write(path, time, data):

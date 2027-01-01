@@ -12,10 +12,13 @@ from pathlib import Path
 
 import hook_io
 
-LAUNCHER = (
-    Path(__file__).resolve().parents[1]
-    / "skills/review-experiment/scripts/review.py"
+SCRIPTS = (
+    Path(__file__).resolve().parents[1] / "skills/review-experiment/scripts"
 )
+sys.path.append(str(SCRIPTS))
+import records  # noqa: E402
+
+LAUNCHER = SCRIPTS / "review.py"
 
 
 def _read(path: Path) -> dict:
@@ -27,22 +30,21 @@ def _read(path: Path) -> dict:
     return data if isinstance(data, dict) else {}
 
 
-def _registrations(root: Path) -> Iterator[Path]:
-    """Yield registrations from this branch and worktree only."""
+def _registrations(root: Path) -> Iterator[tuple[str, Path]]:
+    """Yield each experiment registered on this branch, with its record."""
     if os.environ.get("EXPERIMENT_REVIEW_CHILD") == "1":
         return
-    directory = hook_io.find_git_path(root, "experiment-reviews")
-    if not directory or not directory.is_dir():
-        return
     branch = hook_io.run_git(root, "branch", "--show-current")
-    if branch:
-        for path in sorted(directory.glob("*/registration.json")):
-            data = _read(path)
-            if (
-                data.get("branch") == branch
-                and data.get("experiment") == path.parent.name
-            ):
-                yield path
+    if not branch:
+        return
+    main = records.find_main_root(root)
+    records.adopt_worktree_records(root, main)
+    pattern = records.find_folder(main, "*", branch) / "registration.json"
+    for path in sorted(main.glob(pattern.relative_to(main).as_posix())):
+        data = _read(path)
+        name = path.relative_to(main).parts[1]
+        if data.get("branch") == branch and data.get("experiment") == name:
+            yield name, path
 
 
 def _mtime(path: Path) -> int:
@@ -80,12 +82,12 @@ def stop_reason(root: Path) -> str | None:
     Returns:
         A prompt to run the review loop, or None if no review is due.
     """
-    for registration in _registrations(root):
+    for name, registration in _registrations(root):
         directory = registration.parent
-        marker = _latest_marker(root, directory.name)
+        marker = _latest_marker(root, name)
         stage = "post-run"
         if marker <= _mtime(registration):
-            dev = root / "experiments" / directory.name / "results" / "dev"
+            dev = root / "experiments" / name / "results" / "dev"
             marker = max(
                 (_mtime(p) for p in dev.glob("*/run.json")), default=0
             )
@@ -97,11 +99,11 @@ def stop_reason(root: Path) -> str | None:
             for path in directory.glob("*/attempt.json")
         ):
             return (
-                f"Run the review loop for {stage} {directory.name} "
+                f"Run the review loop for {stage} {name} "
                 "(review-experiment skill, Review loop) and report the "
                 "outcome to the user. If a loop is already running, wait "
                 "for it and start no other review. Without the Workflow "
-                f'tool, run python "{LAUNCHER}" {stage} {directory.name} '
+                f'tool, run python "{LAUNCHER}" {stage} {name} '
                 "and follow the skill's loop rules."
             )
     return None
@@ -138,8 +140,8 @@ def pr_reason(root: Path) -> str | None:
     Returns:
         The first unsuccessful receipt check's reason or None.
     """
-    for path in _registrations(root):
-        if reason := _check(root, path.parent.name, "post-run"):
+    for name, _ in _registrations(root):
+        if reason := _check(root, name, "post-run"):
             return reason
     return None
 
@@ -186,10 +188,9 @@ def launch_reason(root: Path, command: str) -> str | None:
     """
     if "--real" not in command and "sbatch" not in command.lower():
         return None
-    for path in _registrations(root):
+    for name, _ in _registrations(root):
         from pre_shell import parse_commands
 
-        name = path.parent.name
         if any(
             _launches(segment, name)
             for reading in parse_commands(command)

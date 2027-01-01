@@ -16,6 +16,14 @@ from pathlib import Path
 from uuid import uuid4
 
 from evidence import allowed, collect, git
+from records import (
+    adopt_records,
+    adopt_worktree_records,
+    find_folder,
+    find_main_root,
+    find_old_stores,
+    hide_from_git,
+)
 
 SKILL = Path(__file__).resolve().parents[1]
 ROUTES = {
@@ -52,11 +60,23 @@ def _hash(text):
 def _directory(root, name):
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", name):
         raise ValueError("Expected one experiment directory name")
-    return (
-        Path(git(root, "rev-parse", "--absolute-git-dir"))
-        / "experiment-reviews"
-        / name
-    )
+    branch = git(root, "branch", "--show-current")
+    if not branch:
+        raise ValueError("Need a named branch")
+    main = find_main_root(root)
+    adopt_worktree_records(root, main)
+    return find_folder(main, name, branch)
+
+
+def _migrate(root):
+    """Copy every record still inside a git directory of this repository."""
+    main = find_main_root(root)
+    for store in find_old_stores(root):
+        copied, skipped = adopt_records(main, store)
+        for source in copied:
+            print("copied", source)
+        for source in skipped:
+            print("SKIPPED (no registration, or a different one)", source)
 
 
 def _register(root, folder, args):
@@ -87,7 +107,7 @@ def _register(root, folder, args):
         registered_commit=git(root, "rev-parse", "HEAD"),
         registered_utc=datetime.now(timezone.utc).isoformat(),
     )
-    folder.mkdir(parents=True, exist_ok=True)
+    hide_from_git(folder)
     path = folder / "registration.json"
     if path.exists():
         old = _read(path)
@@ -313,17 +333,16 @@ def _registration(folder):
     path = folder / "registration.json"
     if not path.is_file():
         raise ValueError(
-            f"Register {folder.name} with its actual implementer first"
+            f"Register {folder.parents[2].name} with its implementer first"
         )
     return _read(path)
 
 
 def _check(root, folder, stage):
+    name = folder.parents[2].name
     latest = _latest(folder, stage)
     if not latest or not (latest / "receipt.json").is_file():
-        raise ValueError(
-            f"Run {stage} {folder.name}. No successful current review."
-        )
+        raise ValueError(f"Run {stage} {name}. No successful current review.")
     receipt = _read(latest / "receipt.json")
     attempt = _read(latest / "attempt.json")
     reg = _registration(folder)
@@ -349,11 +368,11 @@ def _check(root, folder, stage):
     ):
         raise ValueError("Receipt differs from review findings")
     if receipt["auto_results"] and prior["results"] != _results(
-        root, folder.name, None
+        root, name, None
     ):
         raise ValueError("A different run is current. Recheck required.")
     if collect(root, _registration(folder), prior["results"]) != prior:
-        raise ValueError(f"Stale {stage} review. Recheck {folder.name}.")
+        raise ValueError(f"Stale {stage} review. Recheck {name}.")
     print(receipt["verdict"], latest / "review.md")
 
 
@@ -581,9 +600,11 @@ def main(argv: list[str] | None = None) -> int:
             "recheck",
             "check",
             "history",
+            "path",
+            "migrate",
         ),
     )
-    parser.add_argument("name")
+    parser.add_argument("name", nargs="?")
     parser.add_argument("--by", choices=ROUTES)
     parser.add_argument("--plan")
     parser.add_argument("--base", default="main")
@@ -602,10 +623,17 @@ def main(argv: list[str] | None = None) -> int:
         if os.getenv("EXPERIMENT_REVIEW_CHILD") == "1":
             raise ValueError("Recursive review refused")
         root = Path(git(Path.cwd(), "rev-parse", "--show-toplevel")).resolve()
+        if args.mode == "migrate":
+            _migrate(root)
+            return 0
+        if not args.name:
+            raise ValueError("Name the experiment")
         folder = _directory(root, args.name)
         stage = args.mode if args.mode in STAGES else args.stage
         if args.mode == "register":
             _register(root, folder, args)
+        elif args.mode == "path":
+            print(folder.as_posix())
         elif not stage:
             raise ValueError("Select --stage pre-run or post-run")
         elif args.mode == "check":

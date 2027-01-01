@@ -14,6 +14,7 @@ SCRIPTS = (
 NAME = "2026-12-25_sample"
 PLAN = Path("notes/writeups") / f"{NAME}.md"
 RUN = Path("experiments") / NAME / "results/full/trial"
+RECORDS = RUN.parents[1] / "reviews/exp%2Fsample"
 REPORT = """## 1. Executive verdict
 The sample's fixed seed makes its planned baseline reproducible.
 ## 2. Findings by severity
@@ -240,7 +241,7 @@ def test_changed_high_cannot_inherit_waiver_on_next_recheck(
     args = ["recheck", NAME, "--stage", "pre-run"]
     args += ["--accept-high", "High 1", "--reason", "Coverage exception"]
     assert review.main(args) == 0
-    receipts = Path(".git/experiment-reviews") / NAME
+    receipts = RECORDS
     latest = review._latest(receipts, "pre-run")
     assert review._read(latest / "receipt.json")["changed_waivers"] == []
     assert review._read(latest / "receipt.json")["plan"] == PLAN.as_posix()
@@ -261,7 +262,7 @@ def test_altered_receipt_cannot_clear_block(review, monkeypatch):
     bad = REPORT.replace("READY", "BLOCKED")
     monkeypatch.setattr(review, "_invoke", lambda *_: (bad, "fake"))
     assert review.main(["pre-run", NAME]) == 2
-    receipt = next(Path(".git/experiment-reviews").rglob("receipt.json"))
+    receipt = next(RECORDS.rglob("receipt.json"))
     review._save(receipt, dict(review._read(receipt), verdict="READY"))
     assert review.main(["check", NAME, "--stage", "pre-run"]) == 1
 
@@ -480,3 +481,84 @@ def test_validate_allows_subheadings_outside_section_two(review):
     )
     with pytest.raises(ValueError, match="Incomplete or malformed report"):
         review._validate(bad_sec2)
+
+
+def git(*args, cwd=None):
+    subprocess.run(["git", *args], cwd=cwd, check=True)
+
+
+def link_folder(link, target):
+    target.mkdir(parents=True, exist_ok=True)
+    link.parent.mkdir(parents=True, exist_ok=True)
+    if os.name == "nt":
+        importlib.import_module("_winapi").CreateJunction(
+            str(target), str(link)
+        )
+    else:
+        link.symlink_to(target, target_is_directory=True)
+
+
+@pytest.mark.parametrize("linked", [True, False])
+def test_reviews_survive_removing_the_worktree(
+    review, monkeypatch, tmp_path, linked
+):
+    main = Path.cwd()
+    write(main / ".git/info/exclude", "experiments/**/results\n")
+    tree = tmp_path / "tree"
+    git("worktree", "add", "-qb", "exp/tree", str(tree))
+    results = Path("experiments") / NAME / "results"
+    if linked:
+        link_folder(tree / results, main / results)
+    monkeypatch.chdir(tree)
+    assert review.main(["register", NAME, "--by", "codex"]) == 0
+    assert review.main(["pre-run", NAME]) == 0
+    monkeypatch.chdir(main)
+    if linked:
+        # Remove the link itself first, never what it points to.
+        link = tree / results
+        link.rmdir() if os.name == "nt" else link.unlink()
+    git("worktree", "remove", str(tree))
+    kept = main / results / "reviews/exp%2Ftree"
+    assert list(kept.glob("*/receipt.json"))
+
+
+def test_flat_results_ignore_the_saved_reports(review):
+    flat = RUN.parents[1]
+    write(flat / "scores.csv", "accuracy\n0.8")
+    assert review.main(["register", NAME, "--by", "codex"]) == 0
+    assert review.main(["post-run", NAME, "--results", "."]) == 0
+    assert review.main(["check", NAME, "--stage", "post-run"]) == 0
+    status = subprocess.check_output(
+        ["git", "status", "--porcelain", "-uall"], text=True
+    )
+    assert "results/reviews" not in status
+    records = ["post-run", NAME, "--results", "reviews"]
+    assert review.main(records) == 1
+
+
+def test_branches_with_one_experiment_name_stay_apart(review):
+    assert review.main(["register", NAME, "--by", "codex"]) == 0
+    assert review.main(["pre-run", NAME]) == 0
+    git("switch", "-qc", "exp/other")
+    check = ["check", NAME, "--stage", "pre-run"]
+    assert review.main(check) == 1
+    assert review.main(["register", NAME, "--by", "antigravity"]) == 0
+
+
+@pytest.mark.parametrize("command", [["migrate"], []])
+def test_old_records_still_clear_the_check(review, command):
+    assert review.main(["register", NAME, "--by", "codex"]) == 0
+    assert review.main(["pre-run", NAME]) == 0
+    old = Path(".git/experiment-reviews") / NAME
+    old.parent.mkdir()
+    RECORDS.rename(old)
+    if command:
+        assert review.main(command) == 0
+        assert list(RECORDS.glob("*/receipt.json"))
+    assert review.main(["check", NAME, "--stage", "pre-run"]) == 0
+    assert list(old.glob("*/receipt.json"))
+
+
+def test_path_prints_the_record_folder(review, capsys):
+    assert review.main(["path", NAME]) == 0
+    assert capsys.readouterr().out.strip() == RECORDS.resolve().as_posix()

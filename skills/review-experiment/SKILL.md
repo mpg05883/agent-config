@@ -121,9 +121,13 @@ waiver), including Medium and Low, and state any disagreement beside it. A
 recommendation is not approval to waive. The "what changed" text is the
 fixer's description, so say if you did not verify it against the commit.
 
-Review reports, receipts, original plan and failed attempts live under
-`git rev-parse --git-path experiment-reviews`, outside checked-out files.
-Preserve the history elsewhere before removing a worktree. Use --model only
+Review reports, receipts, original plan and failed attempts live in the
+main checkout under `experiments/NAME/results/reviews/BRANCH/` (branch names
+are URL-encoded), so removing a worktree keeps them. `python review.py path
+NAME` prints the folder. Clearing results/ or `git clean -X` in the main
+checkout deletes them. Records older versions saved in the git directory are
+copied over when their worktree is next used; `python review.py migrate`
+copies all of a repository's at once. Use --model only
 to request a model supported by the designated host. Default timeout is
 1,800 seconds. The newest attempt at each stage supersedes older approvals.
 
