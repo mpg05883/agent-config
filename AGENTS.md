@@ -76,7 +76,10 @@ This applies to the implementing agent, never inside a reviewer child.
 
 ## Code review
 
-For non-trivial changes (any new logic, refactor, data/training/evaluation code, or 3+ code/config files edited — skip for docs-only, backlog, comment-only, template-cleanup, or mechanical-rename edits), automatically commit only your own changes locally first (Commit 1, never `git push`) and run `verify-fix-loop` when `run_workflow` (agy) or `Workflow` (Claude Code) is available (falling back to `code-review` otherwise) — without asking first and before reporting done. The writer must not be the reviewer, because self-review misses its own blind spots.
+For non-trivial changes (any new logic, refactor, data/training/evaluation code, or 3+ code/config files edited — skip for docs-only, backlog, comment-only, template-cleanup, or mechanical-rename edits), automatically commit only your own changes locally first (Commit 1, never `git push`) and review before reporting done, without asking first. The writer must not be the reviewer, because self-review misses its own blind spots. Pick the review level:
+
+- **Full:** the change touches hooks, checks, gates or review tooling; data or splits; training, evaluation or metrics; or code that deletes files; or it changes over 100 lines. Run `verify-fix-loop` when `run_workflow` (agy) or `Workflow` (Claude Code) is available, falling back to `code-review` otherwise.
+- **Light:** every other non-trivial change. Run one fresh read-only reviewer subagent on the diff, or `code-review` if subagents are unavailable. Verify its findings before fixing them. If it finds a Critical or High, fix it and have the same reviewer re-check.
 
 ## Parallel subagents
 
