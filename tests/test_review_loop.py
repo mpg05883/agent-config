@@ -132,6 +132,39 @@ def test_clean_first_review_passes_without_fixes():
     assert labels(calls) == ["review round 1", "save round log"]
 
 
+def test_medium_findings_are_listed_not_fixed():
+    medium = review(verdict="CAVEATS", exit_code=0, Medium=["Medium 1"])
+    result, calls = run_loop([medium])
+    assert result["status"] == "passed"
+    assert result["medium"] == ["Medium 1"]
+    assert "Medium findings left for you: Medium 1" in calls[-1]["prompt"]
+    assert labels(calls) == ["review round 1", "save round log"]
+
+
+MIXED = review(High=["High 1"], Medium=["Medium 1", "Medium 2"])
+
+
+def test_easy_medium_is_fixed_alongside_a_high():
+    decisions = triage()["decisions"]
+    decisions += triage(finding="Medium 1")["decisions"]
+    decisions += triage("ask_user", finding="Medium 2")["decisions"]
+    done = fix()
+    done["changes"] += fix(finding="Medium 1")["changes"]
+    result, calls = run_loop([MIXED, {"decisions": decisions}, done, CLEAN])
+    assert result["status"] == "passed"
+    assert "nothing else: High 1, Medium 1." in calls[2]["prompt"]
+    assert "| Medium 1" in result["table"]
+    assert "Medium 2" not in result["table"]
+
+
+def test_failed_medium_fix_does_not_stop_the_loop():
+    decisions = triage()["decisions"]
+    decisions += triage(finding="Medium 1")["decisions"]
+    result, _ = run_loop([MIXED, {"decisions": decisions}, fix(), CLEAN])
+    assert result["status"] == "passed"
+    assert "No note from the fixer" in result["table"]
+
+
 def test_fixed_finding_passes_and_is_reported():
     result, calls = run_loop([BLOCKED, triage(), fix(), CLEAN])
     assert result["status"] == "passed"
@@ -144,9 +177,8 @@ def test_fixed_finding_passes_and_is_reported():
 
 
 def test_stops_after_three_reviews_with_findings_left():
-    medium = review(verdict="CAVEATS", exit_code=0, Medium=["Medium 1"])
-    step = [medium, triage(finding="Medium 1"), fix(finding="Medium 1")]
-    result, calls = run_loop([*step, *step, medium])
+    step = [BLOCKED, triage(), fix()]
+    result, calls = run_loop([*step, *step, BLOCKED])
     assert result["status"] == "stopped"
     assert "after 3 reviews" in result["reason"]
     assert sum(c["label"].startswith("review") for c in calls) == 3
@@ -159,7 +191,7 @@ def test_stops_after_three_reviews_with_findings_left():
     [
         ([review(Critical=["Critical 1"])], "Critical finding"),
         ([review(exit_code=1, error="agy missing")], "agy missing"),
-        ([review()], "without a High or Medium"),
+        ([review()], "without a High"),
         ([BLOCKED, triage("ask_user")], "changes a threshold"),
         ([BLOCKED, {"decisions": []}], "no decision returned"),
     ],

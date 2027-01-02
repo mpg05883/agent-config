@@ -215,7 +215,7 @@ def test_restarts_keep_the_cap_and_review_the_newest_run(
             assert review["results"] == f"full/run{newest}"
             findings = review["findings"]
             clean = review["verdict"] != "BLOCKED" and not (
-                findings["Critical"] or findings["High"] or findings["Medium"]
+                findings["Critical"] or findings["High"]
             )
             unclean = 0 if clean else unclean + 1
             assert unclean <= 3

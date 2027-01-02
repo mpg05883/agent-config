@@ -1,12 +1,14 @@
 export const meta = {
   name: 'review-experiment-loop',
-  description: 'Review an experiment and fix High/Medium findings, at most 3 reviews',
+  description: 'Review an experiment and fix High findings and easy Mediums, at most 3 reviews',
   phases: [{ title: 'History' }, { title: 'Review' }, { title: 'Triage' }, { title: 'Fix' }, { title: 'Log' }],
 }
 
 // args: {name, stage: 'pre-run'|'post-run', worktree, results?, acceptHigh?: ['High 1'], reason?,
 //   resetCount?: true once the user allows 3 more reviews}
-// Returns {status: 'passed'|'stopped', reason, verdict, rounds, table, logPath}.
+// Returns {status: 'passed'|'stopped', reason, verdict, medium, rounds, table, logPath}.
+// A Medium is fixed only in a High fix round, when triage finds it cheap and
+// clear. It never starts a round or stops the loop; the rest are listed.
 const MAX_REVIEWS = 3
 const input = typeof args === 'string' ? JSON.parse(args) : args
 const { name, stage, worktree, reason: waiverReason } = input || {}
@@ -37,6 +39,7 @@ const REVIEW = object({
   results: { type: 'string' },
   changed_waivers: strings,
   resolved: strings,
+  reviewer: { type: 'string' },
 })
 const HISTORY = object({
   reviews: { type: 'integer' },
@@ -108,32 +111,34 @@ Working directory: ${worktree}
 Command: ${buildCommand(round)}
 Run it with the Bash tool (POSIX quoting), not PowerShell.
 It can take 30 minutes: run it in the background with output and exit code saved to files in a new "mktemp -d" directory, never inside the worktree, then wait with foreground loops under 10 minutes each until the exit code exists. Run it once only.
-Exit 0 or 2 means a report was written: read receipt.json beside the printed review.md and copy its verdict, findings ID lists, plan, results ("" if null) and changed_waivers exactly. Set error to "" then.
+Exit 0 or 2 means a report was written: read receipt.json beside the printed review.md and copy its verdict, findings ID lists, plan, results ("" if null) reviewer and changed_waivers exactly. Set error to "" then.
 Set resolved to the previous finding IDs that section 5 of review.md marks fully resolved. Leave out any that remain, were renumbered or changed tier. Use [] on a first review.
 Any other exit means no review: set error to the printed message, with empty lists and strings.`,
     { schema: REVIEW, phase: 'Review', label: `review round ${round}` },
   )
 }
 
-function triage(round, review, open) {
+function triage(round, review, open, optional) {
   return agent(
     `Decide, without editing anything, whether each finding may be fixed without asking the user.
 Working directory: ${worktree}. Report: ${review.report_path}. Approved plan: ${plan}.
-Return one decision for each of: ${open.join(', ')}.
+Return one decision for each of: ${[...open, ...optional].join(', ')}.
+For a Medium, also choose ask_user unless the fix is cheap and clear-cut, such as wording, a label or reporting a result already computed, with nothing to recompute beyond re-rendering.
 Choose ask_user if the fix would change the approved plan, research question, metrics, thresholds, data or test split; needs a GPU job, W&B, new paid API spend or a change to existing files under data/; needs a waiver or a scientific judgement call; or if you believe the finding is wrong. Otherwise choose fix. When unsure, choose ask_user.`,
     { schema: TRIAGE, phase: 'Triage', label: `triage round ${round}` },
   )
 }
 
-function fix(round, review, open) {
+function fix(round, review, ids) {
   return agent(
-    `Fix these review findings and nothing else: ${open.join(', ')}.
+    `Fix these review findings and nothing else: ${ids.join(', ')}.
 Working directory: ${worktree}. Report: ${review.report_path}; follow each finding's Recommendation and acceptance check. Approved plan: ${plan} (never edit it).
 Do not change the question, metrics, thresholds, data or test split. Never modify existing files under data/. No GPU jobs, W&B, new paid API spend (including model inference in a rerun), waivers, push or PR.
 ${stage === 'pre-run' ? 'Rerun the dev validation your fix affects. Do not launch a full run.' : `Rerun what your fix affects into a new run directory, keeping earlier results. The next review checks only one directory${results ? ` (now "${results}")` : ''}, so make the new one a complete run by copying unaffected outputs into it.`}
 Run the relevant tests, then make one local commit of only your own changes. Return its hash, the files from "git show --name-only" (or, with no commit, an empty hash and every file you edited), and one plain sentence per finding on what changed and what was rerun ("none" if nothing).
 Set results to that new directory, relative to experiments/${name}/results/, or to "" if this is pre-run or you wrote no new one.
-If a fix cannot be done within these limits or a check fails, set blocker to the reason; otherwise set it to "".`,
+Medium findings are optional: if one cannot be done within these limits or breaks a check, revert its edits, report it with fixed false and do not set blocker for it.
+If a High fix cannot be done within these limits or a check fails, set blocker to the reason; otherwise set it to "".`,
     { schema: FIX, phase: 'Fix', label: `fix round ${round}` },
   )
 }
@@ -150,12 +155,12 @@ function buildTable() {
   const rows = []
   rounds.forEach((entry, index) => {
     const next = rounds[index + 1]
-    for (const id of entry.open) {
+    for (const id of [...entry.open, ...entry.extra]) {
       const done = entry.fix && entry.fix.changes.find((c) => c.finding === id)
       // A missing ID is not proof: a finding can move to another tier.
       const after = !next
         ? 'Not re-reviewed'
-        : next.open.includes(id)
+        : next.open.includes(id) || next.medium.includes(id)
           ? 'Still open'
           : next.resolved.includes(id)
             ? 'Cleared'
@@ -184,8 +189,8 @@ function buildTable() {
       ? `Critical: ${last.critical.join(', ')}; see the report. `
       : ''
     return last.waived.length
-      ? `${critical}No unwaived High or Medium findings. Waived: ${last.waived.join(', ')}.`
-      : `${critical}No High or Medium findings.`
+      ? `${critical}No unwaived High findings. Waived: ${last.waived.join(', ')}.`
+      : `${critical}No High findings.`
   }
   const header = ['Round', 'Finding', 'What changed', 'Files (commit)', 'Rerun', 'Next review']
   return [header, header.map(() => '---'), ...rows]
@@ -200,6 +205,7 @@ async function finish(status, reason) {
     reason,
     verdict: last ? last.verdict : '',
     report: last ? last.report : history ? history.report : '',
+    medium: last ? last.medium : [],
     rounds,
     table: buildTable(),
   }
@@ -207,6 +213,8 @@ async function finish(status, reason) {
     `# ${stage} review loop: ${name}`,
     `Result: ${status}. ${reason}`,
     `Latest report: ${result.report}`,
+    `Reviewers: ${rounds.map((r) => `round ${r.round} ${r.reviewer}`).join(', ') || 'none'}`,
+    `Medium findings left for you: ${result.medium.join(', ') || 'none'}`,
     result.table,
   ].join('\n\n')
   const saved = await agent(
@@ -242,13 +250,16 @@ for (let round = used + 1; round <= limit; round++) {
   if (stage === 'post-run') results = review.results
   // A changed finding is no longer covered by the user's waiver.
   const accepted = waived.filter((id) => !review.changed_waivers.includes(id))
-  const open = [...findings.High, ...findings.Medium].filter((id) => !accepted.includes(id))
+  const open = findings.High.filter((id) => !accepted.includes(id))
   const entry = {
     round,
     verdict,
     report: review.report_path,
     critical: findings.Critical,
+    medium: findings.Medium,
+    reviewer: review.reviewer || '',
     open,
+    extra: [], // Mediums fixed along with the Highs.
     waived: accepted,
     resolved: review.resolved,
     decisions: [],
@@ -256,7 +267,7 @@ for (let round = used + 1; round <= limit; round++) {
     fix: null,
   }
   rounds.push(entry)
-  log(`Review ${round}: ${verdict}, ${open.length} High/Medium open`)
+  log(`Review ${round} by ${entry.reviewer}: ${verdict}, ${open.length} High open`)
   if (!plan) return finish('stopped', `Review ${round} returned no registered plan.`)
   if (review.changed_waivers.length) {
     return finish(
@@ -267,7 +278,7 @@ for (let round = used + 1; round <= limit; round++) {
   if (findings.Critical.length) {
     return finish('stopped', `Critical finding: ${findings.Critical.join(', ')}`)
   }
-  const scope = waived.length ? 'unwaived High or Medium' : 'High or Medium'
+  const scope = waived.length ? 'unwaived High' : 'High'
   const article = waived.length ? 'an' : 'a'
   if (!open.length) {
     return verdict === 'BLOCKED'
@@ -278,7 +289,7 @@ for (let round = used + 1; round <= limit; round++) {
     return finish('stopped', `Still open after ${round} reviews: ${open.join(', ')}`)
   }
 
-  const triaged = await triage(round, review, open)
+  const triaged = await triage(round, review, open, findings.Medium)
   if (!triaged) return finish('stopped', 'Triage agent failed.')
   entry.decisions = triaged.decisions
   const held = open.filter(
@@ -292,8 +303,11 @@ for (let round = used + 1; round <= limit; round++) {
     return finish('stopped', `Needs your decision: ${why.join('; ')}`)
   }
 
+  entry.extra = findings.Medium.filter((id) =>
+    triaged.decisions.some((d) => d.finding === id && d.action === 'fix'),
+  )
   entry.fixStarted = true
-  const fixed = await fix(round, review, open)
+  const fixed = await fix(round, review, [...open, ...entry.extra])
   if (!fixed) return finish('stopped', 'Fix agent failed; check the worktree for partial edits.')
   entry.fix = fixed
   const forbidden = fixed.files.filter((file) => file === plan || file.startsWith('data/'))
