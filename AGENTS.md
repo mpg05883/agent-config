@@ -69,6 +69,9 @@ a fix that changes the approved plan, question, metrics, thresholds, data or
 splits, or needs GPU, W&B, new paid API spend, a change under data/, a waiver or
 a judgement call. Stop too if you think a finding
 is wrong. Always report what changed in each round.
+When the user edits the plan or asks for something it does not list, log it
+at once with `review.py amend` (see the skill); ask first for changes you
+thought of yourself.
 This applies to the implementing agent, never inside a reviewer child.
 
 ## Code review

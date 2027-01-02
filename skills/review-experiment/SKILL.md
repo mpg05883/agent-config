@@ -57,9 +57,12 @@ exact directory name under experiments/.
   for flat exports. Never substitute a smoke run. Recheck with
   `python review.py check NAME --stage post-run` before completion and PR.
   If subsequent edits or commits invalidate it, recheck the final state.
-- **Amendments.** When the user approves a change to the plan, record it once
-  with `python review.py amend NAME --reason "the user's approval"`, so later
-  reviews stop reporting it as drift. Never run it without that approval.
+- **Amendments.** Log plan changes as they happen. When the user edits the
+  plan, or asks for or approves anything it does not list, write the change
+  into the plan and immediately run
+  `python review.py amend NAME --reason "<the user's words>"`, without asking
+  again, so later reviews do not report it as drift. A change the agent
+  thought of itself is not approved: ask the user first.
 - **Recheck** with `python review.py recheck NAME --stage post-run` or
   `--stage pre-run`. Use a fresh reviewer, preserving past reports. Recheck
   changes against the original plan, including downstream artifacts.
