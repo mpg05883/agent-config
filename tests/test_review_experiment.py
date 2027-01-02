@@ -660,6 +660,132 @@ def test_only_quota_errors_allow_fallback(
     assert isinstance(caught.value, module.QuotaError) is full
 
 
+def failed_events(message):
+    return "\n".join(
+        json.dumps(event)
+        for event in (
+            {"type": "turn.started"},
+            {"type": "error", "message": message},
+            {"type": "turn.failed", "error": {"message": message}},
+        )
+    )
+
+
+QUOTED = json.dumps(
+    {"type": "item.completed", "item": {"text": "retries insufficient_quota"}}
+)
+
+
+@pytest.mark.parametrize(
+    ("reviewer", "code", "stdout", "stderr", "full"),
+    [
+        (
+            "codex",
+            1,
+            failed_events("Quota exceeded. Check your plan and billing."),
+            "",
+            True,
+        ),
+        (
+            "codex",
+            1,
+            f"{QUOTED}\n{failed_events('bad request: context window')}",
+            "cat train.log\ninsufficient_quota\nERROR: sandbox failed",
+            False,
+        ),
+        ("codex", 1, QUOTED, "ERROR: windows sandbox setup failed", False),
+        (
+            "codex",
+            1,
+            failed_events("429 rate_limit_error, retry in 2s"),
+            "",
+            False,
+        ),
+        (
+            "claude-code",
+            1,
+            json.dumps(
+                {"is_error": True, "result": "You've hit your weekly limit"}
+            ),
+            "",
+            True,
+        ),
+        (
+            "claude-code",
+            1,
+            json.dumps(
+                {
+                    "is_error": True,
+                    "result": 'API Error: 429 {"type":"rate_limit_error"}',
+                }
+            ),
+            "",
+            False,
+        ),
+        (
+            "claude-code",
+            0,
+            json.dumps(
+                {
+                    "subtype": "error_max_turns",
+                    "result": "The log says insufficient_quota.",
+                }
+            ),
+            "",
+            False,
+        ),
+        ("claude-code", 1, "You've hit your context window limit", "", False),
+        (
+            "antigravity",
+            1,
+            json.dumps({"status": "ERROR", "error": "Individual quota"}),
+            "",
+            True,
+        ),
+        (
+            "antigravity",
+            0,
+            json.dumps(
+                {
+                    "status": "ERROR",
+                    "error": "RESOURCE_EXHAUSTED: MODEL_CAPACITY_EXHAUSTED",
+                    "response": "The log says insufficient_quota.",
+                }
+            ),
+            "",
+            False,
+        ),
+    ],
+)
+def test_quota_is_read_from_the_final_error_only(
+    tmp_path, monkeypatch, reviewer, code, stdout, stderr, full
+):
+    monkeypatch.syspath_prepend(str(SCRIPTS))
+    module = importlib.import_module("review")
+    done = subprocess.CompletedProcess([], code, stdout, stderr)
+    monkeypatch.setattr(module.shutil, "which", lambda name: name)
+    monkeypatch.setattr(module.subprocess, "run", lambda *_, **__: done)
+    with pytest.raises(ValueError) as caught:
+        module._invoke(reviewer, tmp_path, None, 1)
+    assert isinstance(caught.value, module.QuotaError) is full
+
+
+def test_compare_never_falls_back_to_a_target_author(
+    review, monkeypatch, tmp_path
+):
+    peer = tmp_path / "peer"
+    init_repo(peer)
+    with monkeypatch.context() as context:
+        context.chdir(peer)
+        assert review.main(["register", NAME, "--by", "codex"]) == 0
+    assert review.main(["register", NAME, "--by", "claude-code"]) == 0
+    invoke, calls = quota_full("antigravity")
+    monkeypatch.setattr(review, "_invoke", invoke)
+    args = ["compare", NAME, "--stage", "pre-run", "--peer", str(peer), NAME]
+    assert review.main(args) == 1
+    assert [reviewer for reviewer, _ in calls] == ["antigravity"]
+
+
 def test_codex_reviewer_runs_read_only(tmp_path, monkeypatch):
     monkeypatch.syspath_prepend(str(SCRIPTS))
     module = importlib.import_module("review")

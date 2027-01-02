@@ -71,6 +71,8 @@ exact directory name under experiments/.
   Repeat --peer as needed. Compare compatible routes. For different routes
   launch each independent review in parallel, then synthesize their reports,
   retaining all findings. A comparison never grants individual approval.
+  When the targets have different implementers, no agent that wrote one of
+  them reviews, even if that leaves no reviewer with quota.
 
 ## Handle the result
 
