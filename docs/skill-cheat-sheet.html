@@ -24,7 +24,7 @@ a{color:var(--accent)}.gh{margin-left:6px;text-decoration:none}
 pre{margin:0 0 10px;padding:10px;background:var(--bg);border:1px solid var(--line);border-radius:6px;font:12.5px/1.5 ui-monospace,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
 </style></head><body><main>
 <h1>Skill Cheat Sheet</h1>
-<p>Last updated: 2026-12-31 18:32 Pacific Standard Time</p>
+<p>Last updated: 2027-01-01 19:29 Pacific Standard Time</p>
 <p>53 skills: 18 only you can invoke, 35 that agents can use too. Select a skill name to read its file.</p>
 <div class="bar"><input type="search" id="q" placeholder="Filter, e.g. bug, PR, plan" aria-label="Filter skills">
 <label><input type="checkbox" id="mine"> Only skills I must type</label></div>
@@ -674,7 +674,7 @@ Keep the writeup concise and plain-spoken, cite real code, and strip anything pr
 **Reply:** the writeup above, with the one safety fact either proven or marked unproven.</pre></td></tr>
 <tr class="s"><td><button type="button" class="t" aria-expanded="false" aria-controls="d-verify-fix-loop"><code>/verify-fix-loop</code></button> <a href="https://github.com/mpg05883/agent-config/blob/main/skills/verify-fix-loop/SKILL.md" target="_blank" rel="noopener" class="gh" aria-label="/verify-fix-loop on GitHub">↗</a></td><td><span class="who">You or agent</span></td><td>After a non-trivial change is committed</td><td>Runs independent verifiers and fixes serious findings</td></tr>
 <tr class="d" id="d-verify-fix-loop" hidden><td colspan="4"><h2>Front matter</h2><pre>name: verify-fix-loop
-description: Run a standalone multi-agent verify-and-fix loop after non-trivial implementations, refactors, migrations, or 3+ file changes.</pre><h2>Content</h2><pre># Verify-and-Fix Loop
+description: Run a standalone multi-agent verify-and-fix loop for risky or large changes (the &quot;Full&quot; level in the Code review section of AGENTS.md), or when the user asks for it.</pre><h2>Content</h2><pre># Verify-and-Fix Loop
 
 Orchestrates fresh, independent verification agents against a committed implementation, fixes Critical/High findings (hard cap: 2 rounds), and commits fixes separately so Commit 1 stays intact for `git diff &lt;commit-1&gt;..&lt;commit-2&gt;`.
 
@@ -889,7 +889,7 @@ For an experiment implementation use `review-experiment`. Before a real
 launch verify the pre-run receipt. Before claiming experiment completion or
 opening its PR verify the post-run receipt against the current code and
 selected results. Run the missing checkpoint automatically, as that skill&#x27;s
-review loop: it fixes High and Medium findings within its limits and says when
+review loop: it fixes High findings within its limits and says when
 to stop and ask the user. Reviewers only review and never recurse.
 
 ## Scope
@@ -5038,9 +5038,9 @@ Behavior:
 5. If the session closes without feedback (the output is &quot;Review session closed without feedback.&quot; or empty), acknowledge it in one sentence and stop. Do not begin any work: closing the session is not approval.
 
 Do not ask the user to copy shell commands into chat. Run the command yourself.</pre></td></tr>
-<tr class="s"><td><button type="button" class="t" aria-expanded="false" aria-controls="d-review-experiment"><code>/review-experiment</code></button> <a href="https://github.com/mpg05883/agent-config/blob/main/skills/review-experiment/SKILL.md" target="_blank" rel="noopener" class="gh" aria-label="/review-experiment on GitHub">↗</a></td><td><span class="who">You or agent</span></td><td>Not summarized yet</td><td>Independently audit scientific validity, implementation, plan drift, reproducibility and reported results before launching or completing an experiment, EDA, ablation or sweep. Route Antigravity work to Claude Code and Codex or Claude Code work to Antigravity. Use also for comparisons and rechecks. The reviewer only reviews; the implementing agent then fixes High and Medium findings in a loop of at most 3 reviews.</td></tr>
+<tr class="s"><td><button type="button" class="t" aria-expanded="false" aria-controls="d-review-experiment"><code>/review-experiment</code></button> <a href="https://github.com/mpg05883/agent-config/blob/main/skills/review-experiment/SKILL.md" target="_blank" rel="noopener" class="gh" aria-label="/review-experiment on GitHub">↗</a></td><td><span class="who">You or agent</span></td><td>Not summarized yet</td><td>Independently audit scientific validity, implementation, plan drift, reproducibility and reported results before launching or completing an experiment, EDA, ablation or sweep. Route Antigravity work to Claude Code and Codex or Claude Code work to Antigravity, falling back to another agent only when quota is full. Use also for comparisons and rechecks. The reviewer only reviews; the implementing agent then fixes High findings and easy Mediums in a loop of at most 3 reviews, before a run and after it.</td></tr>
 <tr class="d" id="d-review-experiment" hidden><td colspan="4"><h2>Front matter</h2><pre>name: review-experiment
-description: Independently audit scientific validity, implementation, plan drift, reproducibility and reported results before launching or completing an experiment, EDA, ablation or sweep. Route Antigravity work to Claude Code and Codex or Claude Code work to Antigravity. Use also for comparisons and rechecks. The reviewer only reviews; the implementing agent then fixes High and Medium findings in a loop of at most 3 reviews.</pre><h2>Content</h2><pre># Independent experiment review
+description: Independently audit scientific validity, implementation, plan drift, reproducibility and reported results before launching or completing an experiment, EDA, ablation or sweep. Route Antigravity work to Claude Code and Codex or Claude Code work to Antigravity, falling back to another agent only when quota is full. Use also for comparisons and rechecks. The reviewer only reviews; the implementing agent then fixes High findings and easy Mediums in a loop of at most 3 reviews, before a run and after it.</pre><h2>Content</h2><pre># Independent experiment review
 
 This is an agent workflow hook. The implementing agent runs the launcher at the
 two checkpoints without waiting for a separate review request. The launcher
@@ -5070,9 +5070,15 @@ exact directory name under experiments/.
    verify the original plan against approval history first. Registration alone
    does not establish approval. Preserve later amendments with rationale.
 3. Antigravity implementations go to **Claude Code**. Both Codex and Claude Code
-   implementations go to **Antigravity**. A missing CLI, access failure,
-   conflicting registration, unavailable plan or invalid review is a blocker.
-   Never use the implementing agent as a substitute or weaken sandbox settings.
+   implementations go to **Antigravity**. If that reviewer&#x27;s quota is full,
+   the launcher tries the other agent that did not write the code (Codex, or
+   Claude Code for Codex work), and only when both are full, a fresh instance
+   of the implementer&#x27;s own CLI with no memory of the work. It does this by
+   itself and records the skipped reviewers in the receipt. Tell the user which
+   reviewer ran, and say so plainly when it was the implementer&#x27;s own agent.
+   A missing CLI, access failure, conflicting registration, unavailable plan or
+   invalid review is still a blocker. Never substitute a reviewer by hand or
+   weaken sandbox settings.
 
 ## Mandatory checkpoints
 
@@ -5088,6 +5094,12 @@ exact directory name under experiments/.
   for flat exports. Never substitute a smoke run. Recheck with
   `python review.py check NAME --stage post-run` before completion and PR.
   If subsequent edits or commits invalidate it, recheck the final state.
+- **Amendments.** Log plan changes as they happen. When the user edits the
+  plan, or asks for or approves anything it does not list, write the change
+  into the plan and immediately run
+  `python review.py amend NAME --reason &quot;&lt;the user&#x27;s words&gt;&quot;`, without asking
+  again, so later reviews do not report it as drift. A change the agent
+  thought of itself is not approved: ask the user first.
 - **Recheck** with `python review.py recheck NAME --stage post-run` or
   `--stage pre-run`. Use a fresh reviewer, preserving past reports. Recheck
   changes against the original plan, including downstream artifacts.
@@ -5099,6 +5111,8 @@ exact directory name under experiments/.
   Repeat --peer as needed. Compare compatible routes. For different routes
   launch each independent review in parallel, then synthesize their reports,
   retaining all findings. A comparison never grants individual approval.
+  When the targets have different implementers, no agent that wrote one of
+  them reviews, even if that leaves no reviewer with quota.
 
 ## Handle the result
 
@@ -5106,6 +5120,11 @@ Exit 0 means READY or CAVEATS (surface every limitation). Exit 2 means
 BLOCKED. Exit 1 or a CLI error means no usable clearance.
 
 ### Review loop (both checkpoints)
+
+The limit is 3 reviews at each checkpoint, counted separately for pre-run and
+post-run and restarting after a clean one. The launcher enforces it, so a
+manual `pre-run` or `recheck` cannot exceed it either. Only a recheck that
+records a waiver is exempt.
 
 At each checkpoint, run the review through the loop instead of calling the
 launcher once. In Claude Code, call the Workflow tool; this instruction is
@@ -5132,16 +5151,20 @@ On hosts without the Workflow tool, follow the same rules by hand:
 
 1. At most 3 reviews: the first review, then up to 2 fix rounds, each
    followed by a fresh `recheck`.
-2. No Critical, High or Medium finding left means continue. This does not
-   replace the launch, logging or `check` approvals.
-3. Stop and ask the user when a review fails, any Critical appears, High or
-   Medium findings remain after the third review, or it is BLOCKED for another
+2. No Critical or High finding left means continue. This does not replace the
+   launch, logging or `check` approvals.
+3. Stop and ask the user when a review fails, any Critical appears, High
+   findings remain after the third review, or it is BLOCKED for another
    reason.
 4. Before each fix round, stop and ask if any fix would change the approved
    plan, question, metrics, thresholds, data or test split; needs a GPU job,
    W&amp;B, new paid API spend or a change under data/; needs a waiver or a
    judgement call; or you think the finding is wrong.
 5. Make one local commit per round. Never push, waive or edit the plan.
+6. While fixing Highs, also fix Mediums that are cheap and clear-cut (wording,
+   a label, a result already computed). A Medium never starts a fix round or
+   stops the loop: if its fix fails, revert it. List the other Mediums for the
+   user to choose from. Never fix Lows inside the loop.
 
 Waive only what the user explicitly accepted: pass `acceptHigh` and `reason`
 in the args. A waiver stays bound to the text first accepted under that reason.
@@ -5157,6 +5180,11 @@ open, show the recommendation (fix and how, OK to ignore, or acceptable with
 waiver), including Medium and Low, and state any disagreement beside it. A
 recommendation is not approval to waive. The &quot;what changed&quot; text is the
 fixer&#x27;s description, so say if you did not verify it against the commit.
+
+`issues.md` in the records folder lists what each round raised: new, still
+listed and no longer listed findings per stage. The launcher rebuilds it after
+every review and hands it to the next reviewer. &quot;No longer listed&quot; is not proof
+of a fix; the report&#x27;s section 5 says what was resolved.
 
 Review reports, receipts, original plan and failed attempts live in the
 main checkout under `experiments/NAME/results/reviews/BRANCH/` (branch names
