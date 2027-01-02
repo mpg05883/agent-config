@@ -1,6 +1,6 @@
 ---
 name: verify-fix-loop
-description: Run a standalone multi-agent verify-and-fix loop after non-trivial implementations, refactors, migrations, or 3+ file changes.
+description: Run a standalone multi-agent verify-and-fix loop for risky or large changes (the "Full" level in the Code review section of AGENTS.md), or when the user asks for it.
 ---
 
 # Verify-and-Fix Loop
