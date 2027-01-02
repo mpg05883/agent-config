@@ -179,7 +179,7 @@ def list_git_checks(agents_dir: Path) -> list[str]:
     path = agents_dir / ".githooks" / "pre-commit"
     if not path.is_file():
         return []
-    setup = ("#", "set ", "cd ", "unset ")
+    setup = ("#", "set ", "cd ", "export ", "unset ")
     return [
         line
         for line in path.read_text(encoding="utf-8").splitlines()

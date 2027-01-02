@@ -4,6 +4,7 @@ Usage: python scripts/check_changed.py commit
        python scripts/check_changed.py push < <ref lines from git>
 """
 
+import os
 import re
 import subprocess
 import sys
@@ -15,11 +16,14 @@ RUN_ALL = {"pyproject.toml", "uv.lock", "conftest.py"}
 ZERO = "0" * 40
 
 
-def _git(*args: str, root: Path = ROOT) -> list[str]:
+def _git(
+    *args: str, root: Path = ROOT, env: dict[str, str] | None = None
+) -> list[str]:
     """Return the non-empty output lines of a git command."""
     done = subprocess.run(
         ["git", "-c", "core.quotePath=false", *args],
         cwd=root,
+        env=env,
         capture_output=True,
         encoding="utf-8",
         check=True,
@@ -129,7 +133,12 @@ def main(argv: list[str] | None = None) -> int:
     """
     mode = (sys.argv[1:] if argv is None else argv)[0]
     if mode == "commit":
-        changed = set(_git("diff", "--cached", "--name-only", "--no-renames"))
+        # Only this diff reads the hook's index. Popping the variable keeps
+        # it from the tests, which make their own repos.
+        index = os.environ.pop("HOOK_INDEX_FILE", "")
+        env = {**os.environ, "GIT_INDEX_FILE": index} if index else None
+        diff = ("diff", "--cached", "--name-only", "--no-renames")
+        changed = set(_git(*diff, env=env))
     else:
         changed = list_pushed(sys.stdin.read().splitlines())
     if not changed:

@@ -3,6 +3,8 @@
 set -e
 cd "$(git rev-parse --show-toplevel)"
 # Git points hooks at this repo through the environment. The tests make their
-# own repos, so clear that first.
+# own repos, so clear that first. `commit -a` and `commit <path>` put their
+# files in a temporary index, so keep its path for the script.
+export HOOK_INDEX_FILE="$GIT_INDEX_FILE"
 unset $(git rev-parse --local-env-vars)
 exec uv run python scripts/check_changed.py commit

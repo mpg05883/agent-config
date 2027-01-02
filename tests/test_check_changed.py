@@ -1,6 +1,7 @@
 """Check which files and tests the git hooks pick."""
 
 import importlib.util
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -71,3 +72,23 @@ def test_push_lists_only_the_pushed_commits(repo):
     assert checks.list_pushed([new], root) == {"lib/alone.py"}
     gone = f"(delete) {checks.ZERO} refs/heads/b {head}"
     assert checks.list_pushed([gone], root) == set()
+
+
+@pytest.mark.parametrize(
+    "args", [["-am", "bad"], ["-m", "bad", "lib/alone.py"]]
+)
+def test_hook_checks_what_git_is_about_to_commit(repo, args):
+    root, git = repo
+    for name in (".githooks/pre-commit", "scripts/check_changed.py"):
+        (root / name).parent.mkdir(exist_ok=True)
+        shutil.copy(SCRIPT.parents[1] / name, root / name)
+    git("config", "core.hooksPath", ".githooks")
+    # Another staged file must not stand in for the ones being committed.
+    (root / "lib/leaf.py").write_text("x = 2\n", encoding="utf-8")
+    git("add", "lib/leaf.py")
+    (root / "lib/alone.py").write_text("import os\n", encoding="utf-8")
+    done = subprocess.run(
+        ["git", "commit", *args], cwd=root, capture_output=True, text=True
+    )
+    assert done.returncode != 0
+    assert "F401" in done.stdout + done.stderr
